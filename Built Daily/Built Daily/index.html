@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Built Daily — One Life. Built Daily.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Manrope:wght@300;400;500;600;700;800&family=Frank+Ruhl+Libre:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #05070D;
+    --bg-1: #0A0F1C;
+    --bg-2: #0F1626;
+    --card: #131C30;
+    --card-2: #182343;
+    --line: rgba(255,255,255,0.07);
+    --line-2: rgba(255,255,255,0.12);
+    --text: #EAF1FF;
+    --text-mute: #8A95B2;
+    --text-dim: #5A6585;
+    --blue: #3B82F6;
+    --blue-2: #60A5FA;
+    --blue-3: #2563EB;
+    --blue-glow: rgba(59,130,246,0.35);
+    --gold: #D4AF37;
+    --gold-2: #E8C570;
+    --green: #34D399;
+    --red: #F87171;
+    --orange: #FB923C;
+    --font-display: 'Sora', system-ui, sans-serif;
+    --font-body: 'Manrope', system-ui, sans-serif;
+    --font-hebrew: 'Frank Ruhl Libre', serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background:
+      radial-gradient(1200px 800px at 20% -10%, rgba(59,130,246,0.10), transparent 60%),
+      radial-gradient(900px 700px at 100% 100%, rgba(212,175,55,0.05), transparent 60%),
+      #05070D;
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 20px;
+  }
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 0; height: 0; }
+  /* Animations */
+  @keyframes pulse-glow { 0%,100% { box-shadow: 0 0 24px rgba(59,130,246,0.35); } 50% { box-shadow: 0 0 40px rgba(59,130,246,0.6); } }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ring-fill { from { stroke-dashoffset: var(--ring-from, 999); } to { stroke-dashoffset: var(--ring-to, 0); } }
+  @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+  .fade-up { animation: fade-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .fade-in { animation: fade-in 0.5s ease both; }
+
+  /* Tweak panel scoping */
+  .tweaks-card * { box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- React + Babel -->
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<!-- Frame + tweaks -->
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+
+<!-- App parts -->
+<script type="text/babel" src="src/icons.jsx"></script>
+<script type="text/babel" src="src/atoms.jsx"></script>
+<script type="text/babel" src="src/faith-modes.jsx"></script>
+<script type="text/babel" src="src/screens-pillars.jsx"></script>
+<script type="text/babel" src="src/screens-home.jsx"></script>
+<script type="text/babel" src="src/screens-faith.jsx"></script>
+<script type="text/babel" src="src/screens-coach.jsx"></script>
+<script type="text/babel" src="src/screens-extras.jsx"></script>
+<script type="text/babel" src="src/screens-community.jsx"></script>
+<script type="text/babel" src="src/app.jsx"></script>
+</body>
+</html>
