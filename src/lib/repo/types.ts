@@ -1,6 +1,9 @@
+import type { ConsentRecord, ConsentType } from "../domain/agreements";
 import type { DateKey } from "../domain/dates";
+import type { BookingWindow, BusyRange, ClientOnboarding, OnboardingResponses, OnboardingStepKey } from "../domain/onboarding";
 import type {
   ClientDataSet,
+  ClientProfile,
   ClientStatus,
   CompletionStatus,
   DailyCheckin,
@@ -96,6 +99,13 @@ export interface PriorityActionInput {
  * Authorization decisions are made by the DAL BEFORE calling a repository; the Supabase
  * implementation is additionally constrained by Row Level Security.
  */
+/** A database refusal whose message is safe to show the user (e.g. "That time was just taken"). */
+export class RepoUserError extends Error {}
+
+export type ClientPreferencesPatch = Partial<
+  Pick<ClientProfile, "occupation" | "isBusinessOwner" | "nutritionFeaturesEnabled" | "weightFeaturesEnabled" | "faithCommitmentsEnabled" | "aiProcessingEnabled">
+>;
+
 export interface Repository {
   getProfile(userId: string): Promise<Profile | null>;
   listClientIdsForMentor(mentorId: string): Promise<string[]>;
@@ -142,6 +152,18 @@ export interface Repository {
   /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */
   markMessagesRead(clientId: string, from: "client" | "mentor"): Promise<void>;
   sendMessage(input: { clientId: string; mentorId: string; senderId: string; body: string }): Promise<void>;
+  getOnboarding(clientId: string): Promise<ClientOnboarding | null>;
+  /** Marks a step done (timestamp) and merges answers into responses. Never sets completedAt. */
+  saveOnboardingStep(clientId: string, step: OnboardingStepKey, responses?: OnboardingResponses): Promise<void>;
+  /** Server-verified completion (all steps + required consents); creates the mentor task + notification. */
+  completeOnboarding(clientId: string): Promise<void>;
+  listConsents(userId: string): Promise<ConsentRecord[]>;
+  recordConsent(input: { userId: string; type: ConsentType; version: string; granted: boolean; source: ConsentRecord["source"] }): Promise<void>;
+  updateClientPreferences(clientId: string, patch: ClientPreferencesPatch): Promise<void>;
+  /** The signed-in client's mentor booking window and busy ranges (no other clients' details). */
+  getBookingContext(clientId: string, from: Date, to: Date): Promise<{ window: BookingWindow | null; busy: BusyRange[] }>;
+  /** Books a weekly series; throws RepoUserError when the time is no longer available. */
+  bookOnboardingSessions(clientId: string, starts: string[]): Promise<void>;
   /** Metadata only — never message bodies, notes or assessment answers. */
   writeAudit(entry: { actorId: string; action: string; entityType: string; entityId: string | null; clientId: string | null }): Promise<void>;
 }

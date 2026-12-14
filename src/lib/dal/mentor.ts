@@ -13,6 +13,7 @@ import {
   weekdayOf,
   type DateKey,
 } from "../domain/dates";
+import { isOnboarding, onboardingProgress, ONBOARDING_STEPS, type OnboardingStepKey } from "../domain/onboarding";
 import { buildPriorityQueue, type PriorityItem } from "../domain/priorities";
 import { summarizeClient, type ClientSummary } from "../domain/summary";
 import type { Appointment, ClientDataSet, MentorSettings, MentorTask, Payment } from "../domain/types";
@@ -64,6 +65,32 @@ export interface MentorDashboard {
     tomorrowCommitments: { clientId: string; name: string; scheduled: number }[];
   };
   weekly: { clientId: string; name: string; week: number | null; completion7d: number | null; professionalGoalPct: number | null; nextSession: string | null }[];
+  /** Paid clients who haven't finished onboarding — kept out of the active-client stats. */
+  onboarding: OnboardingRow[];
+}
+
+export interface OnboardingRow {
+  clientId: string;
+  name: string;
+  done: number;
+  total: number;
+  nextStep: string | null;
+  startedAt: string;
+  programStart: DateKey | null;
+}
+
+function onboardingRow(d: ClientDataSet): OnboardingRow {
+  const o = d.onboarding!;
+  const p = onboardingProgress(o);
+  return {
+    clientId: d.profile.id,
+    name: d.profile.fullName,
+    done: p.done,
+    total: p.total,
+    nextStep: p.next ? (ONBOARDING_STEPS.find((s) => s.key === (p.next as OnboardingStepKey))?.title ?? null) : null,
+    startedAt: o.createdAt,
+    programStart: d.enrollment?.startDate ?? null,
+  };
 }
 
 function financeFor(datasets: ClientDataSet[], today: DateKey, tz: string): FinancialSnapshot {
@@ -93,7 +120,7 @@ export async function getMentorDashboard(): Promise<MentorDashboard> {
     repo.listMentorTasks(viewer.id),
     repo.listPriorityActions(viewer.id),
   ]);
-  const active = datasets.filter((d) => d.clientProfile.status !== "graduated");
+  const active = datasets.filter((d) => d.clientProfile.status !== "graduated" && !isOnboarding(d.onboarding));
   const summaries = active.map((d) => summarizeClient(d, now)).sort((a, b) => a.name.localeCompare(b.name));
   const queue = buildPriorityQueue({ clients: summaries, actions, tasks, now, mentorTimezone: tz, includePayments: viewer.isAdmin });
 
@@ -178,6 +205,7 @@ export async function getMentorDashboard(): Promise<MentorDashboard> {
       professionalGoalPct: s.professionalGoalPct,
       nextSession: s.nextSession?.startsAt ?? null,
     })),
+    onboarding: datasets.filter((d) => isOnboarding(d.onboarding)).map(onboardingRow),
   };
 }
 

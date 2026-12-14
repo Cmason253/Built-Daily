@@ -256,4 +256,89 @@ d("Row Level Security", () => {
     const r = await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname='public' and relkind='r' and not relrowsecurity");
     expect(r.rows).toEqual([]);
   });
+
+  describe("onboarding", () => {
+    // Mentor A works Mon–Fri 09:00–17:00 Pacific, 45-min sessions, 15-min buffer.
+    // A Tuesday 10:00 Pacific at least a few days ahead, computed in SQL so the test never goes stale.
+    const NEXT_TUE_10 = `(date_trunc('week', (now() at time zone 'America/Los_Angeles')) + interval '8 days 10 hours') at time zone 'America/Los_Angeles'`;
+    const reqConsents = ["coaching_agreement", "privacy_policy", "coaching_scope", "communication_boundaries"];
+    const allStepsButProgram = `jsonb_build_object('account',now(),'agreement',now(),'privacy',now(),'scope',now(),'personal',now(),'fitness',now(),'goals',now(),'training',now(),'sessions',now())`;
+
+    beforeAll(async () => {
+      await db.query(`insert into public.mentor_settings (mentor_id, timezone, working_days, unavailable_days, workday_start, workday_end)
+        values ($1,'America/Los_Angeles','{1,2,3,4,5}','{6}','09:00','17:00') on conflict (mentor_id) do update set working_days = excluded.working_days, workday_start = excluded.workday_start, workday_end = excluded.workday_end`, [U.mentorA]);
+      await db.query(`insert into public.client_onboarding (client_id, steps) values ($1, '{"account":"2026-12-14"}'), ($2, '{"account":"2026-12-14"}') on conflict (client_id) do nothing`, [U.client1, U.client2]);
+    });
+
+    it("clients read and update only their own onboarding, and cannot mark it complete", async () => {
+      expect(await count(U.client1, "select * from public.client_onboarding")).toBe(1);
+      const other = await as(U.client1, (q) => q("update public.client_onboarding set responses = '{\"x\":1}' where client_id = $1 returning client_id", [U.client2]));
+      expect(other.rows).toHaveLength(0);
+      const own = await as(U.client1, (q) => q("update public.client_onboarding set steps = steps || '{\"agreement\":\"x\"}', responses = '{\"personal\":{}}' where client_id = $1 returning client_id", [U.client1]));
+      expect(own.rows).toHaveLength(1);
+      await expect(as(U.client1, (q) => q("update public.client_onboarding set completed_at = now() where client_id = $1", [U.client1]))).rejects.toThrow(/Only your mentor/);
+      expect(await count(U.mentorA, "select * from public.client_onboarding where client_id = $1", [U.client1])).toBe(1);
+      expect(await count(U.mentorA, "select * from public.client_onboarding where client_id = $1", [U.client2])).toBe(0);
+    });
+
+    it("completion requires every step and the four consents, then notifies the assigned mentor", async () => {
+      await expect(as(U.client1, (q) => q("select public.complete_onboarding()"))).rejects.toThrow(/Finish every step/);
+      await expect(as(U.client1, async (q) => {
+        await q(`update public.client_onboarding set steps = ${allStepsButProgram} where client_id = $1`, [U.client1]);
+        return q("select public.complete_onboarding()");
+      })).rejects.toThrow(/required agreements/);
+      const result = await as(U.client1, async (q) => {
+        await q(`update public.client_onboarding set steps = ${allStepsButProgram} where client_id = $1`, [U.client1]);
+        for (const t of reqConsents) await q("insert into public.consent_records (user_id, consent_type, document_version, granted, source) values ($1,$2,'v1',true,'onboarding')", [U.client1, t]);
+        await q("select public.complete_onboarding()");
+        const o = await q("select completed_at, steps ? 'program' as program from public.client_onboarding where client_id = $1", [U.client1]);
+        // After completion the client can no longer edit it.
+        let locked = false;
+        try { await q("savepoint s"); await q("update public.client_onboarding set responses = '{}' where client_id = $1", [U.client1]); } catch { locked = true; await q("rollback to savepoint s"); }
+        await q("reset role");
+        const task = await q("select mentor_id, show_in_priorities from public.mentor_tasks where client_id = $1 and title like 'Review %onboarding'", [U.client1]);
+        const note = await q("select user_id from public.notifications where kind = 'onboarding_complete'");
+        return { o: o.rows[0], locked, task: task.rows, note: note.rows };
+      });
+      expect(result.o).toMatchObject({ program: true });
+      expect(result.o!.completed_at).toBeTruthy();
+      expect(result.locked).toBe(true);
+      expect(result.task).toEqual([{ mentor_id: U.mentorA, show_in_priorities: true }]);
+      expect(result.note).toEqual([{ user_id: U.mentorA }]);
+    });
+
+    it("a client sees their mentor's busy times only as ranges, and never another mentor's", async () => {
+      await db.query(`insert into public.appointments (mentor_id, client_id, kind, starts_at, ends_at) values
+        ($1,$2,'mentorship', ${NEXT_TUE_10} + interval '7 days', ${NEXT_TUE_10} + interval '7 days 45 minutes'),
+        ($3,$4,'follow_up', ${NEXT_TUE_10}, ${NEXT_TUE_10} + interval '45 minutes')`, [U.mentorA, U.client1, U.mentorB, U.client2]);
+      const busy = await as(U.client2, (q) => q("select * from public.my_mentor_busy_times(now(), now() + interval '60 days')"));
+      expect(busy.rows).toHaveLength(1); // only mentor B's own slot
+      expect(Object.keys(busy.rows[0]!)).toEqual(["starts_at", "ends_at"]);
+      expect(await count(U.client2, "select * from public.appointments where mentor_id = $1", [U.mentorA])).toBe(0);
+      await expect(as(null, (q) => q("select * from public.my_mentor_busy_times(now(), now() + interval '1 day')"))).rejects.toThrow(/permission denied/);
+    });
+
+    it("booking enforces working hours, weekly cadence, buffer and conflicts", async () => {
+      const book = (starts: string) => as(U.client2, (q) => q(`select public.book_onboarding_sessions(array[${starts}]::timestamptz[]) as n`));
+      // Mentor B has default settings (Mon–Fri 07:00–17:30). Saturday is unavailable.
+      await expect(book(`${NEXT_TUE_10} + interval '4 days'`)).rejects.toThrow(/not available/);
+      // 17:00 + 45 min runs past 17:30.
+      await expect(book(`${NEXT_TUE_10} + interval '7 hours'`)).rejects.toThrow(/not available/);
+      // Not weekly.
+      await expect(book(`${NEXT_TUE_10} + interval '2 hours', ${NEXT_TUE_10} + interval '8 days 2 hours'`)).rejects.toThrow(/weekly/);
+      // Within the 15-minute buffer of mentor B's 10:00 session (ends 10:45).
+      await expect(book(`${NEXT_TUE_10} + interval '45 minutes'`)).rejects.toThrow(/just taken/);
+      const ok = await book(`${NEXT_TUE_10} + interval '2 hours', ${NEXT_TUE_10} + interval '7 days 2 hours'`);
+      expect(ok.rows[0]).toEqual({ n: 2 });
+      // Clients can't book outside onboarding: client1 completed theirs in an earlier (rolled back) test, so mark it done here.
+      await db.query("update public.client_onboarding set completed_at = now() where client_id = $1", [U.client1]);
+      await expect(as(U.client1, (q) => q(`select public.book_onboarding_sessions(array[${NEXT_TUE_10} + interval '3 hours']::timestamptz[])`))).rejects.toThrow(/only available during onboarding/);
+      await db.query("update public.client_onboarding set completed_at = null where client_id = $1", [U.client1]);
+    });
+
+    it("clients still cannot insert appointments or mentor tasks directly", async () => {
+      await expect(as(U.client1, (q) => q(`insert into public.appointments (mentor_id, client_id, kind, starts_at, ends_at) values ($1,$2,'mentorship', now() + interval '2 days', now() + interval '2 days 45 minutes')`, [U.mentorA, U.client1]))).rejects.toThrow(/row-level security/);
+      await expect(as(U.client1, (q) => q(`insert into public.mentor_tasks (mentor_id, client_id, title) values ($1,$2,'x task')`, [U.mentorA, U.client1]))).rejects.toThrow(/row-level security/);
+    });
+  });
 });

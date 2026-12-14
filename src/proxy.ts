@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * every page and server action re-checks the viewer and role in the Data Access Layer,
  * and the database enforces Row Level Security.
  */
-const PROTECTED = ["/mentor", "/client"];
+const PROTECTED = ["/mentor", "/client", "/onboarding"];
 
 function supabaseConfigured() {
   const mode = process.env.BUILT_DAILY_DATA_MODE;

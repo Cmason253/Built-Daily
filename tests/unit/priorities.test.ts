@@ -9,7 +9,9 @@ const NOW = new Date("2026-12-14T17:00:00Z"); // Monday 9:00 AM Los Angeles
 
 function datasets(now = NOW): ClientDataSet[] {
   const db = generateDemoDatabase(now);
-  return db.clientProfiles.map((cp) => {
+  // Active clients only: the new enrollee still in onboarding is excluded, as on the Command Center.
+  const onboarding = new Set(db.onboarding.filter((o) => !o.completedAt).map((o) => o.clientId));
+  return db.clientProfiles.filter((cp) => !onboarding.has(cp.clientId)).map((cp) => {
     const id = cp.clientId;
     const by = <T extends { clientId: string | null }>(r: T[]) => r.filter((x) => x.clientId === id);
     return {
@@ -85,10 +87,12 @@ describe("priority queue", () => {
 });
 
 describe("demo seed", () => {
-  it("has five fictional clients at different program stages and is deterministic", () => {
+  it("has five active fictional clients at different program stages plus one in onboarding, deterministically", () => {
     const a = generateDemoDatabase(NOW);
     const b = generateDemoDatabase(NOW);
-    expect(a.clientProfiles).toHaveLength(5);
+    expect(a.clientProfiles).toHaveLength(6);
+    expect(a.onboarding.filter((o) => !o.completedAt).map((o) => o.clientId)).toEqual([DEMO_IDS.alex]);
+    expect(datasets()).toHaveLength(5);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     const weeks = datasets().map((d) => summarizeClient(d, NOW).position!.week).sort();
     expect(weeks).toEqual([2, 3, 4, 6, 8]);

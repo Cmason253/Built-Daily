@@ -2,7 +2,9 @@ import "server-only";
 import { generateDemoDatabase, DEMO_PROGRAM_WEEKS, type DemoDatabase } from "../demo/seed";
 import { DEFAULT_MENTOR_SETTINGS, type ClientDataSet } from "../domain/types";
 import { getNow } from "../config/env";
-import type { Repository } from "./types";
+import { hasConsent } from "../domain/agreements";
+import { ONBOARDING_STEP_KEYS, type BookingWindow } from "../domain/onboarding";
+import { RepoUserError, type Repository } from "./types";
 
 /**
  * In-memory repository for demo mode. State lives on globalThis so it survives
@@ -74,6 +76,8 @@ export const demoRepository: Repository = {
           workouts: by(db.workouts),
           lifestyle: by(db.lifestyle),
           payments: opts.includePayments ? by(db.payments) : undefined,
+          onboarding: db.onboarding.find((o) => o.clientId === id) ?? null,
+          consents: db.consents.filter((c) => c.userId === id),
         }),
       );
     }
@@ -245,6 +249,92 @@ export const demoRepository: Repository = {
     const now = getNow().toISOString();
     // read_at tracks the recipient reading the message.
     demoDb().messages.push({ id: newId(), clientId: input.clientId, senderId: input.senderId, body: input.body, createdAt: now, readAt: null });
+  },
+  async getOnboarding(clientId) {
+    return clone(demoDb().onboarding.find((o) => o.clientId === clientId) ?? null);
+  },
+  async saveOnboardingStep(clientId, step, responses) {
+    const o = demoDb().onboarding.find((x) => x.clientId === clientId);
+    if (!o || o.completedAt) throw new RepoUserError("Onboarding is already complete.");
+    o.steps[step] ??= getNow().toISOString();
+    if (responses) o.responses = { ...o.responses, ...clone(responses) };
+  },
+  async completeOnboarding(clientId) {
+    const db = demoDb();
+    const o = db.onboarding.find((x) => x.clientId === clientId);
+    if (!o) throw new RepoUserError("No onboarding in progress.");
+    if (o.completedAt) return;
+    if (ONBOARDING_STEP_KEYS.filter((k) => k !== "program").some((k) => !o.steps[k])) throw new RepoUserError("Finish every step first.");
+    const consents = db.consents.filter((c) => c.userId === clientId);
+    if (!(["coaching_agreement", "privacy_policy", "coaching_scope", "communication_boundaries"] as const).every((t) => hasConsent(consents, t))) {
+      throw new RepoUserError("The required agreements have not been accepted.");
+    }
+    const now = getNow();
+    o.steps.program = now.toISOString();
+    o.completedAt = now.toISOString();
+    const mentorId = db.assignments.find((a) => a.clientId === clientId)?.mentorId;
+    const p = db.profiles.find((x) => x.id === clientId);
+    if (mentorId && p) {
+      const tz = db.mentorSettings.find((s) => s.mentorId === mentorId)?.timezone ?? DEFAULT_MENTOR_SETTINGS.timezone;
+      db.mentorTasks.push({
+        id: newId(), mentorId, clientId, title: `Review ${p.preferredName ?? p.fullName}'s onboarding`,
+        notes: "Onboarding complete. Review the intake answers and confirm the first session.",
+        priority: "medium", showInPriorities: true, dueDate: now.toLocaleDateString("en-CA", { timeZone: tz }), completedAt: null, createdAt: now.toISOString(),
+      });
+    }
+  },
+  async listConsents(userId) {
+    return clone(demoDb().consents.filter((c) => c.userId === userId));
+  },
+  async recordConsent(i) {
+    demoDb().consents.push({ id: newId(), userId: i.userId, consentType: i.type, documentVersion: i.version, granted: i.granted, grantedAt: getNow().toISOString(), revokedAt: null, source: i.source });
+  },
+  async updateClientPreferences(clientId, patch) {
+    const cp = demoDb().clientProfiles.find((c) => c.clientId === clientId);
+    if (!cp) return;
+    if (patch.aiProcessingEnabled && !cp.aiProcessingEnabled && !hasConsent(demoDb().consents.filter((c) => c.userId === clientId), "ai_processing")) {
+      throw new RepoUserError("AI processing requires recorded consent.");
+    }
+    Object.assign(cp, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)));
+  },
+  async getBookingContext(clientId, from, to) {
+    const db = demoDb();
+    const mentorId = db.assignments.find((a) => a.clientId === clientId)?.mentorId;
+    if (!mentorId) return { window: null, busy: [] };
+    const s = db.mentorSettings.find((x) => x.mentorId === mentorId) ?? { mentorId, ...DEFAULT_MENTOR_SETTINGS };
+    const window: BookingWindow = {
+      mentorId, timezone: s.timezone, workingDays: s.workingDays, unavailableDays: s.unavailableDays, workdayStart: s.workdayStart,
+      workdayEnd: s.workdayEnd, sessionDurationMinutes: s.sessionDurationMinutes, bufferMinutes: s.bufferMinutes,
+    };
+    const busy = db.appointments
+      .filter((a) => a.mentorId === mentorId && a.status === "scheduled" && new Date(a.endsAt) > from && new Date(a.startsAt) < to)
+      .map((a) => ({ startsAt: a.startsAt, endsAt: a.endsAt }));
+    return { window, busy };
+  },
+  async bookOnboardingSessions(clientId, starts) {
+    // Mirrors public.book_onboarding_sessions(): the caller has already validated the slot against
+    // sessionSlots(); here we re-check conflicts so two clients can't take the same time.
+    const db = demoDb();
+    const o = db.onboarding.find((x) => x.clientId === clientId);
+    if (!o || o.completedAt) throw new RepoUserError("Session booking is only available during onboarding.");
+    const now = getNow();
+    if (db.appointments.some((a) => a.clientId === clientId && a.kind === "mentorship" && a.status === "scheduled" && new Date(a.startsAt) > now)) {
+      throw new RepoUserError("Your sessions are already booked.");
+    }
+    const ctx = await this.getBookingContext(clientId, now, new Date(now.getTime() + 120 * 86_400_000));
+    if (!ctx.window) throw new RepoUserError("No mentor assigned yet.");
+    const w = ctx.window;
+    const dur = w.sessionDurationMinutes * 60_000;
+    const buf = w.bufferMinutes * 60_000;
+    for (const s of starts) {
+      const t = new Date(s).getTime();
+      if (ctx.busy.some((b) => t < new Date(b.endsAt).getTime() + buf && t + dur > new Date(b.startsAt).getTime() - buf)) {
+        throw new RepoUserError("That time was just taken. Pick another.");
+      }
+    }
+    for (const s of starts) {
+      db.appointments.push({ id: newId(), mentorId: w.mentorId, clientId, kind: "mentorship", startsAt: s, endsAt: new Date(new Date(s).getTime() + dur).toISOString(), status: "scheduled", meetingUrl: null });
+    }
   },
   async writeAudit(entry) {
     demoDb().auditLogs.push({ ...entry, createdAt: getNow().toISOString() });

@@ -31,7 +31,9 @@ const cookieBase = {
 /** Demo mode only: sign in as one of the fictional accounts. */
 export async function demoSignIn(_: AuthState, formData: FormData): Promise<AuthState> {
   if (dataMode() !== "demo") return { error: "Demo sign-in is not available." };
-  if (await limited("demo-login", 30)) return { error: "Too many attempts. Try again in a few minutes." };
+  // The e2e suite signs in more often than a person would; it raises this cap for its own dev server.
+  const demoLimit = Math.min(1000, Math.max(1, Number(process.env.BUILT_DAILY_DEMO_LOGIN_LIMIT) || 30));
+  if (await limited("demo-login", demoLimit)) return { error: "Too many attempts. Try again in a few minutes." };
   const parsed = z.uuid().safeParse(formData.get("accountId"));
   if (!parsed.success) return { error: "Choose an account." };
   const repo = await getRepository();

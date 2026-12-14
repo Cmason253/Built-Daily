@@ -1,4 +1,6 @@
+import type { ConsentRecord } from "./agreements";
 import type { DateKey } from "./dates";
+import type { ClientOnboarding } from "./onboarding";
 
 export type Role = "super_admin" | "mentor" | "client";
 export type Pillar = "mind" | "body" | "purpose" | "faith";
@@ -347,4 +349,7 @@ export interface ClientDataSet {
   lifestyle: LifestyleLog[];
   /** Only loaded for super_admin viewers and for the client themself. */
   payments?: Payment[];
+  /** Null when the client was enrolled before onboarding existed or by an administrator. */
+  onboarding?: ClientOnboarding | null;
+  consents?: ConsentRecord[];
 }

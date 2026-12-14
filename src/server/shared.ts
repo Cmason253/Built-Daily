@@ -6,6 +6,7 @@ import { getNow } from "@/lib/config/env";
 import { AccessDeniedError, assertCanCoachClient, canCoachClient, canViewClient } from "@/lib/dal/access";
 import { toDateKey } from "@/lib/domain/dates";
 import { getRepository } from "@/lib/repo";
+import { RepoUserError } from "@/lib/repo/types";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -36,7 +37,7 @@ export async function viewGuard(clientId: string) {
 
 export function failure(e: unknown, scope: string): ActionResult {
   if (e instanceof AccessDeniedError) return { ok: false, error: "Not found or not permitted." };
-  if (e instanceof UserFacingError) return { ok: false, error: e.message };
+  if (e instanceof UserFacingError || e instanceof RepoUserError) return { ok: false, error: e.message };
   if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message && !e.issues[0].message.startsWith("Invalid") ? e.issues[0].message : "Please check the form and try again." };
   console.error(`${scope} action failed`, e instanceof Error ? e.name : "unknown"); // never log payloads
   return { ok: false, error: "Something went wrong. Please try again." };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Moon } from "lucide-react";
 import { ClientOverview } from "@/components/mentor/client-overview";
+import { OnboardingCard } from "@/components/mentor/onboarding-card";
 import { PriorityQueue } from "@/components/mentor/priority-queue";
 import { ReviewWorkflow } from "@/components/mentor/review-workflow";
 import { ScheduleCard } from "@/components/mentor/schedule-card";
@@ -40,6 +41,7 @@ export default async function MentorCommandCenter() {
         <PriorityQueue items={d.priorities} now={d.now} hidden={d.hiddenCount} firstNames={firstNames} />
         <div className="space-y-6">
           <ReviewWorkflow d={d} />
+          <OnboardingCard rows={d.onboarding} now={d.now} />
           <ScheduleCard d={d} />
           <TasksCard tasks={d.tasks} clients={clientOptions} />
         </div>

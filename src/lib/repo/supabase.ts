@@ -15,7 +15,9 @@ import {
   type Role,
 } from "../domain/types";
 import { createSupabaseServerClient } from "../supabase/server";
-import type { GoalFields, HabitFields, Repository } from "./types";
+import type { ConsentRecord } from "../domain/agreements";
+import type { ClientOnboarding } from "../domain/onboarding";
+import { RepoUserError, type GoalFields, type HabitFields, type Repository } from "./types";
 
 /**
  * Supabase-backed repository. Uses the signed-in user's JWT, so every query is
@@ -99,6 +101,24 @@ const scheduleRow = (habitId: string, clientId: string, s: HabitSchedule) => ({
   days_of_week: s.oneTimeDate ? [] : s.daysOfWeek, one_time_date: s.oneTimeDate, effective_from: s.from, effective_to: s.to,
 });
 
+const mapOnboarding = (r: any): ClientOnboarding => ({
+  clientId: r.client_id, steps: r.steps ?? {}, responses: r.responses ?? {}, completedAt: r.completed_at, createdAt: r.created_at,
+});
+const mapConsent = (r: any): ConsentRecord => ({
+  id: r.id, userId: r.user_id, consentType: r.consent_type, documentVersion: r.document_version, granted: r.granted,
+  grantedAt: r.granted_at, revokedAt: r.revoked_at, source: r.source,
+});
+
+/** RPC refusals raised on purpose by the onboarding functions carry a user-safe message. */
+const SAFE_RPC_CODES = new Set(["P0001", "22023", "23P01"]);
+function rpcCheck(res: { error: { code?: string; message: string } | null }, what: string) {
+  if (!res.error) return;
+  if (res.error.code && SAFE_RPC_CODES.has(res.error.code)) {
+    throw new RepoUserError(res.error.code === "23P01" ? "That time was just taken. Pick another." : res.error.message);
+  }
+  throw new Error(`Database error while saving ${what}`);
+}
+
 const mapTask = (t: any): MentorTask => ({
   id: t.id,
   mentorId: t.mentor_id,
@@ -172,7 +192,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
       const ids = clientIds;
       const historyFrom = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
       const notesQuery = sb.from("session_notes").select("*").in("client_id", ids).order("created_at", { ascending: false }).limit(200);
-      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, sessions, appts, notes, convos, workouts, lifestyle, payments] =
+      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, sessions, appts, notes, convos, workouts, lifestyle, payments, onboarding, consents] =
         await Promise.all([
           sb.from("profiles").select("*").in("id", ids),
           sb.from("user_roles").select("user_id, role").in("user_id", ids),
@@ -196,6 +216,8 @@ export async function createSupabaseRepository(): Promise<Repository> {
           opts.includePayments
             ? sb.from("payments").select("*, products(kind, name), payment_plans(installment_count)").in("client_id", ids)
             : Promise.resolve({ data: [], error: null }),
+          sb.from("client_onboarding").select("*").in("client_id", ids),
+          sb.from("consent_records").select("*").in("user_id", ids),
         ]);
 
       // Clients cannot read enrollment_weeks (contains private mentor notes) → RPC returns their own weeks.
@@ -297,6 +319,11 @@ export async function createSupabaseRepository(): Promise<Repository> {
                 paidAt: x.paid_at, installmentNumber: x.installment_number, installmentsTotal: x.payment_plans?.installment_count ?? null, productKind: x.products?.kind ?? "custom",
               }))
             : undefined,
+          onboarding: (() => {
+            const r = of(check(onboarding, "onboarding"))[0];
+            return r ? mapOnboarding(r) : null;
+          })(),
+          consents: (check(consents, "consents") as any[]).filter((c) => c.user_id === id).map(mapConsent),
         });
       }
       return out;
@@ -475,6 +502,53 @@ export async function createSupabaseRepository(): Promise<Repository> {
       }
       check(await sb.from("messages").insert({ conversation_id: convo.id, sender_id: i.senderId, body: i.body }), "message");
       check(await sb.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", convo.id), "conversation");
+    },
+    async getOnboarding(clientId) {
+      const r = check(await sb.from("client_onboarding").select("*").eq("client_id", clientId).maybeSingle(), "onboarding");
+      return r ? mapOnboarding(r) : null;
+    },
+    async saveOnboardingStep(clientId, step, responses) {
+      const current = await repo.getOnboarding(clientId);
+      if (!current || current.completedAt) throw new RepoUserError("Onboarding is already complete.");
+      const steps = { ...current.steps, [step]: current.steps[step] ?? new Date().toISOString() };
+      const patch: Record<string, unknown> = { steps };
+      if (responses) patch.responses = { ...current.responses, ...responses };
+      check(await sb.from("client_onboarding").update(patch).eq("client_id", clientId), "onboarding");
+    },
+    async completeOnboarding() {
+      rpcCheck(await sb.rpc("complete_onboarding"), "onboarding");
+    },
+    async listConsents(userId) {
+      return rows(await sb.from("consent_records").select("*").eq("user_id", userId), "consents").map(mapConsent);
+    },
+    async recordConsent(i) {
+      check(
+        await sb.from("consent_records").insert({ user_id: i.userId, consent_type: i.type, document_version: i.version, granted: i.granted, source: i.source }),
+        "consent",
+      );
+    },
+    async updateClientPreferences(clientId, patch) {
+      const map: Record<string, unknown> = {
+        occupation: patch.occupation, is_business_owner: patch.isBusinessOwner, nutrition_features_enabled: patch.nutritionFeaturesEnabled,
+        weight_features_enabled: patch.weightFeaturesEnabled, faith_commitments_enabled: patch.faithCommitmentsEnabled, ai_processing_enabled: patch.aiProcessingEnabled,
+      };
+      const row = Object.fromEntries(Object.entries(map).filter(([, v]) => v !== undefined));
+      if (Object.keys(row).length) check(await sb.from("client_profiles").update(row).eq("client_id", clientId), "preferences");
+    },
+    async getBookingContext(_clientId, from, to) {
+      const w: any = (check(await sb.rpc("my_mentor_booking_window"), "booking window") as any[] | null)?.[0];
+      if (!w?.mentor_id) return { window: null, busy: [] };
+      const busy = rows(await sb.rpc("my_mentor_busy_times", { p_from: from.toISOString(), p_to: to.toISOString() }), "availability");
+      return {
+        window: {
+          mentorId: w.mentor_id, timezone: w.timezone, workingDays: w.working_days, unavailableDays: w.unavailable_days,
+          workdayStart: time(w.workday_start)!, workdayEnd: time(w.workday_end)!, sessionDurationMinutes: w.session_duration_minutes, bufferMinutes: w.buffer_minutes,
+        },
+        busy: busy.map((b: any) => ({ startsAt: b.starts_at, endsAt: b.ends_at })),
+      };
+    },
+    async bookOnboardingSessions(_clientId, starts) {
+      rpcCheck(await sb.rpc("book_onboarding_sessions", { p_starts: starts }), "sessions");
     },
     async writeAudit(e) {
       check(

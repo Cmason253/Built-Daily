@@ -12,6 +12,11 @@
 - Migration 10: mentor settings writable by mentors/admins only (previously any signed-in user could create their own row).
 - Weekly session workspace (`/mentor/clients/[id]/session`, "Session workspace" on the client profile, "Prepare" on the schedule): prep view (since last session, outstanding questions, reflections, goals & upcoming milestones, Big Three, training, commitments, last summary); 45-minute run-through with a 5-part segment timer; notes for the summary or private; assign commitments, update goals and create follow-up tasks mid-call; complete with logged minutes; editable summary draft (template, no AI, private notes never included) that the mentor approves before the client sees it. Meeting links only; nothing is recorded.
 - Migration 11: `summary` note visibility so in-call notes stay coach-only until the summary is approved.
+- Client onboarding (`/onboarding`, 10 steps): account, coaching agreement, privacy notice, coaching scope + communication boundaries (with 988/911), about you, fitness readiness (self-reported limitations prompt a "check with a qualified professional" acknowledgement), up to three baseline goals, training days + feature preferences (nutrition, weight, faith) + separate optional AI consent, weekly session booking from the mentor's real availability, program review. Clients can't reach the app until it's done; each agreement is recorded with its version; completion creates a "Review onboarding" priority for the mentor.
+- Mentor side: Onboarding card on the Command Center (progress, next step; kept out of active-client stats) and an Intake card on every client profile (answers, schedule, consent status).
+- Migration 12: onboarding responses, client self-update with completion guard, booking/availability/completion database functions.
+- Demo: sixth fictional client, Alex Morgan, mid-onboarding.
+- `BUILT_DAILY_DEMO_LOGIN_LIMIT` (default 30 per 10 min) so the e2e suite can sign in more often than the limiter allows.
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

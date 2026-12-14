@@ -19,6 +19,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/login`,
     timeout: 180_000,
     reuseExistingServer: false,
-    env: { BUILT_DAILY_DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1" },
+    env: { BUILT_DAILY_DATA_MODE: "demo", NEXT_TELEMETRY_DISABLED: "1", BUILT_DAILY_DEMO_LOGIN_LIMIT: "200" },
   },
 });

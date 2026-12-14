@@ -6,7 +6,10 @@ goals, payments). Security is a core requirement.
 **Compliance position:** BUILT DAILY makes **no** HIPAA or legal-compliance claims. Before production
 launch, review with counsel: Washington My Health My Data Act (likely applicable to fitness, body and
 well-being data), CAN-SPAM/TCPA for reminders, consumer-protection rules for coaching agreements and
-auto-renewals, and state privacy laws of clients' residences.
+auto-renewals, and state privacy laws of clients' residences. The onboarding agreement texts
+(`src/lib/domain/agreements.ts`: coaching agreement, privacy notice, coaching scope, communication,
+AI consent) are **draft wording** and must be reviewed by an attorney before launch. Each acceptance is
+stored in `consent_records` with the document version, so revised wording can be re-accepted.
 
 **Scope:** nonclinical coaching and personal development — not psychotherapy, medical treatment or an
 emergency service. Crisis resources (988, 911) are shown in the footer and on the client's mentor page.
@@ -35,7 +38,7 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 
 ## Tests
 - `tests/unit/auth.test.ts` — token tampering/expiry, access rules, rate limiter.
-- `tests/rls/rls.test.ts` — 23 database authorization tests (isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/rls/rls.test.ts` — 28 database authorization tests (onboarding ownership, completion checks, mentor busy-time privacy, booking rules, isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
 - `tests/e2e/app.spec.ts` — forged cookie rejected, signed-out redirects, client blocked from mentor area.
 
 ## Known gaps / to do before production

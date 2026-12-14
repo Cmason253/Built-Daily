@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentBars, CompletionBars } from "@/components/charts/charts";
 import { CheckinList, MarkReadButton, NotesPanel, StatusSelect } from "@/components/mentor/client-controls";
+import { IntakeCard } from "@/components/mentor/intake-card";
 import { MessageComposer } from "@/components/mentor/message-composer";
 import { PriorityQueue } from "@/components/mentor/priority-queue";
 import { AddTaskDialog } from "@/components/mentor/tasks-card";
@@ -49,7 +50,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           <div>
             <h1 className="display text-2xl">{s.name}</h1>
             <p className="text-sm text-muted">{s.occupation}</p>
-            <p className="mt-1 text-xs text-gold">{s.position ? `Week ${s.position.week} of ${s.position.totalWeeks} · ${s.weekTitle} · ${s.position.daysRemaining} days remaining` : "Not enrolled"}</p>
+            <p className="mt-1 text-xs text-gold">{s.position && !s.position.started && data.enrollment ? `Program starts ${formatDateKey(data.enrollment.startDate)}${data.onboarding && !data.onboarding.completedAt ? " · onboarding in progress" : ""}` : s.position ? `Week ${s.position.week} of ${s.position.totalWeeks} · ${s.weekTitle} · ${s.position.daysRemaining} days remaining` : "Not enrolled"}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -157,6 +158,8 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
               ) : <EmptyState icon={CalendarClock} title="No session scheduled" />}
             </CardContent>
           </Card>
+
+          <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
 
           <Card>
             <CardHeader>

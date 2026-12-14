@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function signIn(page: Page, name: string) {
   await page.goto("/login");
   await page.getByRole("button", { name: new RegExp(name) }).click();
-  await page.waitForURL(/\/(mentor|client)/);
+  await page.waitForURL(/\/(mentor|client|onboarding)/);
 }
 
 test.describe("public & auth", () => {
@@ -284,5 +284,83 @@ test.describe("session workspace", () => {
     await signIn(page, "Tom Becker");
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105/session");
     await expect(page.getByText("Session workspace")).toHaveCount(0);
+  });
+});
+
+test.describe("onboarding", () => {
+  test("new client completes all ten steps and the mentor sees the intake", async ({ page }) => {
+    // Before: the mentor sees Alex in the onboarding card, outside the active-client stats.
+    const pre = await page.context().browser()!.newContext();
+    const pp = await pre.newPage();
+    await signIn(pp, "Corey Mason");
+    await expect(pp.getByText("1/10 steps")).toBeVisible();
+    await expect(pp.getByRole("link", { name: "Alex Morgan" }).first()).toBeVisible();
+    await pre.close();
+
+    await signIn(page, "Alex Morgan");
+    await expect(page).toHaveURL(/\/onboarding/);
+    // Can't skip ahead to the app.
+    await page.goto("/client");
+    await expect(page).toHaveURL(/\/onboarding/);
+
+    await expect(page.getByRole("heading", { name: "Coaching agreement" })).toBeVisible();
+    const accept = page.getByRole("button", { name: "Accept & continue" });
+    await expect(accept).toBeDisabled();
+    await page.getByRole("checkbox", { name: /accept the coaching agreement/ }).click();
+    await accept.click();
+
+    await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+    await page.getByRole("checkbox", { name: /read the privacy notice/ }).click();
+    await page.getByRole("button", { name: "Accept & continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Scope & communication" })).toBeVisible();
+    await expect(page.getByText(/988/).first()).toBeVisible();
+    await page.getByRole("checkbox", { name: /non-clinical coaching/ }).click();
+    await page.getByRole("checkbox", { name: /how and when my mentor responds/ }).click();
+    await page.getByRole("button", { name: "Accept & continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
+    await page.getByLabel("What do you do?").fill("Owner, fictional HVAC company");
+    await page.getByRole("checkbox", { name: "I own a business" }).click();
+    await page.getByLabel("What does a typical weekday look like?").fill("Jobs 7 to 5, kids in the evening.");
+    await page.getByLabel("Why mentorship, and why now?").fill("Growing fast and dropping my own habits.");
+    await page.getByLabel("What do you want to be true in eight weeks?").fill("Training again and a lead tech in place.");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Fitness readiness" })).toBeVisible();
+    await page.getByLabel("Fitness goals").fill("Get back to three workouts a week.");
+    await page.getByRole("checkbox", { name: /injury, condition or limitation/ }).click();
+    await page.getByLabel(/what should your mentor know/).fill("Old shoulder injury.");
+    await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await page.getByRole("checkbox", { name: /check with a qualified professional/ }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Baseline goals" })).toBeVisible();
+    await page.getByLabel("Purpose goal").fill("Hire a lead technician");
+    await page.getByLabel("Body goal").fill("Train three times a week");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Training & preferences" })).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { name: "Weekly sessions" })).toBeVisible();
+    await page.getByRole("radiogroup", { name: "Time" }).getByRole("radio").first().click();
+    await page.getByRole("button", { name: "Book weekly sessions" }).click();
+
+    await expect(page.getByRole("heading", { name: "Your program" })).toBeVisible();
+    await expect(page.getByText("Establish the Foundation")).toBeVisible();
+    await page.getByRole("button", { name: "Start my program" }).click();
+    await expect(page).toHaveURL(/\/client$/);
+
+    // Mentor: intake visible, review task in priorities, onboarding card gone.
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await expect(mp.getByText("Review Alex Morgan's onboarding").first()).toBeVisible();
+    await mp.goto("/mentor/clients/00000000-0000-4000-8000-000000000106");
+    await expect(mp.getByText("Owner, fictional HVAC company").first()).toBeVisible();
+    await expect(mp.getByText(/Reported limitations/)).toBeVisible();
+    await expect(mp.getByText(/Accepted · 2026-12-v1/).first()).toBeVisible();
+    await mentor.close();
   });
 });

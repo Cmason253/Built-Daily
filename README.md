@@ -32,6 +32,7 @@ and resets when the server restarts.
 | James Whitaker — week 2 | Falling behind: missed check-ins and a missed workout |
 | Priya Nair — week 4 | Week-4 assessment overdue, Central time zone |
 | Tom Becker — week 8 | 96% consistency, approaching graduation, a failed installment |
+| Alex Morgan — new client | Just paid; walks through the 10-step onboarding (agreements, intake, goals, session booking). Mountain time zone. Resets when the server restarts |
 
 ## The mentor's daily rhythm (two short reviews)
 

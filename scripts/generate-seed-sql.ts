@@ -294,6 +294,23 @@ insert(
   })),
 );
 
+// ---------- onboarding & consent ----------
+const jsonb = (v: unknown) => raw(`${lit(JSON.stringify(v))}::jsonb`);
+insert(
+  "client_onboarding",
+  db.onboarding.map((o) => ({
+    client_id: o.clientId, enrollment_id: db.enrollments.find((e) => e.clientId === o.clientId)?.id ?? null,
+    steps: jsonb(o.steps), responses: jsonb(o.responses), completed_at: ts(o.completedAt), created_at: ts(o.createdAt),
+  })),
+);
+insert(
+  "consent_records",
+  db.consents.map((c) => ({
+    id: c.id, user_id: c.userId, consent_type: c.consentType, document_version: c.documentVersion, granted: c.granted,
+    granted_at: ts(c.grantedAt), revoked_at: ts(c.revokedAt), source: c.source,
+  })),
+);
+
 out.push("commit;\n");
 const target = join(process.cwd(), "supabase", "seed.sql");
 writeFileSync(target, out.join("\n"));

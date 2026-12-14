@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/brand/logo";
 import { BottomNav } from "@/components/client/bottom-nav";
 import { DemoBanner } from "@/components/shared/demo-banner";
@@ -10,6 +11,8 @@ export default async function ClientLayout({ children }: { children: React.React
   const viewer = await requireClient();
   const repo = await getRepository();
   const [data] = await repo.loadClients([viewer.id], { includePrivateNotes: false, includePayments: false });
+  // Paid but not yet onboarded → finish onboarding first.
+  if (data?.onboarding && !data.onboarding.completedAt) redirect("/onboarding");
   const unreadFromMentor = data?.messages.filter((m) => m.senderId !== viewer.id && !m.readAt).length ?? 0;
   return (
     <div className="min-h-dvh pb-24">

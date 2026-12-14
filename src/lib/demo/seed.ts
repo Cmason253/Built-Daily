@@ -4,6 +4,8 @@
  * The same generator produces supabase/seed.sql (scripts/generate-seed-sql.ts).
  */
 import { addDays, dateRange, startOfWeek, toDateKey, weekdayOf, zonedTimeToUtc, type DateKey } from "../domain/dates";
+import { COACHING_AGREEMENT, COACHING_SCOPE, COMMUNICATION_BOUNDARIES, PRIVACY_NOTICE, type ConsentRecord } from "../domain/agreements";
+import { ONBOARDING_STEP_KEYS, type ClientOnboarding } from "../domain/onboarding";
 import { DEFAULT_PROGRAM_WEEKS } from "../domain/program";
 import {
   DEFAULT_MENTOR_SETTINGS,
@@ -53,6 +55,8 @@ export interface DemoDatabase {
   lifestyle: LifestyleLog[];
   mentorTasks: MentorTask[];
   priorityActions: PriorityAction[];
+  onboarding: ClientOnboarding[];
+  consents: ConsentRecord[];
   auditLogs: AuditEntry[];
 }
 
@@ -72,6 +76,7 @@ export const DEMO_IDS = {
   james: "00000000-0000-4000-8000-000000000103",
   priya: "00000000-0000-4000-8000-000000000104",
   tom: "00000000-0000-4000-8000-000000000105",
+  alex: "00000000-0000-4000-8000-000000000106",
 } as const;
 
 const BIG_THREE: Record<string, string[]> = {
@@ -213,6 +218,8 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     lifestyle: [],
     mentorTasks: [],
     priorityActions: [],
+    onboarding: [],
+    consents: [],
     auditLogs: [],
   };
 
@@ -284,6 +291,25 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
       durationWeeks: 8,
     };
     db.enrollments.push(enrollment);
+
+    // ---------------- Onboarding (completed before the program started) ----------------
+    const onboardedAt = at(addDays(start, -3), "19:00", tz);
+    db.onboarding.push({
+      clientId: spec.id,
+      steps: Object.fromEntries(ONBOARDING_STEP_KEYS.map((k) => [k, onboardedAt])),
+      responses: {
+        personal: {
+          occupation: spec.occupation, isBusinessOwner: spec.isBusinessOwner, familyResponsibilities: "Married, two kids in school.",
+          typicalDay: "Up early, work 8–6, family evenings.", currentPriorities: spec.primaryGoals.join("; "),
+          whyNow: "I want structure and someone holding me to it.", desiredOutcomes: spec.primaryGoals.join("; "),
+        },
+      },
+      completedAt: onboardedAt,
+      createdAt: at(addDays(start, -4), "12:00", tz),
+    });
+    for (const doc of [COACHING_AGREEMENT, PRIVACY_NOTICE, COACHING_SCOPE, COMMUNICATION_BOUNDARIES]) {
+      db.consents.push({ id: uid(), userId: spec.id, consentType: doc.type, documentVersion: doc.version, granted: true, grantedAt: onboardedAt, revokedAt: null, source: "onboarding" });
+    }
 
     // ---------------- Commitments ----------------
     const H = (h: Partial<Habit> & Pick<Habit, "title" | "pillar" | "daysOfWeek">): Habit => ({
@@ -509,6 +535,27 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     }
   }
 
+  // ---------------- New enrollee, mid-onboarding ----------------
+  {
+    const tz = "America/Denver";
+    const today = toDateKey(now, tz);
+    let start = addDays(today, 1);
+    while (weekdayOf(start) !== 1) start = addDays(start, 1); // next Monday
+    db.profiles.push({ id: DEMO_IDS.alex, email: `alex@${DEMO_EMAIL_DOMAIN}`, fullName: "Alex Morgan", preferredName: null, timezone: tz, avatarUrl: null, roles: ["client"] });
+    db.clientProfiles.push({
+      clientId: DEMO_IDS.alex, status: "on_track", occupation: null, isBusinessOwner: null, primaryGoals: [],
+      faithCommitmentsEnabled: false, nutritionFeaturesEnabled: true, weightFeaturesEnabled: true, aiProcessingEnabled: false,
+    });
+    db.assignments.push({ mentorId: DEMO_IDS.mentor, clientId: DEMO_IDS.alex });
+    db.enrollments.push({ id: uid(), clientId: DEMO_IDS.alex, mentorId: DEMO_IDS.mentor, programName: "Eight-Week Private Mentorship", startDate: start, endDate: addDays(start, 56), status: "active", durationWeeks: 8 });
+    const paidAt = iso(new Date(now.getTime() - 2 * 3_600_000));
+    db.payments.push(
+      { id: uid(), clientId: DEMO_IDS.alex, description: "Discovery session", amountCents: 7500, status: "succeeded", dueDate: addDays(today, -6), paidAt: at(addDays(today, -6), "10:00", tz), installmentNumber: null, installmentsTotal: null, productKind: "discovery_session" },
+      { id: uid(), clientId: DEMO_IDS.alex, description: "Mentorship — paid in full (discovery credit applied)", amountCents: 192500, status: "succeeded", dueDate: today, paidAt, installmentNumber: 1, installmentsTotal: 1, productKind: "mentorship" },
+    );
+    db.onboarding.push({ clientId: DEMO_IDS.alex, steps: { account: paidAt }, responses: {}, completedAt: null, createdAt: paidAt });
+  }
+
   // ---------------- Mentor tasks ----------------
   db.mentorTasks.push(
     { id: uid(), mentorId: DEMO_IDS.mentor, clientId: DEMO_IDS.marcus, title: "Walk Marcus through the schedule hand-off plan", notes: "He asked for 10 minutes on delegation. Bring the hand-off checklist.", priority: "medium", showInPriorities: true, dueDate: mentorToday, completedAt: null, createdAt: iso(new Date(now.getTime() - 26 * 3_600_000)) },
@@ -529,4 +576,5 @@ export const DEMO_ACCOUNTS = [
   { id: DEMO_IDS.james, name: "James Whitaker", role: "Client · Week 2" },
   { id: DEMO_IDS.priya, name: "Priya Nair", role: "Client · Week 4" },
   { id: DEMO_IDS.tom, name: "Tom Becker", role: "Client · Week 8" },
+  { id: DEMO_IDS.alex, name: "Alex Morgan", role: "New client · Onboarding" },
 ];

@@ -16,6 +16,7 @@ Never edit an applied migration; add a new one.
 | `…0010_mentor_settings_staff_only` | mentor settings restricted to staff |
 | `…0007_storage` | private buckets progress-photos, message-attachments, avatars + object policies |
 | `…0011_session_summary_notes` | `session_notes.visibility` gains `summary`: in-call notes held coach-only until the mentor approves the session summary |
+| `…0012_onboarding` | `client_onboarding.responses`; clients update their own row (guard blocks `completed_at`); SECURITY DEFINER functions `complete_onboarding()` (checks all steps + 4 consents, creates mentor task + notification), `book_onboarding_sessions()` (working days/hours, weekly cadence, buffer, double-booking), `my_mentor_booking_window()`, `my_mentor_busy_times()` (time ranges only) |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 
