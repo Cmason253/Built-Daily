@@ -68,6 +68,7 @@ export const demoRepository: Repository = {
           goals: by(db.goals),
           appointments: by(db.appointments),
           notes: by(db.notes).filter((n) => opts.includePrivateNotes || n.visibility === "client"),
+          sessions: opts.includePrivateNotes ? by(db.sessions) : undefined,
           messages: by(db.messages),
           bigThree: by(db.bigThree).map(({ weekStart, items }) => ({ weekStart, items })),
           workouts: by(db.workouts),
@@ -205,7 +206,26 @@ export const demoRepository: Repository = {
     if (c) c.status = status;
   },
   async insertNote(input) {
-    demoDb().notes.push({ id: newId(), ...input, createdAt: getNow().toISOString() });
+    demoDb().notes.push({ id: newId(), ...input, sessionId: input.sessionId ?? null, createdAt: getNow().toISOString() });
+  },
+  async getSession(sessionId) {
+    return clone(demoDb().sessions.find((x) => x.id === sessionId) ?? null);
+  },
+  async ensureSession({ clientId, mentorId, appointmentId, weekNumber }) {
+    const db = demoDb();
+    const existing = appointmentId ? db.sessions.find((x) => x.appointmentId === appointmentId) : undefined;
+    if (existing) return clone(existing);
+    const created = { id: newId(), clientId, mentorId, appointmentId, weekNumber, status: "scheduled" as const, startedAt: null, completedAt: null, loggedMinutes: null, summaryDraft: null, summaryApprovedAt: null, summarySentAt: null };
+    db.sessions.push(created);
+    return clone(created);
+  },
+  async updateSession(sessionId, patch) {
+    const x = demoDb().sessions.find((y) => y.id === sessionId);
+    if (x) Object.assign(x, patch);
+  },
+  async setAppointmentStatus(appointmentId, status) {
+    const a = demoDb().appointments.find((y) => y.id === appointmentId);
+    if (a) a.status = status;
   },
   async insertMentorTask(input) {
     demoDb().mentorTasks.push({ id: newId(), ...input, completedAt: null, createdAt: getNow().toISOString() });

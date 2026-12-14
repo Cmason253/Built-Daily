@@ -4,6 +4,8 @@ import type {
   ClientStatus,
   CompletionStatus,
   DailyCheckin,
+  Appointment,
+  CoachingSession,
   Goal,
   GoalCategory,
   GoalUpdate,
@@ -78,6 +80,8 @@ export interface GoalFields {
   isPrimary: boolean;
 }
 
+export type SessionPatch = Partial<Pick<CoachingSession, "status" | "startedAt" | "completedAt" | "loggedMinutes" | "summaryDraft" | "summaryApprovedAt" | "summarySentAt">>;
+
 export interface PriorityActionInput {
   mentorId: string;
   clientId: string;
@@ -127,7 +131,12 @@ export interface Repository {
   acknowledgeCheckin(checkinId: string): Promise<void>;
   upsertPriorityAction(input: PriorityActionInput): Promise<void>;
   updateClientStatus(clientId: string, status: ClientStatus): Promise<void>;
-  insertNote(input: { clientId: string; authorId: string; visibility: "private" | "client"; body: string }): Promise<void>;
+  insertNote(input: { clientId: string; authorId: string; visibility: "private" | "client" | "summary"; body: string; sessionId?: string | null }): Promise<void>;
+  getSession(sessionId: string): Promise<CoachingSession | null>;
+  /** Returns the session for this appointment, creating it if needed. */
+  ensureSession(input: { clientId: string; mentorId: string; appointmentId: string | null; weekNumber: number | null }): Promise<CoachingSession>;
+  updateSession(sessionId: string, patch: SessionPatch): Promise<void>;
+  setAppointmentStatus(appointmentId: string, status: Appointment["status"]): Promise<void>;
   insertMentorTask(input: Omit<MentorTask, "id" | "createdAt" | "completedAt">): Promise<void>;
   setMentorTaskCompleted(taskId: string, completed: boolean): Promise<void>;
   /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */

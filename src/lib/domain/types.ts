@@ -205,11 +205,29 @@ export interface Appointment {
   meetingUrl: string | null;
 }
 
+export interface CoachingSession {
+  id: string;
+  clientId: string;
+  mentorId: string;
+  appointmentId: string | null;
+  weekNumber: number | null;
+  status: "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
+  startedAt: string | null;
+  completedAt: string | null;
+  loggedMinutes: number | null;
+  /** Private to coaches until approved. */
+  summaryDraft: string | null;
+  summaryApprovedAt: string | null;
+  summarySentAt: string | null;
+}
+
 export interface SessionNote {
   id: string;
   clientId: string;
+  sessionId?: string | null;
   authorId: string | null;
-  visibility: "private" | "client";
+  /** summary = in-session note for the client, coach-only until the summary is approved. */
+  visibility: "private" | "client" | "summary";
   body: string;
   createdAt: string;
 }
@@ -323,6 +341,8 @@ export interface ClientDataSet {
   notes: SessionNote[];
   messages: Message[];
   bigThree?: WeeklyPriorities[];
+  /** Coaching sessions — coaches only (drafts are private). */
+  sessions?: CoachingSession[];
   workouts: WorkoutSession[];
   lifestyle: LifestyleLog[];
   /** Only loaded for super_admin viewers and for the client themself. */

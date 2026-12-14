@@ -15,6 +15,7 @@ Never edit an applied migration; add a new one.
 | `…0009_goal_updates` | goal progress updates + mentor feedback |
 | `…0010_mentor_settings_staff_only` | mentor settings restricted to staff |
 | `…0007_storage` | private buckets progress-photos, message-attachments, avatars + object policies |
+| `…0011_session_summary_notes` | `session_notes.visibility` gains `summary`: in-call notes held coach-only until the mentor approves the session summary |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

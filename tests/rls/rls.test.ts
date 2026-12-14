@@ -154,6 +154,22 @@ d("Row Level Security", () => {
     await expect(as(U.client1, (q) => q("insert into public.mentor_settings (mentor_id) values ($1)", [U.client1]))).rejects.toThrow(/row-level security/);
   });
 
+  it("coaching sessions (with unapproved summary drafts) are invisible to clients and other mentors", async () => {
+    const r = await db.query("insert into public.coaching_sessions (client_id, mentor_id, status, summary_draft) values ($1,$2,'completed','draft text') returning id", [U.client1, U.mentorA]);
+    await db.query("insert into public.session_notes (client_id, author_id, session_id, visibility, body) values ($1,$2,$3,'private','session private')", [U.client1, U.mentorA, r.rows[0].id]);
+    expect(await count(U.client1, "select * from public.coaching_sessions")).toBe(0);
+    expect(await count(U.mentorB, "select * from public.coaching_sessions")).toBe(0);
+    expect(await count(U.mentorA, "select * from public.coaching_sessions")).toBe(1);
+    expect(await count(U.client1, "select * from public.session_notes where body = 'session private'")).toBe(0);
+    await expect(as(U.client1, (q) => q("update public.coaching_sessions set summary_approved_at = now() returning id"))).resolves.toMatchObject({ rows: [] });
+    // In-call "for summary" notes stay coach-only until the summary is approved.
+    await db.query("insert into public.session_notes (client_id, author_id, session_id, visibility, body) values ($1,$2,$3,'summary','for summary')", [U.client1, U.mentorA, r.rows[0].id]);
+    expect(await count(U.client1, "select * from public.session_notes where body = 'for summary'")).toBe(0);
+    expect(await count(U.mentorA, "select * from public.session_notes where body = 'for summary'")).toBe(1);
+    await db.query("delete from public.coaching_sessions where id = $1", [r.rows[0].id]);
+    await db.query("delete from public.session_notes where body in ('session private','for summary')");
+  });
+
   it("private mentor notes are never visible to the client", async () => {
     const rows = await as(U.client1, async (q) => (await q("select visibility from public.session_notes")).rows);
     expect(rows.map((r) => r.visibility)).toEqual(["client"]);

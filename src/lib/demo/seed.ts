@@ -11,6 +11,7 @@ import {
   type Assessment,
   type AssessmentArea,
   type ClientProfile,
+  type CoachingSession,
   type DailyCheckin,
   type Enrollment,
   type Goal,
@@ -45,6 +46,7 @@ export interface DemoDatabase {
   bigThree: (WeeklyPriorities & { clientId: string })[];
   appointments: Appointment[];
   notes: SessionNote[];
+  sessions: CoachingSession[];
   messages: Message[];
   payments: Payment[];
   workouts: WorkoutSession[];
@@ -204,6 +206,7 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     bigThree: [],
     appointments: [],
     notes: [],
+    sessions: [],
     messages: [],
     payments: [],
     workouts: [],
@@ -412,7 +415,15 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
       const day = addDays(start, (w - 1) * 7 + 2);
       const startsAt = zonedTimeToUtc(day, spec.sessionSlot.time, mentorTz);
       const id = uid();
-      db.appointments.push({ id, mentorId: DEMO_IDS.mentor, clientId: spec.id, kind: "mentorship", startsAt: iso(startsAt), endsAt: iso(new Date(startsAt.getTime() + 45 * 60_000)), status: "completed", meetingUrl: "https://meet.google.com/demo-builtdaily" });
+      const endsAt = new Date(startsAt.getTime() + 45 * 60_000);
+      db.appointments.push({ id, mentorId: DEMO_IDS.mentor, clientId: spec.id, kind: "mentorship", startsAt: iso(startsAt), endsAt: iso(endsAt), status: "completed", meetingUrl: "https://meet.google.com/demo-builtdaily" });
+      const approved = iso(new Date(endsAt.getTime() + 60 * 60_000));
+      db.sessions.push({
+        id: uid(), clientId: spec.id, mentorId: DEMO_IDS.mentor, appointmentId: id, weekNumber: w, status: "completed",
+        startedAt: iso(startsAt), completedAt: iso(endsAt), loggedMinutes: 45,
+        summaryDraft: `${spec.preferredName ?? spec.fullName.split(" ")[0]},\n\nThanks for today's session — week ${w}. Keep the commitments simple and protect the morning.\n\nBetter is built daily.\nCorey`,
+        summaryApprovedAt: approved, summarySentAt: approved,
+      });
     }
     const next = sessionSlot(spec.sessionSlot.k, `${String(sh).padStart(2, "0")}:${String(sm).padStart(2, "0")}`);
     db.appointments.push({ id: uid(), mentorId: DEMO_IDS.mentor, clientId: spec.id, kind: "mentorship", startsAt: iso(next), endsAt: iso(new Date(next.getTime() + 45 * 60_000)), status: "scheduled", meetingUrl: "https://meet.google.com/demo-builtdaily" });

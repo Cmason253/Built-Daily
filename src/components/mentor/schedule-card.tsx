@@ -22,6 +22,7 @@ export function ScheduleCard({ d }: { d: MentorDashboard }) {
                   <p className="tabular text-sm">{formatTime(a.startsAt, d.timezone)}</p>
                 </div>
                 <Link href={`/mentor/clients/${a.clientId}`} className="min-w-0 flex-1 truncate text-sm hover:text-gold">{a.clientName}</Link>
+                <Link href={`/mentor/clients/${a.clientId}/session`} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-elevated hover:text-gold" aria-label={`Prepare session with ${a.clientName}`}>Prepare</Link>
                 {a.meetingUrl && (
                   <a href={a.meetingUrl} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-muted hover:text-gold" aria-label={`Join meeting with ${a.clientName}`}><Video className="size-4" /></a>
                 )}

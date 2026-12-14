@@ -243,3 +243,46 @@ test.describe("mentor schedule", () => {
     await expect(page).toHaveURL(/\/client/);
   });
 });
+
+test.describe("session workspace", () => {
+  test("run a session: notes, complete, approve — client sees only the approved summary", async ({ page }) => {
+    const tag = Date.now().toString().slice(-6);
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105/session");
+    await page.getByRole("button", { name: "Start session" }).click();
+    await page.getByLabel("Session note").fill(`Shared point ${tag}`);
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.getByText(`Shared point ${tag}`)).toBeVisible();
+    await page.getByRole("radio", { name: /Private/ }).click();
+    await page.getByLabel("Session note").fill(`Secret ${tag}`);
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.getByText(`Secret ${tag}`)).toBeVisible();
+
+    await page.getByRole("button", { name: "Complete session" }).click();
+    const summary = page.getByLabel("Session summary");
+    await expect(summary).toContainText(`Shared point ${tag}`);
+    await expect(summary).not.toContainText(`Secret ${tag}`);
+
+    // Before approval the client sees nothing.
+    const client = await page.context().browser()!.newContext();
+    const cp = await client.newPage();
+    await signIn(cp, "Tom Becker");
+    await cp.goto("/client/mentor");
+    await expect(cp.getByText(`Shared point ${tag}`)).toHaveCount(0);
+
+    await summary.fill(`Tom, great session. Shared point ${tag}. Edited by mentor.`);
+    await page.getByRole("button", { name: /Approve & share/ }).click();
+    await expect(page.getByText(/summary shared/)).toBeVisible();
+
+    await cp.reload();
+    await expect(cp.getByText(/Edited by mentor/)).toBeVisible();
+    await expect(cp.getByText(`Secret ${tag}`)).toHaveCount(0);
+    await client.close();
+  });
+
+  test("clients cannot open the session workspace", async ({ page }) => {
+    await signIn(page, "Tom Becker");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105/session");
+    await expect(page.getByText("Session workspace")).toHaveCount(0);
+  });
+});

@@ -54,6 +54,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusSelect clientId={s.id} status={s.status} />
+          <Button asChild size="sm" variant="primary"><Link href={`/mentor/clients/${s.id}/session`}><Video /> Session workspace</Link></Button>
           <MessageComposer clientId={s.id} clientName={s.name} firstName={firstName}><Button size="sm" variant="secondary"><MessageSquare /> Message</Button></MessageComposer>
           <AddTaskDialog clients={[{ id: s.id, name: s.name }]} defaultClientId={s.id}><Button size="sm" variant="secondary"><Plus /> Add priority</Button></AddTaskDialog>
         </div>

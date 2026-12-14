@@ -233,6 +233,14 @@ insert(
   })),
 );
 insert(
+  "coaching_sessions",
+  db.sessions.map((x) => ({
+    id: x.id, client_id: x.clientId, mentor_id: x.mentorId, appointment_id: x.appointmentId, week_number: x.weekNumber, status: x.status,
+    started_at: ts(x.startedAt), completed_at: ts(x.completedAt), logged_minutes: x.loggedMinutes, summary_draft: x.summaryDraft,
+    summary_approved_at: ts(x.summaryApprovedAt), summary_sent_at: ts(x.summarySentAt),
+  })),
+);
+insert(
   "session_notes",
   db.notes.map((n) => ({ id: n.id, client_id: n.clientId, author_id: n.authorId, visibility: n.visibility, body: n.body, created_at: ts(n.createdAt) })),
 );

@@ -10,6 +10,8 @@
 - Migration 9: `goal_updates` (append-only; clients post progress only, authors can't be spoofed).
 - My schedule (`/mentor/settings`): working / off / unavailable days, workday hours, time zone, morning & afternoon review times, weekly prep day, session length, buffer, away message. Drives the Command Center review mode and snooze times.
 - Migration 10: mentor settings writable by mentors/admins only (previously any signed-in user could create their own row).
+- Weekly session workspace (`/mentor/clients/[id]/session`, "Session workspace" on the client profile, "Prepare" on the schedule): prep view (since last session, outstanding questions, reflections, goals & upcoming milestones, Big Three, training, commitments, last summary); 45-minute run-through with a 5-part segment timer; notes for the summary or private; assign commitments, update goals and create follow-up tasks mid-call; complete with logged minutes; editable summary draft (template, no AI, private notes never included) that the mentor approves before the client sees it. Meeting links only; nothing is recorded.
+- Migration 11: `summary` note visibility so in-call notes stay coach-only until the summary is approved.
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

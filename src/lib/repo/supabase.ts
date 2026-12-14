@@ -6,6 +6,7 @@ import {
   DEFAULT_MENTOR_SETTINGS,
   type Assessment,
   type ClientDataSet,
+  type CoachingSession,
   type Habit,
   type HabitSchedule,
   type MentorSettings,
@@ -73,6 +74,12 @@ const mapHabit = (h: any): Habit => {
     sortOrder: h.sort_order,
   };
 };
+
+const mapSession = (r: any): CoachingSession => ({
+  id: r.id, clientId: r.client_id, mentorId: r.mentor_id, appointmentId: r.appointment_id, weekNumber: r.week_number, status: r.status,
+  startedAt: r.started_at, completedAt: r.completed_at, loggedMinutes: r.logged_minutes, summaryDraft: r.summary_draft,
+  summaryApprovedAt: r.summary_approved_at, summarySentAt: r.summary_sent_at,
+});
 
 const habitRow = (f: HabitFields) => ({
   title: f.title, description: f.description, pillar: f.pillar, completion_type: f.completionType, target_value: f.targetValue,
@@ -165,7 +172,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
       const ids = clientIds;
       const historyFrom = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
       const notesQuery = sb.from("session_notes").select("*").in("client_id", ids).order("created_at", { ascending: false }).limit(200);
-      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, appts, notes, convos, workouts, lifestyle, payments] =
+      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, sessions, appts, notes, convos, workouts, lifestyle, payments] =
         await Promise.all([
           sb.from("profiles").select("*").in("id", ids),
           sb.from("user_roles").select("user_id, role").in("user_id", ids),
@@ -180,6 +187,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
           sb.from("client_assessments").select("*").in("client_id", ids),
           sb.from("goals").select("*, goal_milestones(*), goal_updates(*)").in("client_id", ids),
           sb.from("weekly_checkins").select("client_id, week_start, big_three").in("client_id", ids).gte("week_start", historyFrom),
+          opts.includePrivateNotes ? sb.from("coaching_sessions").select("*").in("client_id", ids) : Promise.resolve({ data: [], error: null }),
           sb.from("appointments").select("*").in("client_id", ids).gte("starts_at", new Date(Date.now() - 70 * 86_400_000).toISOString()),
           opts.includePrivateNotes ? notesQuery : notesQuery.eq("visibility", "client"),
           sb.from("conversations").select("id, client_id, messages(id, sender_id, body, created_at, read_at, is_draft, deleted_at)").in("client_id", ids),
@@ -272,7 +280,8 @@ export async function createSupabaseRepository(): Promise<Repository> {
           appointments: of(check(appts, "appointments")).map((a) => ({
             id: a.id, mentorId: a.mentor_id, clientId: id, kind: a.kind, startsAt: a.starts_at, endsAt: a.ends_at, status: a.status, meetingUrl: a.meeting_url,
           })),
-          notes: of(check(notes, "notes")).map((n) => ({ id: n.id, clientId: id, authorId: n.author_id, visibility: n.visibility, body: n.body, createdAt: n.created_at })),
+          notes: of(check(notes, "notes")).map((n) => ({ id: n.id, clientId: id, sessionId: n.session_id, authorId: n.author_id, visibility: n.visibility, body: n.body, createdAt: n.created_at })),
+          sessions: opts.includePrivateNotes ? of(check(sessions, "sessions")).map(mapSession) : undefined,
           messages: of(check(convos, "conversations")).flatMap((c) =>
             (c.messages ?? [])
               .filter((m: any) => !m.is_draft && !m.deleted_at)
@@ -417,7 +426,32 @@ export async function createSupabaseRepository(): Promise<Repository> {
       check(await sb.from("client_profiles").update({ status }).eq("client_id", clientId), "client status");
     },
     async insertNote(i) {
-      check(await sb.from("session_notes").insert({ client_id: i.clientId, author_id: i.authorId, visibility: i.visibility, body: i.body }), "note");
+      check(await sb.from("session_notes").insert({ client_id: i.clientId, author_id: i.authorId, visibility: i.visibility, body: i.body, session_id: i.sessionId ?? null }), "note");
+    },
+    async getSession(sessionId) {
+      const r = check(await sb.from("coaching_sessions").select("*").eq("id", sessionId).maybeSingle(), "session");
+      return r ? mapSession(r) : null;
+    },
+    async ensureSession({ clientId, mentorId, appointmentId, weekNumber }) {
+      if (appointmentId) {
+        const r = check(await sb.from("coaching_sessions").select("*").eq("appointment_id", appointmentId).maybeSingle(), "session");
+        if (r) return mapSession(r);
+      }
+      const created = check(
+        await sb.from("coaching_sessions").insert({ client_id: clientId, mentor_id: mentorId, appointment_id: appointmentId, week_number: weekNumber }).select("*").single(),
+        "session",
+      );
+      return mapSession(created);
+    },
+    async updateSession(sessionId, p) {
+      const map: Record<string, unknown> = {
+        status: p.status, started_at: p.startedAt, completed_at: p.completedAt, logged_minutes: p.loggedMinutes,
+        summary_draft: p.summaryDraft, summary_approved_at: p.summaryApprovedAt, summary_sent_at: p.summarySentAt,
+      };
+      check(await sb.from("coaching_sessions").update(Object.fromEntries(Object.entries(map).filter(([, v]) => v !== undefined))).eq("id", sessionId), "session");
+    },
+    async setAppointmentStatus(appointmentId, status) {
+      check(await sb.from("appointments").update({ status }).eq("id", appointmentId), "appointment");
     },
     async insertMentorTask(t) {
       check(
