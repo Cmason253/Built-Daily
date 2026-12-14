@@ -14,7 +14,7 @@
 
 ## Phase 2 — Core coaching experience (next)
 1. [x] Commitment builder: mentors create/edit recurring & one-time commitments, rest days, excuse/reschedule
-2. Program builder: edit the default 8-week template; per-client week customisation (lessons, assignments, links)
+2. [x] Program builder: edit the default 8-week template; per-client week customisation (lessons, assignments, links)
 3. [x] Goal management: create/edit goals, milestones, weekly Big Three, mentor feedback
 4. [x] Onboarding flow (10 steps) with agreement + consent records, mentor notification
 5. [x] Assessments: onboarding / week 4 / week 8 forms + comparison charts

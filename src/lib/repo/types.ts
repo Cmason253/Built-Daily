@@ -22,6 +22,8 @@ import type {
   PriorityAction,
   PriorityLevel,
   Profile,
+  ProgramTemplate,
+  ProgramWeek,
 } from "../domain/types";
 
 export interface LoadOptions {
@@ -154,6 +156,12 @@ export interface Repository {
   /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */
   markMessagesRead(clientId: string, from: "client" | "mentor"): Promise<void>;
   sendMessage(input: { clientId: string; mentorId: string; senderId: string; body: string }): Promise<void>;
+  /** The default program template with its weeks. */
+  getTemplate(): Promise<ProgramTemplate>;
+  saveTemplateWeek(templateId: string, week: ProgramWeek): Promise<void>;
+  /** Upserts one week of a client's own program copy (including private mentor notes). */
+  saveEnrollmentWeek(input: { enrollmentId: string; clientId: string; week: ProgramWeek }): Promise<void>;
+  setWeekItemCompleted(input: { clientId: string; enrollmentId: string; weekNumber: number; itemId: string; done: boolean }): Promise<void>;
   getAssessment(assessmentId: string): Promise<Assessment | null>;
   /** Saves all eight ratings and stamps completion. The database refuses re-submission by clients. */
   submitAssessment(assessmentId: string, scores: Record<AssessmentArea, number>): Promise<void>;

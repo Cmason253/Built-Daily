@@ -25,6 +25,8 @@ import {
   type Message,
   type Payment,
   type PriorityAction,
+  type ProgramTemplate,
+  type ProgramWeek,
   type Profile,
   type RestDay,
   type SessionNote,
@@ -57,6 +59,9 @@ export interface DemoDatabase {
   priorityActions: PriorityAction[];
   onboarding: ClientOnboarding[];
   consents: ConsentRecord[];
+  templates: ProgramTemplate[];
+  enrollmentWeeks: { enrollmentId: string; clientId: string; week: ProgramWeek }[];
+  weekItemCompletions: { clientId: string; enrollmentId: string; itemId: string; weekNumber: number; completedAt: string }[];
   auditLogs: AuditEntry[];
 }
 
@@ -94,6 +99,7 @@ const BIG_THREE_PROGRESS: Record<string, string> = {
   [DEMO_IDS.tom]: "Venue confirmed. Invitations drafted.",
 };
 
+export const DEMO_TEMPLATE_ID = "00000000-0000-4000-8000-000000000201";
 export const DEMO_EMAIL_DOMAIN = "demo.builtdaily.test";
 
 // Deterministic PRNG (mulberry32)
@@ -220,6 +226,9 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     priorityActions: [],
     onboarding: [],
     consents: [],
+    templates: [{ id: DEMO_TEMPLATE_ID, name: "BUILT DAILY Eight-Week Private Mentorship", durationWeeks: 8, weeks: structuredClone(DEFAULT_PROGRAM_WEEKS) }],
+    enrollmentWeeks: [],
+    weekItemCompletions: [],
     auditLogs: [],
   };
 
@@ -291,6 +300,20 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
       durationWeeks: 8,
     };
     db.enrollments.push(enrollment);
+    // Each client gets their own copy of the program weeks, customisable by the mentor.
+    for (const w of DEFAULT_PROGRAM_WEEKS) db.enrollmentWeeks.push({ enrollmentId: enrollment.id, clientId: spec.id, week: { ...structuredClone(w), mentorNotes: null } });
+    // Assignments and action items from finished weeks are mostly checked off (own PRNG so other demo data is unchanged).
+    const programRand = rng(spec.seed + 1000);
+    for (const w of DEFAULT_PROGRAM_WEEKS.filter((x) => (x.weekNumber) * 7 <= spec.dayIndex)) {
+      for (const item of (w.content ?? []).filter((i) => i.kind === "assignment" || i.kind === "action_item")) {
+        if (programRand() < spec.earlierRate) db.weekItemCompletions.push({ clientId: spec.id, enrollmentId: enrollment.id, itemId: item.id, weekNumber: w.weekNumber, completedAt: at(addDays(start, w.weekNumber * 7 - 2), "20:00", tz) });
+      }
+    }
+    if (spec.id === DEMO_IDS.marcus) {
+      const w6 = db.enrollmentWeeks.find((x) => x.clientId === spec.id && x.week.weekNumber === 6)!.week;
+      w6.content = [...(w6.content ?? []), { id: "marcus-w6-handoff", kind: "action_item", title: "Hand Monday scheduling to your ops lead", description: "Walk them through it Friday; stay out of it Monday unless they ask.", url: null }];
+      w6.mentorNotes = "Delegation is the lever this week. He tends to take it back by Wednesday. Ask what he let go of.";
+    }
 
     // ---------------- Onboarding (completed before the program started) ----------------
     const onboardedAt = at(addDays(start, -3), "19:00", tz);
@@ -547,7 +570,9 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
       faithCommitmentsEnabled: false, nutritionFeaturesEnabled: true, weightFeaturesEnabled: true, aiProcessingEnabled: false,
     });
     db.assignments.push({ mentorId: DEMO_IDS.mentor, clientId: DEMO_IDS.alex });
-    db.enrollments.push({ id: uid(), clientId: DEMO_IDS.alex, mentorId: DEMO_IDS.mentor, programName: "Eight-Week Private Mentorship", startDate: start, endDate: addDays(start, 56), status: "active", durationWeeks: 8 });
+    const alexEnrollment = uid();
+    db.enrollments.push({ id: alexEnrollment, clientId: DEMO_IDS.alex, mentorId: DEMO_IDS.mentor, programName: "Eight-Week Private Mentorship", startDate: start, endDate: addDays(start, 56), status: "active", durationWeeks: 8 });
+    for (const w of DEFAULT_PROGRAM_WEEKS) db.enrollmentWeeks.push({ enrollmentId: alexEnrollment, clientId: DEMO_IDS.alex, week: { ...structuredClone(w), mentorNotes: null } });
     const paidAt = iso(new Date(now.getTime() - 2 * 3_600_000));
     db.payments.push(
       { id: uid(), clientId: DEMO_IDS.alex, description: "Discovery session", amountCents: 7500, status: "succeeded", dueDate: addDays(today, -6), paidAt: at(addDays(today, -6), "10:00", tz), installmentNumber: null, installmentsTotal: null, productKind: "discovery_session" },

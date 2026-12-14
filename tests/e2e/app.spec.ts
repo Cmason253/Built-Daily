@@ -414,3 +414,54 @@ test.describe("self-assessments", () => {
     await expect(page.getByRole("list", { name: "Assessment schedule" }).getByText(/Submitted/).nth(1)).toBeVisible();
   });
 });
+
+test.describe("program builder", () => {
+  test("admin adds an item to the master template", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/program");
+    const week = page.getByRole("group", { name: "Week 7" });
+    await week.locator("summary").click();
+    await week.getByRole("button", { name: "Add item" }).click();
+    await week.getByRole("textbox", { name: "Item title" }).last().fill("Write your personal standards");
+    await week.getByRole("button", { name: "Save week 7" }).click();
+    await expect(page.getByText("Week 7 saved. Applies to new enrollments.")).toBeVisible();
+    await page.reload();
+    await page.getByRole("group", { name: "Week 7" }).locator("summary").click();
+    await expect(page.getByRole("group", { name: "Week 7" }).getByRole("textbox", { name: "Item title" }).last()).toHaveValue("Write your personal standards");
+  });
+
+  test("mentor customises a client's week; client sees the item but not the private note and checks it off; reset restores", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103/program");
+    const week = page.locator("details[open]");
+    await week.getByRole("button", { name: "Add item" }).click();
+    await week.getByRole("textbox", { name: "Item title" }).last().fill("Call two clients before 9am");
+    await week.getByLabel("Private mentor notes").fill("Watch the workload this week");
+    await week.getByRole("button", { name: /Save week \d/ }).click();
+    await expect(page.getByText(/Week \d saved/)).toBeVisible();
+    await expect(page.locator("details[open]").getByText("Customised")).toBeVisible();
+
+    const client = await page.context().browser()!.newContext();
+    const cp = await client.newPage();
+    await signIn(cp, "James Whitaker");
+    await cp.goto("/client/program");
+    const item = cp.getByRole("checkbox", { name: "Call two clients before 9am: not done" });
+    await expect(item).toBeVisible();
+    await expect(cp.getByText("Watch the workload this week")).toHaveCount(0);
+    await item.click();
+    await expect(cp.getByRole("checkbox", { name: "Call two clients before 9am: done" })).toBeVisible();
+    await cp.reload();
+    await expect(cp.getByRole("checkbox", { name: "Call two clients before 9am: done" })).toBeVisible();
+    await cp.goto("/mentor/program");
+    await expect(cp.getByRole("button", { name: "Add item" })).toHaveCount(0);
+    await client.close();
+
+    await page.reload();
+    await page.locator("details[open]").getByRole("button", { name: "Reset to template" }).click();
+    await expect(page.getByText(/reset to the template/)).toBeVisible();
+    await page.reload();
+    await expect(page.locator("details[open]").getByRole("textbox", { name: "Item title" }).first()).toBeVisible();
+    await expect(page.locator('details[open] input[value="Call two clients before 9am"]')).toHaveCount(0);
+    await expect(page.locator("details[open]").getByText("Customised")).toHaveCount(0);
+  });
+});

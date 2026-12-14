@@ -395,4 +395,70 @@ d("Row Level Security", () => {
       expect(rows.rows).toEqual([{ kind: "onboarding", offset_days: 0 }, { kind: "week_4", offset_days: 24 }, { kind: "week_8", offset_days: 54 }]);
     });
   });
+  describe("program builder", () => {
+    let tmpl = "";
+    let e1 = "";
+    let e2 = "";
+
+    beforeAll(async () => {
+      const t = await db.query(`insert into public.program_templates (name, duration_weeks) values ('RLS template', 8) returning id`);
+      tmpl = t.rows[0].id;
+      await db.query(`insert into public.program_weeks (template_id, week_number, title) values ($1, 1, 'Week one')`, [tmpl]);
+      const prog = await db.query(`insert into public.coaching_programs (slug, name) values ('rls-test', 'RLS test') on conflict (slug) do update set name = excluded.name returning id`);
+      const enrol = async (client: string, mentor: string) => {
+        const found = await db.query("select id from public.program_enrollments where client_id = $1 and status = 'active'", [client]);
+        if (found.rows[0]) return found.rows[0].id as string;
+        const r = await db.query(`insert into public.program_enrollments (client_id, program_id, mentor_id, start_date, end_date, status)
+          values ($1, $2, $3, current_date - 10, current_date + 46, 'active') returning id`, [client, prog.rows[0].id, mentor]);
+        return r.rows[0].id as string;
+      };
+      e1 = await enrol(U.client1, U.mentorA);
+      e2 = await enrol(U.client2, U.mentorB);
+      await db.query(`insert into public.enrollment_weeks (enrollment_id, client_id, week_number, title, content, mentor_notes)
+        values ($1, $2, 1, 'Foundation', '[{"id":"a1","kind":"action_item","title":"Plan the week"}]', 'private coach note')`, [e1, U.client1]);
+    });
+
+    it("only the administrator can edit the master template", async () => {
+      const mentor = await as(U.mentorA, (q) => q("update public.program_weeks set title = 'x' where template_id = $1 returning id", [tmpl]));
+      expect(mentor.rows).toHaveLength(0);
+      await expect(as(U.mentorA, (q) => q("insert into public.program_weeks (template_id, week_number, title) values ($1, 2, 'x')", [tmpl]))).rejects.toThrow(/row-level security/);
+      const admin = await as(U.admin, (q) => q("update public.program_weeks set title = 'Edited' where template_id = $1 returning id", [tmpl]));
+      expect(admin.rows).toHaveLength(1);
+    });
+
+    it("clients read their week content through my_program_weeks, never the private mentor notes", async () => {
+      expect(await count(U.client1, "select * from public.enrollment_weeks where enrollment_id = $1", [e1])).toBe(0);
+      const r = await as(U.client1, (q) => q("select * from public.my_program_weeks()"));
+      const mine = r.rows.filter((w) => w.enrollment_id === e1);
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).not.toHaveProperty("mentor_notes");
+      expect(JSON.stringify(mine[0].content)).toContain("Plan the week");
+      const other = await as(U.client2, (q) => q("select * from public.my_program_weeks()"));
+      expect(other.rows.filter((w) => w.enrollment_id === e1)).toHaveLength(0);
+      expect(await count(U.mentorB, "select * from public.enrollment_weeks where enrollment_id = $1", [e1])).toBe(0);
+      expect(await count(U.mentorA, "select mentor_notes from public.enrollment_weeks where enrollment_id = $1", [e1])).toBe(1);
+    });
+
+    it("week content is bounded and client_id must match the enrollment", async () => {
+      const big = JSON.stringify(Array.from({ length: 21 }, (_, n) => ({ id: `i${n}`, kind: "lesson", title: "x" })));
+      await expect(as(U.mentorA, (q) => q("update public.enrollment_weeks set content = $2::jsonb where enrollment_id = $1", [e1, big]))).rejects.toThrow(/content_array/);
+      await expect(as(U.mentorA, (q) => q("insert into public.enrollment_weeks (enrollment_id, client_id, week_number, title) values ($1, $2, 2, 'x')", [e1, U.client2]))).rejects.toThrow();
+    });
+
+    it("clients check off only their own items; other clients and mentors can't touch them", async () => {
+      const ok = await as(U.client1, async (q) => {
+        await q("insert into public.week_item_completions (client_id, enrollment_id, week_number, item_id) values ($1, $2, 1, 'a1')", [U.client1, e1]);
+        return (await q("delete from public.week_item_completions where enrollment_id = $1 returning id", [e1])).rows.length;
+      });
+      expect(ok).toBe(1);
+      await expect(as(U.client2, (q) => q("insert into public.week_item_completions (client_id, enrollment_id, week_number, item_id) values ($1, $2, 1, 'a1')", [U.client1, e1]))).rejects.toThrow(/row-level security/);
+      await expect(as(U.client2, (q) => q("insert into public.week_item_completions (client_id, enrollment_id, week_number, item_id) values ($1, $2, 1, 'a1')", [U.client2, e1]))).rejects.toThrow(/match the enrollment/);
+      await expect(as(U.client1, (q) => q("insert into public.week_item_completions (client_id, enrollment_id, week_number, item_id) values ($1, $2, 1, 'bad id;')", [U.client1, e1]))).rejects.toThrow(/check/);
+      await db.query("insert into public.week_item_completions (client_id, enrollment_id, week_number, item_id) values ($1, $2, 1, 'a1')", [U.client1, e1]);
+      expect(await count(U.client2, "select * from public.week_item_completions where enrollment_id = $1", [e1])).toBe(0);
+      expect(await count(U.mentorB, "select * from public.week_item_completions where enrollment_id = $1", [e1])).toBe(0);
+      expect(await count(U.mentorA, "select * from public.week_item_completions where enrollment_id = $1", [e1])).toBe(1);
+      void e2;
+    });
+  });
 });

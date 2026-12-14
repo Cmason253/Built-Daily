@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CompletionBars } from "@/components/charts/charts";
 import { SessionRunner } from "@/components/mentor/session-runner";
+import { WeekItemsList } from "@/components/program/week-view";
 import { PctText } from "@/components/shared/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,6 +125,23 @@ export default async function SessionPage({ params }: { params: Promise<{ client
               )}
             </CardContent>
           </Card>
+
+          {(() => {
+            const week = s.position?.started ? data.programWeeks.find((w) => w.weekNumber === s.position!.week) : undefined;
+            if (!week) return null;
+            return (
+              <Card>
+                <CardHeader>
+                  <div><CardTitle>Week {week.weekNumber} plan · {week.title}</CardTitle><CardDescription>{week.focusAreas.join(" · ")}</CardDescription></div>
+                  <Button asChild size="sm" variant="ghost"><Link href={`/mentor/clients/${s.id}/program`}>Edit</Link></Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <WeekItemsList week={week} completions={(data.weekItemCompletions ?? []).filter((c) => c.weekNumber === week.weekNumber)} />
+                  {week.mentorNotes && <p className="rounded-lg border border-line bg-surface p-3 text-xs text-muted"><span className="text-fg">Private note:</span> {week.mentorNotes}</p>}
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>

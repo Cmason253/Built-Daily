@@ -19,6 +19,8 @@
 - `BUILT_DAILY_DEMO_LOGIN_LIMIT` (default 30 per 10 min) so the e2e suite can sign in more often than the limiter allows.
 - Self-assessments (non-clinical, 1–10 in eight areas): scheduled automatically when onboarding completes (baseline at program start, week 4, week 8). Clients get a card on Today when one is open, a 2-minute rating form showing their baseline for reference, and a Progress view comparing baseline / week 4 / week 8 with change since baseline (self-reported numbers only, no scores or interpretation; decreases shown neutrally). Mentors see the comparison, schedule and status on each profile and can complete one with the client on a call. Submitted assessments can't be changed.
 - Migration 13: assessment completion rules and automatic scheduling.
+- Program builder. **Template** (`/mentor/program`, admin only): edit each of the eight weeks' title, focus areas and items (lesson, assignment, action item, video, document; details and an https link; reorder, up to 20). Template changes apply to new enrollments; current clients keep their own copy. **Per client** (`/mentor/clients/[id]/program`, "Program" on the profile): customise any week, add private mentor notes, reset a week to the template; shows "Customised", done/total and the week's dates. **Client** (`/client/program`, linked from Today): the eight weeks with this week open; check off assignments and action items (no grading). The session workspace prep view shows this week's plan and progress.
+- Migration 14: admin-only template writes, bounded week content, `week_item_completions`.
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

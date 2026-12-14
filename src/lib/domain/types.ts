@@ -57,10 +57,47 @@ export interface Enrollment {
   durationWeeks: number;
 }
 
+export const WEEK_ITEM_KINDS = {
+  lesson: "Lesson",
+  assignment: "Assignment",
+  action_item: "Action item",
+  video: "Video",
+  document: "Document",
+} as const;
+export type WeekItemKind = keyof typeof WEEK_ITEM_KINDS;
+
+/** Lessons, assignments, documents, videos and personal action items for one program week. */
+export interface WeekItem {
+  id: string;
+  kind: WeekItemKind;
+  title: string;
+  description: string | null;
+  /** https only. Videos and documents link out (Zoom/Drive/YouTube etc.); uploads arrive in Phase 4. */
+  url: string | null;
+}
+
 export interface ProgramWeek {
   weekNumber: number;
   title: string;
   focusAreas: string[];
+  content?: WeekItem[];
+  /** Private to coaches. Never loaded for clients. */
+  mentorNotes?: string | null;
+  /** True when this client's week was edited away from the template. */
+  customized?: boolean;
+}
+
+export interface ProgramTemplate {
+  id: string;
+  name: string;
+  durationWeeks: number;
+  weeks: ProgramWeek[];
+}
+
+export interface WeekItemCompletion {
+  itemId: string;
+  weekNumber: number;
+  completedAt: string;
 }
 
 /** One version of a commitment's schedule. Edits close the current version and open a new one,
@@ -351,5 +388,7 @@ export interface ClientDataSet {
   payments?: Payment[];
   /** Null when the client was enrolled before onboarding existed or by an administrator. */
   onboarding?: ClientOnboarding | null;
+  /** Client check-offs of assignments and action items in their program weeks. */
+  weekItemCompletions?: WeekItemCompletion[];
   consents?: ConsentRecord[];
 }

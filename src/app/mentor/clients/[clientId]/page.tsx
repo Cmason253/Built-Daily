@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
@@ -54,6 +54,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
         <div className="flex flex-wrap items-center gap-2">
           <StatusSelect clientId={s.id} status={s.status} />
           <Button asChild size="sm" variant="primary"><Link href={`/mentor/clients/${s.id}/session`}><Video /> Session workspace</Link></Button>
+          <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/program`}><BookOpen /> Program</Link></Button>
           <MessageComposer clientId={s.id} clientName={s.name} firstName={firstName}><Button size="sm" variant="secondary"><MessageSquare /> Message</Button></MessageComposer>
           <AddTaskDialog clients={[{ id: s.id, name: s.name }]} defaultClientId={s.id}><Button size="sm" variant="secondary"><Plus /> Add priority</Button></AddTaskDialog>
         </div>

@@ -1,4 +1,5 @@
-import { CalendarClock, ClipboardCheck, MessageSquare, Target, Video } from "lucide-react";
+import { BookOpen, CalendarClock, ClipboardCheck, MessageSquare, Target, Video } from "lucide-react";
+import { itemProgress } from "@/components/program/week-view";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CommitmentItem } from "@/components/client/commitment-item";
@@ -21,6 +22,8 @@ export default async function ClientHomePage() {
   const latestFromMentor = [...h.data.messages].filter((m) => m.senderId !== h.viewer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const latestNote = [...h.data.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const assessment = currentAssessment(h.data.assessments, h.today);
+  const thisWeek = s.position?.started && !s.position.finished ? h.data.programWeeks.find((w) => w.weekNumber === s.position!.week) : undefined;
+  const weekProgress = thisWeek ? itemProgress(thisWeek, h.data.weekItemCompletions ?? []) : null;
   const primaryGoals = h.data.goals.filter((g) => g.status === "active").slice(0, 3);
 
   return (
@@ -65,6 +68,13 @@ export default async function ClientHomePage() {
               <p className="text-xs text-muted">{assessment.daysUntilDue > 0 ? `Due ${formatDateKey(assessment.dueDate)}` : assessment.daysUntilDue === 0 ? "Due today" : "Ready when you are"}</p>
             </div>
             <span className="shrink-0 rounded-lg bg-gold px-3 py-2 text-xs font-semibold text-[#0d0d0d]">Start</span>
+          </Link>
+        )}
+        {thisWeek && (
+          <Link href="/client/program" className="block rounded-2xl border border-line bg-card p-5 hover:border-line-strong">
+            <p className="eyebrow flex items-center gap-2"><BookOpen className="size-3.5" /> Week {thisWeek.weekNumber} · {thisWeek.title}</p>
+            <p className="mt-2 text-xs text-muted">{thisWeek.focusAreas.slice(0, 3).join(" · ")}</p>
+            {weekProgress && weekProgress.total > 0 && <p className="mt-2 text-sm">{weekProgress.done} of {weekProgress.total} assignments & action items done</p>}
           </Link>
         )}
         <div className="rounded-2xl border border-line bg-card p-5">

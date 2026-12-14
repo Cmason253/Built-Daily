@@ -1,7 +1,7 @@
 import "server-only";
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows are mapped explicitly below; generated DB types arrive with `supabase gen types` in Phase 2 */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_PROGRAM_WEEKS } from "../domain/program";
+import { DEFAULT_PROGRAM_WEEKS, weekDiffers } from "../domain/program";
 import {
   DEFAULT_MENTOR_SETTINGS,
   type Assessment,
@@ -12,6 +12,7 @@ import {
   type MentorSettings,
   type MentorTask,
   type Profile,
+  type ProgramWeek,
   type Role,
 } from "../domain/types";
 import { createSupabaseServerClient } from "../supabase/server";
@@ -99,6 +100,10 @@ const scheduleRow = (habitId: string, clientId: string, s: HabitSchedule) => ({
   habit_id: habitId, client_id: clientId,
   frequency: s.oneTimeDate ? "one_time" : s.daysOfWeek.length === 7 ? "daily" : "weekly",
   days_of_week: s.oneTimeDate ? [] : s.daysOfWeek, one_time_date: s.oneTimeDate, effective_from: s.from, effective_to: s.to,
+});
+
+const mapWeek = (w: any): ProgramWeek => ({
+  weekNumber: w.week_number, title: w.title, focusAreas: w.focus_areas ?? [], content: Array.isArray(w.content) ? w.content : [],
 });
 
 const ASSESSMENT_COLUMNS = {
@@ -202,14 +207,14 @@ export async function createSupabaseRepository(): Promise<Repository> {
       const ids = clientIds;
       const historyFrom = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
       const notesQuery = sb.from("session_notes").select("*").in("client_id", ids).order("created_at", { ascending: false }).limit(200);
-      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, sessions, appts, notes, convos, workouts, lifestyle, payments, onboarding, consents] =
+      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, sessions, appts, notes, convos, workouts, lifestyle, payments, onboarding, consents, templateWeeks, itemDone] =
         await Promise.all([
           sb.from("profiles").select("*").in("id", ids),
           sb.from("user_roles").select("user_id, role").in("user_id", ids),
           sb.from("client_profiles").select("*").in("client_id", ids),
           sb.from("mentor_client_assignments").select("client_id, mentor_id").in("client_id", ids).is("ended_at", null).eq("is_primary", true),
           sb.from("program_enrollments").select("*, coaching_programs(name), program_templates(duration_weeks)").in("client_id", ids).in("status", ["active", "paused"]),
-          sb.from("enrollment_weeks").select("client_id, week_number, title, focus_areas").in("client_id", ids),
+          sb.from("enrollment_weeks").select(opts.includePrivateNotes ? "enrollment_id, client_id, week_number, title, focus_areas, content, mentor_notes" : "enrollment_id, client_id, week_number, title, focus_areas, content").in("client_id", ids),
           sb.from("habits").select("*, habit_schedules(*)").in("client_id", ids),
           sb.from("habit_completions").select("*").in("client_id", ids).gte("completion_date", historyFrom),
           sb.from("rest_days").select("client_id, rest_date").in("client_id", ids).gte("rest_date", historyFrom),
@@ -228,7 +233,12 @@ export async function createSupabaseRepository(): Promise<Repository> {
             : Promise.resolve({ data: [], error: null }),
           sb.from("client_onboarding").select("*").in("client_id", ids),
           sb.from("consent_records").select("*").in("user_id", ids),
+          sb.from("program_weeks").select("week_number, title, focus_areas, content, program_templates!inner(is_default)").eq("program_templates.is_default", true),
+          sb.from("week_item_completions").select("client_id, enrollment_id, item_id, week_number, completed_at").in("client_id", ids),
         ]);
+      const template: ProgramWeek[] = rows(templateWeeks, "program template").length
+        ? rows(templateWeeks, "program template").map(mapWeek).sort((a, b) => a.weekNumber - b.weekNumber)
+        : DEFAULT_PROGRAM_WEEKS;
 
       // Clients cannot read enrollment_weeks (contains private mentor notes) → RPC returns their own weeks.
       let weekRows: any[] = rows(weeks, "program weeks");
@@ -273,9 +283,12 @@ export async function createSupabaseRepository(): Promise<Repository> {
                 durationWeeks: e.program_templates?.duration_weeks ?? 8,
               }
             : null,
-          programWeeks: clientWeeks.length
-            ? clientWeeks.map((w) => ({ weekNumber: w.week_number, title: w.title, focusAreas: w.focus_areas }))
-            : DEFAULT_PROGRAM_WEEKS,
+          programWeeks: template.map((t) => {
+            const w = clientWeeks.find((x) => x.week_number === t.weekNumber && (!e || x.enrollment_id === e.id));
+            if (!w) return { ...t, mentorNotes: null, customized: false };
+            const mine = mapWeek(w);
+            return { ...mine, customized: weekDiffers(mine, t), ...(opts.includePrivateNotes ? { mentorNotes: w.mentor_notes ?? null } : {}) };
+          }),
           habits: of(check(habits, "habits")).map(mapHabit),
           completions: of(check(completions, "completions")).map((c) => ({
             id: c.id, habitId: c.habit_id, clientId: id, date: c.completion_date, status: c.status,
@@ -323,6 +336,9 @@ export async function createSupabaseRepository(): Promise<Repository> {
             return r ? mapOnboarding(r) : null;
           })(),
           consents: (check(consents, "consents") as any[]).filter((c) => c.user_id === id).map(mapConsent),
+          weekItemCompletions: of(check(itemDone, "program check-offs"))
+            .filter((c) => !e || c.enrollment_id === e.id)
+            .map((c) => ({ itemId: c.item_id, weekNumber: c.week_number, completedAt: c.completed_at })),
         });
       }
       return out;
@@ -501,6 +517,33 @@ export async function createSupabaseRepository(): Promise<Repository> {
       }
       check(await sb.from("messages").insert({ conversation_id: convo.id, sender_id: i.senderId, body: i.body }), "message");
       check(await sb.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", convo.id), "conversation");
+    },
+    async getTemplate() {
+      const t: any = check(await sb.from("program_templates").select("id, name, duration_weeks, program_weeks(week_number, title, focus_areas, content)").eq("is_default", true).maybeSingle(), "program template");
+      if (!t) throw new Error("No default program template");
+      return { id: t.id, name: t.name, durationWeeks: t.duration_weeks, weeks: (t.program_weeks ?? []).map(mapWeek).sort((a: ProgramWeek, b: ProgramWeek) => a.weekNumber - b.weekNumber) };
+    },
+    async saveTemplateWeek(templateId, w) {
+      check(
+        await sb.from("program_weeks").upsert({ template_id: templateId, week_number: w.weekNumber, title: w.title, focus_areas: w.focusAreas, content: w.content ?? [] }, { onConflict: "template_id,week_number" }),
+        "program week",
+      );
+    },
+    async saveEnrollmentWeek({ enrollmentId, clientId, week: w }) {
+      check(
+        await sb.from("enrollment_weeks").upsert(
+          { enrollment_id: enrollmentId, client_id: clientId, week_number: w.weekNumber, title: w.title, focus_areas: w.focusAreas, content: w.content ?? [], mentor_notes: w.mentorNotes ?? null },
+          { onConflict: "enrollment_id,week_number" },
+        ),
+        "client week",
+      );
+    },
+    async setWeekItemCompleted({ clientId, enrollmentId, weekNumber, itemId, done }) {
+      if (done) {
+        check(await sb.from("week_item_completions").upsert({ client_id: clientId, enrollment_id: enrollmentId, week_number: weekNumber, item_id: itemId }, { onConflict: "enrollment_id,item_id", ignoreDuplicates: true }), "check-off");
+      } else {
+        check(await sb.from("week_item_completions").delete().eq("enrollment_id", enrollmentId).eq("item_id", itemId), "check-off");
+      }
     },
     async getAssessment(assessmentId) {
       const r = check(await sb.from("client_assessments").select("*").eq("id", assessmentId).maybeSingle(), "assessment");

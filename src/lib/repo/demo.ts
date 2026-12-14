@@ -1,5 +1,6 @@
 import "server-only";
-import { generateDemoDatabase, DEMO_PROGRAM_WEEKS, type DemoDatabase } from "../demo/seed";
+import { generateDemoDatabase, type DemoDatabase } from "../demo/seed";
+import { weekDiffers } from "../domain/program";
 import { DEFAULT_MENTOR_SETTINGS, type ClientDataSet } from "../domain/types";
 import { getNow } from "../config/env";
 import { hasConsent } from "../domain/agreements";
@@ -62,7 +63,17 @@ export const demoRepository: Repository = {
           clientProfile,
           mentorId: db.assignments.find((a) => a.clientId === id)?.mentorId ?? null,
           enrollment: db.enrollments.find((e) => e.clientId === id && (e.status === "active" || e.status === "paused")) ?? null,
-          programWeeks: DEMO_PROGRAM_WEEKS,
+          programWeeks: (() => {
+            const enrollment = db.enrollments.find((e) => e.clientId === id && (e.status === "active" || e.status === "paused"));
+            const template = db.templates[0]!.weeks;
+            const own = db.enrollmentWeeks.filter((w) => w.enrollmentId === enrollment?.id).map((w) => w.week);
+            return template.map((t) => {
+              const w = own.find((x) => x.weekNumber === t.weekNumber);
+              if (!w) return { ...t, mentorNotes: null, customized: false };
+              const { mentorNotes, ...rest } = w;
+              return { ...rest, customized: weekDiffers(w, t), ...(opts.includePrivateNotes ? { mentorNotes: mentorNotes ?? null } : {}) };
+            });
+          })(),
           habits: by(db.habits),
           completions: by(db.completions),
           restDays: by(db.restDays),
@@ -79,6 +90,7 @@ export const demoRepository: Repository = {
           payments: opts.includePayments ? by(db.payments) : undefined,
           onboarding: db.onboarding.find((o) => o.clientId === id) ?? null,
           consents: db.consents.filter((c) => c.userId === id),
+          weekItemCompletions: db.weekItemCompletions.filter((c) => c.clientId === id).map(({ itemId, weekNumber, completedAt }) => ({ itemId, weekNumber, completedAt })),
         }),
       );
     }
@@ -250,6 +262,29 @@ export const demoRepository: Repository = {
     const now = getNow().toISOString();
     // read_at tracks the recipient reading the message.
     demoDb().messages.push({ id: newId(), clientId: input.clientId, senderId: input.senderId, body: input.body, createdAt: now, readAt: null });
+  },
+  async getTemplate() {
+    return clone(demoDb().templates[0]!);
+  },
+  async saveTemplateWeek(templateId, week) {
+    const t = demoDb().templates.find((x) => x.id === templateId);
+    if (!t) return;
+    const { mentorNotes: _n, customized: _c, ...clean } = week;
+    void _n; void _c;
+    t.weeks = t.weeks.map((w) => (w.weekNumber === week.weekNumber ? clone(clean) : w));
+  },
+  async saveEnrollmentWeek({ enrollmentId, clientId, week }) {
+    const db = demoDb();
+    const { customized: _c, ...clean } = week;
+    void _c;
+    const row = db.enrollmentWeeks.find((w) => w.enrollmentId === enrollmentId && w.week.weekNumber === week.weekNumber);
+    if (row) row.week = clone(clean);
+    else db.enrollmentWeeks.push({ enrollmentId, clientId, week: clone(clean) });
+  },
+  async setWeekItemCompleted({ clientId, enrollmentId, weekNumber, itemId, done }) {
+    const db = demoDb();
+    db.weekItemCompletions = db.weekItemCompletions.filter((c) => !(c.enrollmentId === enrollmentId && c.itemId === itemId));
+    if (done) db.weekItemCompletions.push({ clientId, enrollmentId, itemId, weekNumber, completedAt: getNow().toISOString() });
   },
   async getAssessment(assessmentId) {
     return clone(demoDb().assessments.find((a) => a.id === assessmentId) ?? null);
