@@ -1,0 +1,53 @@
+# BUILT DAILY — Security & Privacy
+
+This app holds sensitive personal information (habits, reflections, body measurements, photos, career
+goals, payments). Security is a core requirement.
+
+**Compliance position:** BUILT DAILY makes **no** HIPAA or legal-compliance claims. Before production
+launch, review with counsel: Washington My Health My Data Act (likely applicable to fitness, body and
+well-being data), CAN-SPAM/TCPA for reminders, consumer-protection rules for coaching agreements and
+auto-renewals, and state privacy laws of clients' residences.
+
+**Scope:** nonclinical coaching and personal development — not psychotherapy, medical treatment or an
+emergency service. Crisis resources (988, 911) are shown in the footer and on the client's mentor page.
+
+## Controls in place (Phase 1)
+
+| Area | Control |
+|---|---|
+| Authorization | Checked in the DAL on every read/write **and** by Postgres RLS. Denials return 404. |
+| Cross-client access | RLS on all 60 tables; consistency triggers stop `client_id` spoofing; tested. |
+| Authentication | Supabase Auth (email verification, password reset, ≥12-char passwords); JWT verified server-side with `getClaims()`. |
+| Admin MFA | Super admin without AAL2 is redirected to `/auth/mfa` (TOTP). |
+| Demo sessions | HMAC-SHA256 signed cookie, 8h expiry, httpOnly, SameSite=Lax, Secure in production. Demo mode refuses to run in production unless explicitly allowed. |
+| Input validation | zod on every server action; DB check constraints as a second layer. |
+| Rate limiting | Sign-in, password reset and demo sign-in. |
+| Private notes | `visibility='private'` never selectable by the client role (RLS). |
+| Payments | No card data stored. Payment rows writable only by service role (future verified webhooks). Mentors cannot see payments. |
+| AI | Disabled by flag. Per-client flag can only be turned on with a recorded consent (DB trigger). |
+| Messages | Drafts invisible to clients; clients can't edit bodies. |
+| Audit | `write_audit_log()` records actor (from JWT), action, entity — never content. Admin-read only. |
+| Logging | Errors log the operation name, not payloads. |
+| Headers | CSP, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS (prod), `no-store` on app pages. |
+| Storage | Private buckets; object paths prefixed by owner id; signed URLs (Phase 4 UI). |
+| Secrets | Env only; `.env*` git-ignored; service-role key is server-only. |
+| Search engines | App is `noindex`. |
+
+## Tests
+- `tests/unit/auth.test.ts` — token tampering/expiry, access rules, rate limiter.
+- `tests/rls/rls.test.ts` — 16 database authorization tests (isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/e2e/app.spec.ts` — forged cookie rejected, signed-out redirects, client blocked from mentor area.
+
+## Known gaps / to do before production
+1. **Supabase path not tested live** — run the RLS + e2e suites against a real Supabase project.
+2. **Rate limiter is in-memory per instance** — move to Upstash/Redis or Supabase before multi-instance deploy.
+3. **CSP allows `'unsafe-inline'` scripts** — switch to nonces (Phase 6).
+4. **Account deletion and data export** — tables exist (`data_requests`); self-service flows are Phase 6.
+5. **Session expiry policy** in Supabase (inactivity timeout, refresh token rotation) — configure at project setup.
+6. **Stripe webhook signature verification** — Phase 3, with tests.
+7. **Retention periods** — decide with counsel; enforce via scheduled job.
+8. **Backups** — verify a restore before launch.
+9. **Penetration test / dependency audit** — Phase 6.
+
+## Reporting
+Security issues: contact the founder directly. Do not open public issues containing client data.

@@ -1,0 +1,281 @@
+import type { DateKey } from "./dates";
+
+export type Role = "super_admin" | "mentor" | "client";
+export type Pillar = "mind" | "body" | "purpose" | "faith";
+export type ClientStatus = "on_track" | "needs_check_in" | "priority_follow_up" | "paused" | "graduated";
+export type CompletionType = "checkbox" | "number" | "duration" | "text" | "photo";
+export type CompletionStatus = "completed" | "missed" | "excused" | "rescheduled";
+export type PriorityLevel = "high" | "medium" | "low";
+
+export const CLIENT_STATUSES: { value: ClientStatus; label: string }[] = [
+  { value: "on_track", label: "On track" },
+  { value: "needs_check_in", label: "Needs check-in" },
+  { value: "priority_follow_up", label: "Priority follow-up" },
+  { value: "paused", label: "Paused" },
+  { value: "graduated", label: "Graduated" },
+];
+
+export const PILLAR_LABELS: Record<Pillar, string> = {
+  mind: "Mind",
+  body: "Body",
+  purpose: "Purpose",
+  faith: "Faith",
+};
+
+export interface Profile {
+  id: string;
+  email: string;
+  fullName: string;
+  preferredName: string | null;
+  timezone: string;
+  avatarUrl: string | null;
+  roles: Role[];
+}
+
+export interface ClientProfile {
+  clientId: string;
+  status: ClientStatus;
+  occupation: string | null;
+  isBusinessOwner: boolean | null;
+  primaryGoals: string[];
+  faithCommitmentsEnabled: boolean;
+  nutritionFeaturesEnabled: boolean;
+  weightFeaturesEnabled: boolean;
+  aiProcessingEnabled: boolean;
+}
+
+export interface Enrollment {
+  id: string;
+  clientId: string;
+  mentorId: string | null;
+  programName: string;
+  startDate: DateKey;
+  endDate: DateKey;
+  status: "pending" | "active" | "paused" | "completed" | "cancelled";
+  durationWeeks: number;
+}
+
+export interface ProgramWeek {
+  weekNumber: number;
+  title: string;
+  focusAreas: string[];
+}
+
+export interface Habit {
+  id: string;
+  clientId: string;
+  title: string;
+  description: string | null;
+  pillar: Pillar;
+  completionType: CompletionType;
+  targetValue: number | null;
+  targetUnit: string | null;
+  isWorkout: boolean;
+  startDate: DateKey;
+  endDate: DateKey | null;
+  /** 0 = Sunday … 6 = Saturday. Empty with oneTimeDate set = one-time commitment. */
+  daysOfWeek: number[];
+  oneTimeDate: DateKey | null;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface HabitCompletion {
+  id: string;
+  habitId: string;
+  clientId: string;
+  date: DateKey;
+  status: CompletionStatus;
+  valueNumeric: number | null;
+  textResponse: string | null;
+  clientNote: string | null;
+  updatedAt: string;
+}
+
+export interface RestDay {
+  clientId: string;
+  date: DateKey;
+}
+
+export interface DailyCheckin {
+  id: string;
+  clientId: string;
+  date: DateKey;
+  wentWell: string | null;
+  challenge: string | null;
+  tomorrowFocus: string | null;
+  notes: string | null;
+  mentorCheckinRequested: boolean;
+  mentorAcknowledgedAt: string | null;
+  submittedAt: string;
+}
+
+export const ASSESSMENT_AREAS = [
+  { key: "mentalWellbeing", label: "Mental well-being" },
+  { key: "physicalFitness", label: "Physical fitness" },
+  { key: "nutritionHabits", label: "Nutrition habits" },
+  { key: "personalDiscipline", label: "Personal discipline" },
+  { key: "professionalFulfillment", label: "Professional fulfillment" },
+  { key: "workLifeBalance", label: "Work-life balance" },
+  { key: "selfConfidence", label: "Self-confidence" },
+  { key: "personalDirection", label: "Personal direction" },
+] as const;
+export type AssessmentArea = (typeof ASSESSMENT_AREAS)[number]["key"];
+
+export interface Assessment {
+  id: string;
+  clientId: string;
+  kind: "onboarding" | "week_4" | "week_8" | "custom";
+  dueDate: DateKey;
+  completedAt: string | null;
+  scores: Partial<Record<AssessmentArea, number>>;
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  dueDate: DateKey | null;
+  completedAt: string | null;
+}
+
+export interface Goal {
+  id: string;
+  clientId: string;
+  pillar: Exclude<Pillar, "faith">;
+  category: string;
+  title: string;
+  why: string | null;
+  measurableOutcome: string | null;
+  targetDate: DateKey | null;
+  progressPct: number;
+  status: "active" | "achieved" | "paused" | "dropped";
+  isPrimary: boolean;
+  milestones: Milestone[];
+}
+
+export interface Appointment {
+  id: string;
+  mentorId: string;
+  clientId: string | null;
+  kind: "discovery" | "mentorship" | "follow_up";
+  startsAt: string;
+  endsAt: string;
+  status: "scheduled" | "completed" | "cancelled" | "no_show" | "rescheduled";
+  meetingUrl: string | null;
+}
+
+export interface SessionNote {
+  id: string;
+  clientId: string;
+  authorId: string | null;
+  visibility: "private" | "client";
+  body: string;
+  createdAt: string;
+}
+
+export interface Message {
+  id: string;
+  clientId: string;
+  senderId: string | null;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface Payment {
+  id: string;
+  clientId: string;
+  description: string;
+  amountCents: number;
+  status: "scheduled" | "pending" | "succeeded" | "failed" | "refunded" | "partially_refunded" | "cancelled";
+  dueDate: DateKey | null;
+  paidAt: string | null;
+  installmentNumber: number | null;
+  installmentsTotal: number | null;
+  productKind: "discovery_session" | "mentorship" | "membership" | "custom";
+}
+
+export interface WorkoutSession {
+  id: string;
+  clientId: string;
+  performedOn: DateKey;
+  kind: "strength" | "cardio" | "mobility" | "sport" | "other";
+  title: string;
+  durationMinutes: number | null;
+  perceivedEffort: number | null;
+}
+
+export interface LifestyleLog {
+  clientId: string;
+  date: DateKey;
+  sleepHours: number | null;
+  energyLevel: number | null;
+}
+
+export interface MentorTask {
+  id: string;
+  mentorId: string;
+  clientId: string | null;
+  title: string;
+  notes: string | null;
+  priority: PriorityLevel;
+  showInPriorities: boolean;
+  dueDate: DateKey | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface PriorityAction {
+  mentorId: string;
+  clientId: string;
+  priorityKey: string;
+  status: "completed" | "snoozed" | null;
+  snoozedUntil: string | null;
+  levelOverride: PriorityLevel | null;
+  updatedAt: string;
+}
+
+export interface MentorSettings {
+  mentorId: string;
+  timezone: string;
+  workingDays: number[];
+  unavailableDays: number[];
+  morningReviewTime: string; // "07:30"
+  afternoonReviewTime: string; // "16:30"
+  weeklyPrepDay: number;
+  sessionDurationMinutes: number;
+  bufferMinutes: number;
+}
+
+export const DEFAULT_MENTOR_SETTINGS: Omit<MentorSettings, "mentorId"> = {
+  timezone: "America/Los_Angeles",
+  workingDays: [1, 2, 3, 4, 5],
+  unavailableDays: [6],
+  morningReviewTime: "07:30",
+  afternoonReviewTime: "16:30",
+  weeklyPrepDay: 0,
+  sessionDurationMinutes: 45,
+  bufferMinutes: 15,
+};
+
+/** Everything the app needs about one client. Optional parts are omitted when the viewer may not see them. */
+export interface ClientDataSet {
+  profile: Profile;
+  clientProfile: ClientProfile;
+  mentorId: string | null;
+  enrollment: Enrollment | null;
+  programWeeks: ProgramWeek[];
+  habits: Habit[];
+  completions: HabitCompletion[];
+  restDays: RestDay[];
+  checkins: DailyCheckin[];
+  assessments: Assessment[];
+  goals: Goal[];
+  appointments: Appointment[];
+  notes: SessionNote[];
+  messages: Message[];
+  workouts: WorkoutSession[];
+  lifestyle: LifestyleLog[];
+  /** Only loaded for super_admin viewers and for the client themself. */
+  payments?: Payment[];
+}

@@ -1,0 +1,85 @@
+import type { DateKey } from "../domain/dates";
+import type {
+  ClientDataSet,
+  ClientStatus,
+  CompletionStatus,
+  DailyCheckin,
+  Habit,
+  MentorSettings,
+  MentorTask,
+  PriorityAction,
+  PriorityLevel,
+  Profile,
+} from "../domain/types";
+
+export interface LoadOptions {
+  /** Private mentor notes — coaches only. */
+  includePrivateNotes: boolean;
+  /** Payments — super_admin, or the client themself. */
+  includePayments: boolean;
+}
+
+export interface CompletionInput {
+  habitId: string;
+  clientId: string;
+  date: DateKey;
+  status: CompletionStatus;
+  valueNumeric: number | null;
+  textResponse: string | null;
+  clientNote: string | null;
+  recordedBy: string;
+}
+
+export interface CheckinInput {
+  clientId: string;
+  date: DateKey;
+  wentWell: string | null;
+  challenge: string | null;
+  tomorrowFocus: string | null;
+  notes: string | null;
+  mentorCheckinRequested: boolean;
+}
+
+export interface PriorityActionInput {
+  mentorId: string;
+  clientId: string;
+  priorityKey: string;
+  status: "completed" | "snoozed" | null;
+  snoozedUntil: string | null;
+  levelOverride?: PriorityLevel | null;
+}
+
+/**
+ * Storage abstraction. Implementations: demo (in-memory) and supabase (RLS-enforced).
+ * Authorization decisions are made by the DAL BEFORE calling a repository; the Supabase
+ * implementation is additionally constrained by Row Level Security.
+ */
+export interface Repository {
+  getProfile(userId: string): Promise<Profile | null>;
+  listClientIdsForMentor(mentorId: string): Promise<string[]>;
+  listAllClientIds(): Promise<string[]>;
+  getMentorIdForClient(clientId: string): Promise<string | null>;
+  getMentorSettings(mentorId: string): Promise<MentorSettings>;
+  loadClients(clientIds: string[], opts: LoadOptions): Promise<ClientDataSet[]>;
+  listMentorTasks(mentorId: string): Promise<MentorTask[]>;
+  listPriorityActions(mentorId: string): Promise<PriorityAction[]>;
+
+  getHabit(habitId: string): Promise<Habit | null>;
+  getCheckin(checkinId: string): Promise<DailyCheckin | null>;
+  getMentorTask(taskId: string): Promise<MentorTask | null>;
+
+  upsertCompletion(input: CompletionInput): Promise<void>;
+  deleteCompletion(habitId: string, date: DateKey): Promise<void>;
+  upsertCheckin(input: CheckinInput): Promise<void>;
+  acknowledgeCheckin(checkinId: string): Promise<void>;
+  upsertPriorityAction(input: PriorityActionInput): Promise<void>;
+  updateClientStatus(clientId: string, status: ClientStatus): Promise<void>;
+  insertNote(input: { clientId: string; authorId: string; visibility: "private" | "client"; body: string }): Promise<void>;
+  insertMentorTask(input: Omit<MentorTask, "id" | "createdAt" | "completedAt">): Promise<void>;
+  setMentorTaskCompleted(taskId: string, completed: boolean): Promise<void>;
+  /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */
+  markMessagesRead(clientId: string, from: "client" | "mentor"): Promise<void>;
+  sendMessage(input: { clientId: string; mentorId: string; senderId: string; body: string }): Promise<void>;
+  /** Metadata only — never message bodies, notes or assessment answers. */
+  writeAudit(entry: { actorId: string; action: string; entityType: string; entityId: string | null; clientId: string | null }): Promise<void>;
+}

@@ -1,0 +1,188 @@
+/**
+ * Database-level authorization tests. Runs the real migrations on PostgreSQL with a minimal
+ * Supabase auth shim (see supabase/tests/supabase-shim.sql), then acts as each role.
+ * Run with: npm run test:db   (starts a throwaway cluster)
+ */
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const url = process.env.RLS_DATABASE_URL;
+const d = url ? describe : describe.skip;
+
+const U = {
+  admin: "10000000-0000-4000-8000-000000000001",
+  mentorA: "10000000-0000-4000-8000-000000000002",
+  mentorB: "10000000-0000-4000-8000-000000000003",
+  client1: "10000000-0000-4000-8000-000000000011",
+  client2: "10000000-0000-4000-8000-000000000012",
+};
+const H1 = "20000000-0000-4000-8000-000000000001";
+const H2 = "20000000-0000-4000-8000-000000000002";
+
+let db: Client;
+
+/** Run queries as a user (role authenticated + JWT sub) inside a rolled-back transaction. */
+async function as<T>(uid: string | null, fn: (q: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) => Promise<T>): Promise<T> {
+  await db.query("begin");
+  try {
+    await db.query(`set local role ${uid ? "authenticated" : "anon"}`);
+    if (uid) await db.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+    return await fn((sql, params) => db.query(sql, params as unknown[]));
+  } finally {
+    await db.query("rollback");
+  }
+}
+
+const count = async (uid: string | null, sql: string, params?: unknown[]) => as(uid, async (q) => Number((await q(sql, params)).rows.length));
+
+d("Row Level Security", () => {
+  beforeAll(async () => {
+    db = new Client({ connectionString: url });
+    await db.connect();
+    // Fresh fixtures every run. Destructive, so only ever against a local throwaway cluster.
+    const host = new URL(url!).hostname;
+    if (!["127.0.0.1", "localhost"].includes(host)) throw new Error("RLS tests only run against a local database");
+    await db.query("truncate auth.users, public.audit_logs cascade");
+    const users: [string, string, string][] = [
+      [U.admin, "admin@test.local", "Admin"],
+      [U.mentorA, "a@test.local", "Mentor A"],
+      [U.mentorB, "b@test.local", "Mentor B"],
+      [U.client1, "c1@test.local", "Client One"],
+      [U.client2, "c2@test.local", "Client Two"],
+    ];
+    for (const [id, email, name] of users) {
+      await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3) on conflict do nothing", [id, email, { full_name: name }]);
+    }
+    await db.query(`insert into public.user_roles (user_id, role) values
+      ($1,'super_admin'),($1,'mentor'),($2,'mentor'),($3,'mentor'),($4,'client'),($5,'client') on conflict do nothing`, [U.admin, U.mentorA, U.mentorB, U.client1, U.client2]);
+    await db.query(`insert into public.mentor_client_assignments (mentor_id, client_id) values ($1,$2),($3,$4)`, [U.mentorA, U.client1, U.mentorB, U.client2]);
+    await db.query(`insert into public.client_profiles (client_id) values ($1),($2)`, [U.client1, U.client2]);
+    await db.query(`insert into public.habits (id, client_id, title, pillar, start_date) values ($1,$2,'Journal','mind','2026-12-01'),($3,$4,'Journal','mind','2026-12-01')`, [H1, U.client1, H2, U.client2]);
+    await db.query(`insert into public.session_notes (client_id, author_id, visibility, body) values ($1,$2,'private','private note'),($1,$2,'client','shared note')`, [U.client1, U.mentorA]);
+    await db.query(`insert into public.payments (client_id, amount_cents, status) values ($1, 200000, 'succeeded'), ($2, 27500, 'failed')`, [U.client1, U.client2]);
+    const conv = await db.query(`insert into public.conversations (client_id, mentor_id) values ($1,$2) returning id`, [U.client1, U.mentorA]);
+    await db.query(`insert into public.messages (conversation_id, sender_id, body) values ($1,$2,'hello')`, [conv.rows[0].id, U.mentorA]);
+    await db.query(`insert into public.messages (conversation_id, sender_id, body, is_draft, generated_by_ai) values ($1,$2,'ai draft',true,true)`, [conv.rows[0].id, U.mentorA]);
+    await db.query(`insert into public.daily_checkins (client_id, checkin_date, went_well, mentor_checkin_requested) values ($1,'2026-12-13','ok',true)`, [U.client1]);
+  });
+
+  afterAll(async () => {
+    await db?.end();
+  });
+
+  it("anon can read nothing", async () => {
+    await expect(count(null, "select * from public.profiles")).rejects.toThrow(/permission denied/);
+    await expect(count(null, "select * from public.habits")).rejects.toThrow(/permission denied/);
+  });
+
+  it("a client sees only their own coaching data", async () => {
+    expect(await count(U.client1, "select * from public.habits")).toBe(1);
+    expect(await count(U.client1, "select * from public.habits where client_id = $1", [U.client2])).toBe(0);
+    expect(await count(U.client1, "select * from public.client_profiles")).toBe(1);
+    expect(await count(U.client1, "select * from public.profiles where id = $1", [U.client2])).toBe(0);
+  });
+
+  it("a client can read their assigned mentor's profile but not other mentors", async () => {
+    expect(await count(U.client1, "select * from public.profiles where id = $1", [U.mentorA])).toBe(1);
+    expect(await count(U.client1, "select * from public.profiles where id = $1", [U.mentorB])).toBe(0);
+  });
+
+  it("a client cannot write another client's data", async () => {
+    await expect(
+      as(U.client1, (q) => q("insert into public.habit_completions (habit_id, client_id, completion_date, status) values ($1,$2,'2026-12-14','completed')", [H2, U.client2])),
+    ).rejects.toThrow(/row-level security|must match/);
+    // Spoofing client_id on someone else's habit is also blocked by the consistency trigger.
+    await expect(
+      as(U.client1, (q) => q("insert into public.habit_completions (habit_id, client_id, completion_date, status) values ($1,$2,'2026-12-14','completed')", [H2, U.client1])),
+    ).rejects.toThrow();
+    const ok = await as(U.client1, (q) => q("insert into public.habit_completions (habit_id, client_id, completion_date, status) values ($1,$2,'2026-12-14','completed') returning id", [H1, U.client1]));
+    expect(ok.rows).toHaveLength(1);
+  });
+
+  it("private mentor notes are never visible to the client", async () => {
+    const rows = await as(U.client1, async (q) => (await q("select visibility from public.session_notes")).rows);
+    expect(rows.map((r) => r.visibility)).toEqual(["client"]);
+    expect(await count(U.mentorA, "select * from public.session_notes")).toBe(2);
+  });
+
+  it("mentors see only assigned clients", async () => {
+    expect(await count(U.mentorA, "select * from public.habits")).toBe(1);
+    expect(await count(U.mentorA, "select * from public.habits where client_id = $1", [U.client2])).toBe(0);
+    expect(await count(U.mentorB, "select * from public.session_notes")).toBe(0);
+    await expect(
+      as(U.mentorA, (q) => q("insert into public.session_notes (client_id, author_id, visibility, body) values ($1,$2,'private','x')", [U.client2, U.mentorA])),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("the super administrator sees all clients", async () => {
+    expect(await count(U.admin, "select * from public.habits")).toBe(2);
+    expect(await count(U.admin, "select * from public.client_profiles")).toBe(2);
+  });
+
+  it("payments: client sees own, mentor sees none, admin sees all, nobody writes via the API", async () => {
+    expect(await count(U.client1, "select * from public.payments")).toBe(1);
+    expect(await count(U.mentorA, "select * from public.payments")).toBe(0);
+    expect(await count(U.admin, "select * from public.payments")).toBe(2);
+    await expect(as(U.client1, (q) => q("insert into public.payments (client_id, amount_cents, status) values ($1, 1, 'succeeded')", [U.client1]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.admin, (q) => q("update public.payments set status = 'refunded' returning id"))).resolves.toMatchObject({ rows: [] });
+  });
+
+  it("clients cannot escalate their own role or reassign mentors", async () => {
+    await expect(as(U.client1, (q) => q("insert into public.user_roles (user_id, role) values ($1, 'super_admin')", [U.client1]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.client1, (q) => q("insert into public.mentor_client_assignments (mentor_id, client_id) values ($1,$2)", [U.mentorB, U.client1]))).rejects.toThrow(/row-level security/);
+  });
+
+  it("clients cannot change their mentor-assigned status", async () => {
+    await expect(as(U.client1, (q) => q("update public.client_profiles set status = 'graduated' where client_id = $1", [U.client1]))).rejects.toThrow(/Only the mentor/);
+    const r = await as(U.mentorA, (q) => q("update public.client_profiles set status = 'needs_check_in' where client_id = $1 returning status", [U.client1]));
+    expect(r.rows[0]?.status).toBe("needs_check_in");
+  });
+
+  it("AI processing can only be enabled with recorded consent", async () => {
+    await expect(as(U.client1, (q) => q("update public.client_profiles set ai_processing_enabled = true where client_id = $1", [U.client1]))).rejects.toThrow(/consent/);
+    const r = await as(U.client1, async (q) => {
+      await q("insert into public.consent_records (user_id, consent_type, document_version, granted) values ($1,'ai_processing','2026-12',true)", [U.client1]);
+      return q("update public.client_profiles set ai_processing_enabled = true where client_id = $1 returning ai_processing_enabled", [U.client1]);
+    });
+    expect(r.rows[0]?.ai_processing_enabled).toBe(true);
+  });
+
+  it("clients never see message drafts and cannot edit message bodies", async () => {
+    expect(await count(U.client1, "select * from public.messages")).toBe(1);
+    expect(await count(U.mentorA, "select * from public.messages")).toBe(2);
+    await expect(as(U.client1, (q) => q("update public.messages set body = 'edited'"))).rejects.toThrow(/Not allowed/);
+    const r = await as(U.client1, (q) => q("update public.messages set read_at = now() returning id"));
+    expect(r.rows).toHaveLength(1);
+  });
+
+  it("only the mentor can acknowledge a check-in request", async () => {
+    await expect(as(U.client1, (q) => q("update public.daily_checkins set mentor_acknowledged_at = now() where client_id = $1", [U.client1]))).rejects.toThrow(/Only the mentor/);
+    const r = await as(U.mentorA, (q) => q("update public.daily_checkins set mentor_acknowledged_at = now() returning id"));
+    expect(r.rows).toHaveLength(1);
+  });
+
+  it("prevents double-booking a mentor", async () => {
+    await expect(
+      as(U.mentorA, async (q) => {
+        await q("insert into public.appointments (mentor_id, client_id, kind, starts_at, ends_at) values ($1,$2,'mentorship','2026-12-20 18:00Z','2026-12-20 18:45Z')", [U.mentorA, U.client1]);
+        await q("insert into public.appointments (mentor_id, client_id, kind, starts_at, ends_at) values ($1,$2,'mentorship','2026-12-20 18:30Z','2026-12-20 19:15Z')", [U.mentorA, U.client1]);
+      }),
+    ).rejects.toThrow(/appointments_no_double_booking/);
+  });
+
+  it("audit log: writable through the function only, readable by the administrator only", async () => {
+    await as(U.mentorA, (q) => q("select public.write_audit_log('test','x',null,$1,'{}')", [U.client1]));
+    await expect(as(U.mentorA, (q) => q("insert into public.audit_logs (action, entity_type) values ('x','y')"))).rejects.toThrow(/row-level security/);
+    expect(await count(U.client1, "select * from public.audit_logs")).toBe(0);
+    const r = await as(U.admin, async (q) => {
+      await q("select public.write_audit_log('test','x',null,null,'{}')");
+      return q("select actor_id from public.audit_logs");
+    });
+    expect(r.rows.at(-1)?.actor_id).toBe(U.admin);
+  });
+
+  it("every table in public has RLS enabled", async () => {
+    const r = await db.query("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname='public' and relkind='r' and not relrowsecurity");
+    expect(r.rows).toEqual([]);
+  });
+});

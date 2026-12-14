@@ -1,0 +1,50 @@
+# BUILT DAILY — Roadmap
+
+## Phase 1 — Application foundation ✅ (2026-12-14)
+- [x] Next.js 16 / TypeScript / Tailwind v4 project, BUILT DAILY design system
+- [x] Auth architecture: Supabase (code path) + signed demo sessions; admin MFA gate; password reset
+- [x] 7 migrations, 60 tables, RLS everywhere, storage buckets
+- [x] Roles: super admin, mentor, client — DAL + RLS
+- [x] Mentor Command Center: header stats, priority queue (done/snooze/override/message/profile), morning/afternoon/weekly review, schedule, tasks, client overview
+- [x] Client profiles (mentor view): trends, pillars, goals, check-ins, notes (private/client), status, messages
+- [x] Client app (mobile-first): home, training, goals, progress, mentor; bottom nav; log commitments; evening check-in; messaging
+- [x] Five fictional demo clients at different stages; generated SQL seed
+- [x] Tests: unit (23), RLS (16), e2e desktop + mobile (18)
+- [x] Docs: README, CLAUDE, PRODUCT_SPEC, ARCHITECTURE, DATABASE, SECURITY, CHANGELOG, .env.example
+
+## Phase 2 — Core coaching experience (next)
+1. Commitment builder: mentors create/edit recurring & one-time commitments, rest days, excuse/reschedule
+2. Program builder: edit the default 8-week template; per-client week customisation (lessons, assignments, links)
+3. Goal management: create/edit goals, milestones, weekly Big Three, mentor feedback
+4. Onboarding flow (10 steps) with agreement + consent records, mentor notification
+5. Assessments: onboarding / week 4 / week 8 forms + comparison charts
+6. Weekly session workspace: prep view, 5-part structure, private/client notes, summary approval
+7. Mentor settings UI: working hours, unavailable days, review times
+8. Supabase live verification: create a project, run RLS + e2e against it
+
+## Phase 3 — Business operations
+Marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,
+discovery session workspace, Stripe Checkout (test mode) + verified webhooks + installment stop logic,
+calendar & booking with buffers, enrollment workflow, financial dashboard + CSV.
+
+## Phase 4 — Client experience
+Workout builder & exercise library, PRs, nutrition/lifestyle logging, real-time messaging + attachments +
+templates, progress photos (signed URLs, consent, deletion), progress reports, resources, PWA install/offline.
+
+## Phase 5 — Automation & AI
+Scheduled jobs with idempotency, reminders respecting quiet hours/Shabbat, Resend email (test inbox),
+AI morning briefing, weekly summaries, session prep — consent-gated, labelled drafts.
+
+## Phase 6 — Production hardening
+Security review, CSP nonces, shared rate limiter, account deletion/export, retention jobs, accessibility
+audit, performance, backup restore test, Vercel deployment (on approval).
+
+## Known issues (Phase 1)
+- Supabase adapter not yet exercised against a live project (no credentials in this environment).
+- Demo data lives in memory and resets on restart; one dev server per folder (Next.js 16 rule).
+- Review checklist progress is stored in the browser (localStorage), not the database.
+- Client layout and page each load the client's data (small duplicate query; cache in Phase 2).
+- `notFound()` on streamed routes returns HTTP 200 with a noindex not-found page (Next.js streaming behaviour).
+- Rate limiter is per-instance; CSP uses `'unsafe-inline'`.
+- Marketing site is the home page only; other public pages are Phase 3. "Book your discovery session" scrolls to an "opens soon" section.
+- Revenue figures are from seeded fictional payments; MRR is $0 until memberships launch.

@@ -1,0 +1,65 @@
+# BUILT DAILY — Database
+
+PostgreSQL (Supabase). Schema is defined only by version-controlled migrations in `supabase/migrations/`.
+Never edit an applied migration; add a new one.
+
+| Migration | Contents |
+|---|---|
+| `…0001_foundation` | roles, profiles, user_roles, mentor_client_assignments, access helper functions, client_profiles, mentor_settings, application_settings, feature_flags, consent_records, audit_logs, data_requests |
+| `…0002_coaching` | program_templates/weeks, coaching_programs, program_enrollments, enrollment_weeks, client_onboarding, client_assessments, goals, goal_milestones, habits, habit_schedules, habit_completions, rest_days, daily/weekly_checkins, coaching_sessions, session_notes, client_assignments, mentor_tasks, priority_actions, mentor_availability, mentor_time_off, educational_resources, notifications |
+| `…0003_fitness_lifestyle` | exercises, workout_templates/plans/sessions, workout_exercise_logs, nutrition_logs, lifestyle_logs, progress_measurements, progress_photos |
+| `…0004_messaging_scheduling` | conversations, messages, message_templates, appointments (no-double-booking exclusion constraint) |
+| `…0005_commerce_crm` | products, payment_plans, promotions, leads, lead_activities, discovery_sessions, discovery_assessments, payments, subscriptions, stripe_events |
+| `…0006_automation_hardening` | automation_rules (15 defaults, all disabled), automation_logs (idempotency key); revokes anon; fails if any table lacks RLS |
+| `…0007_storage` | private buckets progress-photos, message-attachments, avatars + object policies |
+
+Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
+
+## Conventions
+- `uuid` PKs (`gen_random_uuid()`), `created_at`/`updated_at timestamptz` with an `updated_at` trigger.
+- Instants are `timestamptz` (UTC). Calendar days are `date` in the **client's** time zone (`profiles.timezone`).
+- Money is integer cents. Text columns have length checks. Enumerations are `check` constraints.
+- Every client-owned row carries `client_id` (denormalised where needed) so RLS is a single indexed check.
+  Triggers enforce that `client_id` matches the parent (e.g. completion ↔ habit, milestone ↔ goal).
+
+## Access model
+Helper functions in `public` (SECURITY DEFINER, empty search_path): `has_role`, `is_admin`, `is_staff`,
+`is_assigned_mentor(client)`, `can_coach_client(client)` (admin or assigned mentor), `can_view_client(client)`
+(self or coach), `is_my_mentor(mentor)`.
+
+| Data | Client | Assigned mentor | Super admin |
+|---|---|---|---|
+| Own coaching data (habits, goals, check-ins, logs) | read/write own | read/write | all |
+| Program content | read via `my_program_weeks()` | read/write | all |
+| Session notes | `visibility='client'` only | all for assigned | all |
+| Coaching sessions (incl. AI summary drafts) | — | read/write | all |
+| Messages | own conversation, never drafts; can only set `read_at` | assigned | all |
+| Progress photos | own | only if `shared_with_mentor` | only if shared |
+| Client status, check-in acknowledgement | blocked by trigger | yes | yes |
+| AI processing flag | only with a recorded consent | — | — |
+| Payments / subscriptions | read own | **none** | read; writes only via service role (Stripe webhooks) |
+| Roles, assignments, settings, flags | read own roles | read | write |
+| Audit log | — | — (write via `write_audit_log()`) | read |
+| Everything | `anon`: no access | | |
+
+These rules are exercised by `tests/rls/rls.test.ts` (16 tests).
+
+## Derived, not stored
+The priority queue is computed from data on each request. Only the mentor's decisions are stored in
+`priority_actions` (completed / snoozed / level override) keyed by a deterministic `priority_key`, so a
+new event produces a new key and resurfaces automatically.
+
+## Seed data
+`supabase/seed.sql` is generated (`npm run db:seed:generate`) from `src/lib/demo/seed.ts` — the same five
+fictional clients as demo mode. Dates shift to the load day. Local development only.
+
+## Retention & deletion (design; workflows land in Phase 6)
+- Account deletion: `data_requests` row → admin review → delete `auth.users` (client data cascades);
+  payment records are retained for accounting with the client link nulled where law permits.
+- Mentor profiles are `restrict`-referenced by assignments: reassign clients before deleting a mentor.
+- Progress photos: client can delete any time; storage object removed with the row.
+- `stripe_events` stores ids and types only, never payloads. Audit logs hold metadata, never content.
+- Retention periods are configurable in `application_settings` (values to be decided with counsel).
+
+## Backups
+Supabase daily backups + PITR on the paid tier. Restore procedure and a tested restore are Phase 6 items.
