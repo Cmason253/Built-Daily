@@ -35,7 +35,7 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 
 ## Tests
 - `tests/unit/auth.test.ts` — token tampering/expiry, access rules, rate limiter.
-- `tests/rls/rls.test.ts` — 21 database authorization tests (isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/rls/rls.test.ts` — 22 database authorization tests (isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
 - `tests/e2e/app.spec.ts` — forged cookie rejected, signed-out redirects, client blocked from mentor area.
 
 ## Known gaps / to do before production

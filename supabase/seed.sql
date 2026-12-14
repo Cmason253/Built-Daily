@@ -118,8 +118,8 @@ insert into public.payment_plans (id, product_id, name, kind, total_amount_cents
   ('00000000-0000-4000-9000-000000000024', '00000000-0000-4000-9000-000000000012', 'Eight weekly payments', 'installments', 220000, 8, 27500, 'week', true),
   ('00000000-0000-4000-9000-000000000025', '00000000-0000-4000-9000-000000000013', 'Monthly membership', 'subscription', 19900, 1, 19900, 'month', false);
 
-insert into public.mentor_settings (mentor_id, timezone, working_days, unavailable_days, morning_review_time, afternoon_review_time, weekly_prep_day, session_duration_minutes, buffer_minutes) values
-  ('00000000-0000-4000-8000-000000000001', 'America/Los_Angeles', '{1,2,3,4,5}'::smallint[], '{6}'::smallint[], '07:30', '16:30', 0, 45, 15);
+insert into public.mentor_settings (mentor_id, timezone, working_days, unavailable_days, morning_review_time, afternoon_review_time, weekly_prep_day, session_duration_minutes, buffer_minutes, workday_start, workday_end, away_message) values
+  ('00000000-0000-4000-8000-000000000001', 'America/Los_Angeles', '{1,2,3,4,5}'::smallint[], '{6}'::smallint[], '07:30', '16:30', 0, 45, 15, '07:00', '17:30', 'Thanks for the message. I reply during working hours, Monday through Friday. This isn''t an emergency service — if you''re in crisis, call or text 988, or 911 in an emergency.');
 
 insert into public.client_profiles (client_id, status, occupation, is_business_owner, primary_goals, faith_commitments_enabled, nutrition_features_enabled, weight_features_enabled, ai_processing_enabled) values
   ('00000000-0000-4000-8000-000000000101', 'on_track', 'Owner, residential roofing company', true, array['Delegate daily scheduling to an operations lead', 'Train 3x per week without missing', 'Home for dinner 5 nights a week']::text[], true, true, true, false),
@@ -1433,7 +1433,7 @@ insert into public.conversations (id, client_id, mentor_id) values
 
 insert into public.messages (id, conversation_id, sender_id, body, created_at, read_at) values
   ('00000000-0000-4000-8000-000000000521', '00000000-0000-4000-a000-000000000101', '00000000-0000-4000-8000-000000000001', 'Morning, Marcus. One thing today: delegate daily scheduling to an operations lead.', pg_temp.ts('2026-12-12T15:40:00.000Z'), pg_temp.ts('2026-12-12T16:05:00.000Z')),
-  ('00000000-0000-4000-8000-000000000522', '00000000-0000-4000-a000-000000000101', '00000000-0000-4000-8000-000000000101', 'Ops lead started today. Can we spend 10 minutes on how to hand off the schedule?', pg_temp.ts('2026-12-14T17:28:17.278Z'), null),
+  ('00000000-0000-4000-8000-000000000522', '00000000-0000-4000-a000-000000000101', '00000000-0000-4000-8000-000000000101', 'Ops lead started today. Can we spend 10 minutes on how to hand off the schedule?', pg_temp.ts('2026-12-14T17:33:34.093Z'), null),
   ('00000000-0000-4000-8000-0000000005b6', '00000000-0000-4000-a000-000000000102', '00000000-0000-4000-8000-000000000001', 'Morning, Danielle. One thing today: lead a calmer weekly team meeting.', pg_temp.ts('2026-12-12T15:40:00.000Z'), pg_temp.ts('2026-12-12T16:05:00.000Z')),
   ('00000000-0000-4000-8000-0000000005b7', '00000000-0000-4000-a000-000000000102', '00000000-0000-4000-8000-000000000102', 'Heads up — traveling Tue–Wed this week.', pg_temp.ts('2026-12-14T05:20:00.000Z'), null),
   ('00000000-0000-4000-8000-0000000005b8', '00000000-0000-4000-a000-000000000102', '00000000-0000-4000-8000-000000000102', 'Can we adjust the training days around it?', pg_temp.ts('2026-12-14T05:22:00.000Z'), null),
@@ -1594,8 +1594,8 @@ insert into public.payments (id, client_id, product_id, payment_plan_id, amount_
   ('00000000-0000-4000-8000-0000000008cd', '00000000-0000-4000-8000-000000000105', '00000000-0000-4000-9000-000000000012', '00000000-0000-4000-9000-000000000024', 27500, 'failed', 8, pg_temp.d('2026-12-12'), null, 'Card declined (fictional test data)');
 
 insert into public.mentor_tasks (id, mentor_id, client_id, title, notes, priority, show_in_priorities, due_date, completed_at, created_at) values
-  ('00000000-0000-4000-8000-0000000008ce', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000101', 'Walk Marcus through the schedule hand-off plan', 'He asked for 10 minutes on delegation. Bring the hand-off checklist.', 'medium', true, pg_temp.d('2026-12-14'), null, pg_temp.ts('2026-12-13T18:28:17.278Z')),
-  ('00000000-0000-4000-8000-0000000008cf', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000105', 'Draft Tom''s renewal options', null, 'medium', false, pg_temp.d('2026-12-16'), null, pg_temp.ts('2026-12-12T18:28:17.278Z')),
-  ('00000000-0000-4000-8000-0000000008d0', '00000000-0000-4000-8000-000000000001', null, 'Update week-four reflection prompts', null, 'low', false, pg_temp.d('2026-12-18'), null, pg_temp.ts('2026-12-11T20:28:17.278Z'));
+  ('00000000-0000-4000-8000-0000000008ce', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000101', 'Walk Marcus through the schedule hand-off plan', 'He asked for 10 minutes on delegation. Bring the hand-off checklist.', 'medium', true, pg_temp.d('2026-12-14'), null, pg_temp.ts('2026-12-13T18:33:34.093Z')),
+  ('00000000-0000-4000-8000-0000000008cf', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000105', 'Draft Tom''s renewal options', null, 'medium', false, pg_temp.d('2026-12-16'), null, pg_temp.ts('2026-12-12T18:33:34.093Z')),
+  ('00000000-0000-4000-8000-0000000008d0', '00000000-0000-4000-8000-000000000001', null, 'Update week-four reflection prompts', null, 'low', false, pg_temp.d('2026-12-18'), null, pg_temp.ts('2026-12-11T20:33:34.093Z'));
 
 commit;

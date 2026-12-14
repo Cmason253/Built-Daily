@@ -19,7 +19,7 @@
 4. Onboarding flow (10 steps) with agreement + consent records, mentor notification
 5. Assessments: onboarding / week 4 / week 8 forms + comparison charts
 6. Weekly session workspace: prep view, 5-part structure, private/client notes, summary approval
-7. Mentor settings UI: working hours, unavailable days, review times
+7. [x] Mentor settings UI: working hours, unavailable days, review times
 8. Supabase live verification: create a project, run RLS + e2e against it
 
 ## Phase 3 — Business operations

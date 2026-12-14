@@ -98,6 +98,7 @@ export interface Repository {
   listAllClientIds(): Promise<string[]>;
   getMentorIdForClient(clientId: string): Promise<string | null>;
   getMentorSettings(mentorId: string): Promise<MentorSettings>;
+  saveMentorSettings(settings: MentorSettings): Promise<void>;
   loadClients(clientIds: string[], opts: LoadOptions): Promise<ClientDataSet[]>;
   listMentorTasks(mentorId: string): Promise<MentorTask[]>;
   listPriorityActions(mentorId: string): Promise<PriorityAction[]>;

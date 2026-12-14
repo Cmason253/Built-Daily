@@ -40,6 +40,11 @@ export const demoRepository: Repository = {
   async getMentorSettings(mentorId) {
     return clone(demoDb().mentorSettings.find((s) => s.mentorId === mentorId) ?? { mentorId, ...DEFAULT_MENTOR_SETTINGS });
   },
+  async saveMentorSettings(settings) {
+    const db = demoDb();
+    db.mentorSettings = db.mentorSettings.filter((s) => s.mentorId !== settings.mentorId);
+    db.mentorSettings.push(clone(settings));
+  },
   async loadClients(clientIds, opts) {
     const db = demoDb();
     const out: ClientDataSet[] = [];

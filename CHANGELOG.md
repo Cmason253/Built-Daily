@@ -8,6 +8,8 @@
 - Migration 8: clients can delete (undo) their own completions.
 - Goals workspace (client `/client/goals`, mentor `/mentor/clients/[id]/goals`): create/edit goals (pillar, type, why, measurable outcome, target date, progress, status, primary), milestones (add/complete/remove), progress updates, mentor feedback (coach-only), weekly Big Three.
 - Migration 9: `goal_updates` (append-only; clients post progress only, authors can't be spoofed).
+- My schedule (`/mentor/settings`): working / off / unavailable days, workday hours, time zone, morning & afternoon review times, weekly prep day, session length, buffer, away message. Drives the Command Center review mode and snooze times.
+- Migration 10: mentor settings writable by mentors/admins only (previously any signed-in user could create their own row).
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

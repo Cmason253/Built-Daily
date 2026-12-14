@@ -212,3 +212,34 @@ test.describe("goals", () => {
     await expect(card.getByRole("button", { name: "Complete milestone Finish book one" })).toBeVisible();
   });
 });
+
+test.describe("mentor schedule", () => {
+  test("changing the morning review time updates the Command Center", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/settings");
+    await page.getByLabel("Morning review").fill("06:45");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await expect(page.getByText("Schedule saved")).toBeVisible();
+    await page.goto("/mentor");
+    await expect(page.getByRole("tab", { name: /6:45/ })).toBeVisible();
+    // Restore the default so other tests see the standard schedule.
+    await page.goto("/mentor/settings");
+    await page.getByLabel("Morning review").fill("07:30");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await expect(page.getByText("Schedule saved")).toBeVisible();
+  });
+
+  test("rejects an afternoon review before the morning review", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/settings");
+    await page.getByLabel("Afternoon review").fill("06:00");
+    await page.getByRole("button", { name: "Save schedule" }).click();
+    await expect(page.getByText(/afternoon review must come after/i)).toBeVisible();
+  });
+
+  test("clients cannot open mentor settings", async ({ page }) => {
+    await signIn(page, "Tom Becker");
+    await page.goto("/mentor/settings");
+    await expect(page).toHaveURL(/\/client/);
+  });
+});

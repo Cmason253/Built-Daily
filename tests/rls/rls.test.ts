@@ -148,6 +148,12 @@ d("Row Level Security", () => {
     await expect(as(U.client2, (q) => q("insert into public.weekly_checkins (client_id, week_start) values ($1,'2026-12-14')", [U.client1]))).rejects.toThrow(/row-level security/);
   });
 
+  it("mentor settings: each mentor edits only their own; clients can't write them", async () => {
+    await as(U.mentorA, (q) => q("insert into public.mentor_settings (mentor_id, morning_review_time) values ($1,'06:45')", [U.mentorA]));
+    await expect(as(U.mentorA, (q) => q("insert into public.mentor_settings (mentor_id) values ($1)", [U.mentorB]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.client1, (q) => q("insert into public.mentor_settings (mentor_id) values ($1)", [U.client1]))).rejects.toThrow(/row-level security/);
+  });
+
   it("private mentor notes are never visible to the client", async () => {
     const rows = await as(U.client1, async (q) => (await q("select visibility from public.session_notes")).rows);
     expect(rows.map((r) => r.visibility)).toEqual(["client"]);

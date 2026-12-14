@@ -286,6 +286,10 @@ export interface MentorSettings {
   weeklyPrepDay: number;
   sessionDurationMinutes: number;
   bufferMinutes: number;
+  workdayStart: string; // "07:00"
+  workdayEnd: string; // "17:30"
+  /** Shown to clients outside working hours (Phase 4 messaging). */
+  awayMessage: string | null;
 }
 
 export const DEFAULT_MENTOR_SETTINGS: Omit<MentorSettings, "mentorId"> = {
@@ -297,6 +301,9 @@ export const DEFAULT_MENTOR_SETTINGS: Omit<MentorSettings, "mentorId"> = {
   weeklyPrepDay: 0,
   sessionDurationMinutes: 45,
   bufferMinutes: 15,
+  workdayStart: "07:00",
+  workdayEnd: "17:30",
+  awayMessage: "Thanks for the message. I reply during working hours, Monday through Friday. This isn't an emergency service — if you're in crisis, call or text 988, or 911 in an emergency.",
 };
 
 /** Everything the app needs about one client. Optional parts are omitted when the viewer may not see them. */

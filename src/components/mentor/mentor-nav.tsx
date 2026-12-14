@@ -1,5 +1,5 @@
 "use client";
-import { LayoutDashboard, Menu, Users } from "lucide-react";
+import { LayoutDashboard, Menu, Settings2, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/mentor", label: "Command Center", icon: LayoutDashboard, exact: true },
   { href: "/mentor/clients", label: "Clients", icon: Users, exact: false },
+  { href: "/mentor/settings", label: "My schedule", icon: Settings2, exact: false },
 ];
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {

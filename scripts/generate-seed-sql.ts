@@ -129,6 +129,7 @@ insert(
     mentor_id: s.mentorId, timezone: s.timezone, working_days: intArr(s.workingDays), unavailable_days: intArr(s.unavailableDays),
     morning_review_time: s.morningReviewTime, afternoon_review_time: s.afternoonReviewTime, weekly_prep_day: s.weeklyPrepDay,
     session_duration_minutes: s.sessionDurationMinutes, buffer_minutes: s.bufferMinutes,
+    workday_start: s.workdayStart, workday_end: s.workdayEnd, away_message: s.awayMessage,
   })),
 );
 

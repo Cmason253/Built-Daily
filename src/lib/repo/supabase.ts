@@ -144,7 +144,20 @@ export async function createSupabaseRepository(): Promise<Repository> {
         weeklyPrepDay: s.weekly_prep_day,
         sessionDurationMinutes: s.session_duration_minutes,
         bufferMinutes: s.buffer_minutes,
+        workdayStart: time(s.workday_start)!,
+        workdayEnd: time(s.workday_end)!,
+        awayMessage: s.away_message,
       };
+    },
+    async saveMentorSettings(m) {
+      check(
+        await sb.from("mentor_settings").upsert({
+          mentor_id: m.mentorId, timezone: m.timezone, working_days: m.workingDays, unavailable_days: m.unavailableDays,
+          workday_start: m.workdayStart, workday_end: m.workdayEnd, morning_review_time: m.morningReviewTime, afternoon_review_time: m.afternoonReviewTime,
+          weekly_prep_day: m.weeklyPrepDay, session_duration_minutes: m.sessionDurationMinutes, buffer_minutes: m.bufferMinutes, away_message: m.awayMessage,
+        }),
+        "mentor settings",
+      );
     },
 
     async loadClients(clientIds, opts) {
