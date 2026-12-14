@@ -20,7 +20,7 @@
 5. [x] Assessments: onboarding / week 4 / week 8 forms + comparison charts
 6. [x] Weekly session workspace: prep view, 5-part structure, private/client notes, summary approval
 7. [x] Mentor settings UI: working hours, unavailable days, review times
-8. Supabase live verification: create a project, run RLS + e2e against it
+8. [x] Supabase live verification: hosted project, migrations 1-15, seed, live isolation check 20/20, client + mentor apps end to end
 
 ## Phase 3 — Business operations
 Marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,

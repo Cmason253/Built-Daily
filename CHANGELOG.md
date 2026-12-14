@@ -22,7 +22,12 @@
 - Program builder. **Template** (`/mentor/program`, admin only): edit each of the eight weeks' title, focus areas and items (lesson, assignment, action item, video, document; details and an https link; reorder, up to 20). Template changes apply to new enrollments; current clients keep their own copy. **Per client** (`/mentor/clients/[id]/program`, "Program" on the profile): customise any week, add private mentor notes, reset a week to the template; shows "Customised", done/total and the week's dates. **Client** (`/client/program`, linked from Today): the eight weeks with this week open; check off assignments and action items (no grading). The session workspace prep view shows this week's plan and progress.
 - Migration 14: admin-only template writes, bounded week content, `week_item_completions`.
 
+- Live Supabase: hosted project "Built Daily" set up (migrations 1-15, fictional demo data with a generated password, sign-up off, 12-character minimum password, TOTP MFA). `npm run test:live` checks cross-client isolation through the real API (20/20).
+- Two-factor setup shows a typed setup key ("Can't scan?") next to the QR code, for setting up on the same phone.
+
 ### Fixed
+- Live Supabase: signed-in users got "permission denied" on every table (newer projects no longer grant table access automatically). Migration 15 grants it explicitly; RLS still decides which rows. TRUNCATE is revoked from signed-in users. The local test database now mirrors hosted defaults, so this would fail locally.
+- Two-factor setup: an abandoned or double-started enrollment left an unverified factor that blocked the next attempt ("Could not start enrollment"). Stale unverified factors are now cleared first.
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).
 - Dev server no longer prints server-action arguments (check-in text, messages) to the terminal.
 

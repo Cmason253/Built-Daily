@@ -63,8 +63,23 @@ other `next dev` in this folder first — Next.js allows one dev server per proj
 
 ## Supabase mode (real auth + database)
 
-The Supabase code path is written and the schema is tested on PostgreSQL, but it **has not yet been run
-against a live Supabase project**. To set one up:
+**Verified live (2026-12-14)** against the hosted project "Built Daily": migrations 1-15 applied, fictional
+demo data loaded, `npm run test:live` 20/20 (cross-client isolation through the real API), and the client
+and mentor apps run end to end (sign-in, MFA, Command Center, client screens, saving).
+
+### Hosted project (current setup)
+- Migrations are applied in order and recorded in `supabase_migrations.schema_migrations`, so the Supabase
+  CLI (`supabase db push`) sees them as applied.
+- The demo accounts on the hosted project use a **generated** password, not the local one below (the repo
+  is public). Ask Corey for it; never commit it.
+- Auth settings: public sign-up **off** (client accounts are created after payment), minimum password
+  length 12, TOTP MFA on, redirect allow-list `http://localhost:3000/**` plus each deployed domain.
+- `.env.local` / Vercel: `BUILT_DAILY_DATA_MODE=supabase`, `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase dashboard > Project Settings > API). The app does not need the service-role key.
+- Live isolation check: `BUILT_DAILY_LIVE_TEST_PASSWORD=... npm run test:live` (reads the two Supabase
+  variables from the environment). Never run it against a production project.
+
+### Local Supabase (Docker)
 
 1. Install the Supabase CLI and Docker, then `supabase init` (keep the existing `supabase/` folder) and `supabase start`.
 2. `supabase db reset` — applies `supabase/migrations/*` and `supabase/seed.sql` (fictional accounts;

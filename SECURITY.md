@@ -38,7 +38,7 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 
 ## Tests
 - `tests/unit/auth.test.ts` — token tampering/expiry, access rules, rate limiter.
-- `tests/rls/rls.test.ts` — 36 database authorization tests (program template admin-only writes, private week notes hidden from clients, week-item completion ownership, self-assessment submission rules, onboarding ownership, completion checks, mentor busy-time privacy, booking rules, isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/rls/rls.test.ts` — 37 database authorization tests (API role grants: no TRUNCATE for signed-in users, no anon table access; program template admin-only writes, private week notes hidden from clients, week-item completion ownership, self-assessment submission rules, onboarding ownership, completion checks, mentor busy-time privacy, booking rules, isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
 - `tests/e2e/app.spec.ts` — forged cookie rejected, signed-out redirects, client blocked from mentor area.
 
 ## Known gaps / to do before production
