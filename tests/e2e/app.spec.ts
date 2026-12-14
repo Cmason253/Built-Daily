@@ -113,3 +113,57 @@ test.describe("client experience", () => {
     await expect(page.getByText(/not an emergency|not monitored/i).first()).toBeVisible();
   });
 });
+
+test.describe("commitment builder", () => {
+  test("mentor adds a commitment and the client sees it today", async ({ page }) => {
+    const title = `Stretch ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/commitments");
+    await page.getByRole("button", { name: "Add commitment" }).click();
+    await page.getByLabel("Title").fill(title);
+    await page.locator("#c-pillar").selectOption("body");
+    await page.getByRole("button", { name: "Daily" }).click();
+    await page.getByRole("button", { name: "Add commitment" }).last().click();
+    await expect(page.getByRole("button", { name: `Edit ${title}` })).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Marcus Reed");
+    await expect(page.getByRole("button", { name: `Complete ${title}` })).toBeVisible();
+  });
+
+  test("ending a commitment removes it, undo brings it back", async ({ page }) => {
+    const title = `Cold shower ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105/commitments");
+    await page.getByRole("button", { name: "Add commitment" }).click();
+    await page.getByLabel("Title").fill(title);
+    await page.getByRole("button", { name: "Add commitment" }).last().click();
+    await page.getByRole("button", { name: `More actions for ${title}` }).click();
+    await page.getByRole("menuitem", { name: /End commitment/ }).click();
+    await expect(page.getByRole("button", { name: `Edit ${title}` })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("button", { name: `Edit ${title}` })).toBeVisible();
+  });
+
+  test("mentor can excuse a missed day and toggle a rest day", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103/commitments");
+    const missed = page.getByRole("button", { name: /^Adjust .*Not logged/ });
+    const before = await missed.count();
+    expect(before).toBeGreaterThan(0);
+    await missed.first().click();
+    await page.getByRole("menuitem", { name: /Excuse/ }).click();
+    await expect(missed).toHaveCount(before - 1);
+
+    const day = page.getByRole("group", { name: "Rest days" }).getByRole("button").last();
+    const was = await day.getAttribute("aria-pressed");
+    await day.click();
+    await expect(day).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
+  });
+
+  test("a client cannot open the commitment builder", async ({ page }) => {
+    await signIn(page, "Marcus Reed");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/commitments");
+    await expect(page.getByText("Commitment builder")).toHaveCount(0);
+  });
+});

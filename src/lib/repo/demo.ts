@@ -88,6 +88,31 @@ export const demoRepository: Repository = {
     return clone(demoDb().mentorTasks.find((t) => t.id === taskId) ?? null);
   },
 
+  async createHabit(input) {
+    const db = demoDb();
+    const id = newId();
+    const sortOrder = Math.max(0, ...db.habits.filter((h) => h.clientId === input.clientId).map((h) => h.sortOrder)) + 1;
+    const { createdBy: _createdBy, ...fields } = input;
+    void _createdBy;
+    db.habits.push({ id, ...fields, isActive: true, sortOrder });
+    return id;
+  },
+  async updateHabit(habitId, fields, schedules) {
+    const h = demoDb().habits.find((x) => x.id === habitId);
+    if (!h) return;
+    const { isActive, ...rest } = fields;
+    Object.assign(h, rest, isActive === undefined ? {} : { isActive });
+    if (schedules) {
+      const current = schedules[schedules.length - 1];
+      Object.assign(h, { schedules: clone(schedules), daysOfWeek: current.daysOfWeek, oneTimeDate: current.oneTimeDate });
+    }
+  },
+  async setRestDay({ clientId, date, on }) {
+    const db = demoDb();
+    db.restDays = db.restDays.filter((r) => !(r.clientId === clientId && r.date === date));
+    if (on) db.restDays.push({ clientId, date });
+  },
+
   async upsertCompletion(input) {
     const db = demoDb();
     const now = getNow().toISOString();

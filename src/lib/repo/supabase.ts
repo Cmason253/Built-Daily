@@ -7,13 +7,14 @@ import {
   type Assessment,
   type ClientDataSet,
   type Habit,
+  type HabitSchedule,
   type MentorSettings,
   type MentorTask,
   type Profile,
   type Role,
 } from "../domain/types";
 import { createSupabaseServerClient } from "../supabase/server";
-import type { Repository } from "./types";
+import type { HabitFields, Repository } from "./types";
 
 /**
  * Supabase-backed repository. Uses the signed-in user's JWT, so every query is
@@ -45,7 +46,14 @@ const mapProfile = (p: any, roles: Role[]): Profile => ({
 });
 
 const mapHabit = (h: any): Habit => {
-  const sched = (h.habit_schedules ?? []).sort((a: any, b: any) => (a.effective_from < b.effective_from ? 1 : -1))[0];
+  const versions = [...(h.habit_schedules ?? [])].sort((a: any, b: any) => (a.effective_from < b.effective_from ? -1 : 1));
+  const schedules: HabitSchedule[] = versions.map((v: any) => ({
+    from: v.effective_from,
+    to: v.effective_to,
+    daysOfWeek: v.frequency === "one_time" ? [] : (v.days_of_week ?? [0, 1, 2, 3, 4, 5, 6]),
+    oneTimeDate: v.frequency === "one_time" ? v.one_time_date : null,
+  }));
+  const current = schedules[schedules.length - 1];
   return {
     id: h.id,
     clientId: h.client_id,
@@ -58,12 +66,24 @@ const mapHabit = (h: any): Habit => {
     isWorkout: h.is_workout,
     startDate: h.start_date,
     endDate: h.end_date,
-    daysOfWeek: sched?.frequency === "one_time" ? [] : (sched?.days_of_week ?? [0, 1, 2, 3, 4, 5, 6]),
-    oneTimeDate: sched?.frequency === "one_time" ? sched.one_time_date : null,
+    daysOfWeek: current?.daysOfWeek ?? [],
+    oneTimeDate: current?.oneTimeDate ?? null,
+    schedules,
     isActive: h.is_active,
     sortOrder: h.sort_order,
   };
 };
+
+const habitRow = (f: HabitFields) => ({
+  title: f.title, description: f.description, pillar: f.pillar, completion_type: f.completionType, target_value: f.targetValue,
+  target_unit: f.targetUnit, is_workout: f.isWorkout, end_date: f.endDate,
+  ...(f.isActive === undefined ? {} : { is_active: f.isActive }),
+});
+const scheduleRow = (habitId: string, clientId: string, s: HabitSchedule) => ({
+  habit_id: habitId, client_id: clientId,
+  frequency: s.oneTimeDate ? "one_time" : s.daysOfWeek.length === 7 ? "daily" : "weekly",
+  days_of_week: s.oneTimeDate ? [] : s.daysOfWeek, one_time_date: s.oneTimeDate, effective_from: s.from, effective_to: s.to,
+});
 
 const mapTask = (t: any): MentorTask => ({
   id: t.id,
@@ -269,6 +289,32 @@ export async function createSupabaseRepository(): Promise<Repository> {
     async getMentorTask(taskId) {
       const t = check(await sb.from("mentor_tasks").select("*").eq("id", taskId).maybeSingle(), "task");
       return t ? mapTask(t) : null;
+    },
+
+    async createHabit(i) {
+      const existing = rows(await sb.from("habits").select("sort_order").eq("client_id", i.clientId), "habits");
+      const sortOrder = Math.max(0, ...existing.map((r: any) => r.sort_order ?? 0)) + 1;
+      const created: any = check(
+        await sb.from("habits").insert({ ...habitRow(i), client_id: i.clientId, created_by: i.createdBy, start_date: i.startDate, sort_order: sortOrder }).select("id").single(),
+        "habit",
+      );
+      check(
+        await sb.from("habit_schedules").insert(scheduleRow(created.id, i.clientId, { from: i.startDate, to: null, daysOfWeek: i.daysOfWeek, oneTimeDate: i.oneTimeDate })),
+        "habit schedule",
+      );
+      return created.id as string;
+    },
+    async updateHabit(habitId, fields, schedules) {
+      const h: any = check(await sb.from("habits").update(habitRow(fields)).eq("id", habitId).select("client_id").single(), "habit");
+      if (schedules) {
+        // Replace the history in one pass: remove versions, then insert the new list.
+        check(await sb.from("habit_schedules").delete().eq("habit_id", habitId), "habit schedule");
+        check(await sb.from("habit_schedules").insert(schedules.map((s) => scheduleRow(habitId, h.client_id, s))), "habit schedule");
+      }
+    },
+    async setRestDay({ clientId, date, on, createdBy }) {
+      if (on) check(await sb.from("rest_days").upsert({ client_id: clientId, rest_date: date, created_by: createdBy }, { onConflict: "client_id,rest_date" }), "rest day");
+      else check(await sb.from("rest_days").delete().eq("client_id", clientId).eq("rest_date", date), "rest day");
     },
 
     async upsertCompletion(i) {

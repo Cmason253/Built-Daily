@@ -99,6 +99,34 @@ d("Row Level Security", () => {
     expect(ok.rows).toHaveLength(1);
   });
 
+  it("a client can undo their own completion but not another client's", async () => {
+    const deleted = await as(U.client1, async (q) => {
+      await q("insert into public.habit_completions (habit_id, client_id, completion_date, status) values ($1,$2,'2026-12-14','completed')", [H1, U.client1]);
+      return q("delete from public.habit_completions where habit_id = $1 returning id", [H1]);
+    });
+    expect(deleted.rows).toHaveLength(1);
+    const other = await as(U.client1, (q) => q("delete from public.habit_completions where habit_id = $1 returning id", [H2]));
+    expect(other.rows).toHaveLength(0);
+  });
+
+  it("only coaches create commitments and change schedules", async () => {
+    await expect(as(U.client1, (q) => q("insert into public.habits (client_id, title, pillar, start_date) values ($1,'Sneaky','mind','2026-12-01')", [U.client1]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.client1, (q) => q("insert into public.habit_schedules (habit_id, client_id, frequency, days_of_week, effective_from) values ($1,$2,'weekly','{1}','2026-12-14')", [H1, U.client1]))).rejects.toThrow(/row-level security/);
+    const ok = await as(U.mentorA, async (q) => {
+      await q("insert into public.habit_schedules (habit_id, client_id, frequency, days_of_week, effective_from, effective_to) values ($1,$2,'weekly','{1,3}','2026-12-01','2026-12-13')", [H1, U.client1]);
+      await q("insert into public.habit_schedules (habit_id, client_id, frequency, days_of_week, effective_from) values ($1,$2,'weekly','{2}','2026-12-14')", [H1, U.client1]);
+      return q("delete from public.habit_schedules where habit_id = $1 returning id", [H1]);
+    });
+    expect(ok.rows).toHaveLength(2);
+    await expect(as(U.mentorB, (q) => q("insert into public.habit_schedules (habit_id, client_id, frequency, days_of_week, effective_from) values ($1,$2,'weekly','{2}','2026-12-14')", [H1, U.client1]))).rejects.toThrow(/row-level security|must match/);
+  });
+
+  it("rest days: client and coach can set them, other mentors cannot", async () => {
+    const r = await as(U.client1, (q) => q("insert into public.rest_days (client_id, rest_date) values ($1,'2026-12-20') returning id", [U.client1]));
+    expect(r.rows).toHaveLength(1);
+    await expect(as(U.mentorB, (q) => q("insert into public.rest_days (client_id, rest_date) values ($1,'2026-12-20')", [U.client1]))).rejects.toThrow(/row-level security/);
+  });
+
   it("private mentor notes are never visible to the client", async () => {
     const rows = await as(U.client1, async (q) => (await q("select visibility from public.session_notes")).rows);
     expect(rows.map((r) => r.visibility)).toEqual(["client"]);

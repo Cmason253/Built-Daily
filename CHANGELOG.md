@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — Phase 2: Core coaching experience
+
+### Added
+- Commitment builder (`/mentor/clients/[id]/commitments`): add/edit recurring or one-time commitments (checkbox, number, duration, written), pillar, targets, workout flag, start/end dates; end with undo; restart without counting the gap; excuse/reschedule any open day in the last 7 days; rest-day picker.
+- Schedule history: editing a started commitment's days applies from today; past percentages never change (`habit_schedules` versions).
+- Migration 8: clients can delete (undo) their own completions.
+
+### Fixed
+- Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).
+- Dev server no longer prints server-action arguments (check-in text, messages) to the terminal.
+
 ## [0.1.0] — 2026-12-14 — Phase 1: Application foundation
 
 ### Added

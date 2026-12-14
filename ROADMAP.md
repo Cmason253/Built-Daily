@@ -13,7 +13,7 @@
 - [x] Docs: README, CLAUDE, PRODUCT_SPEC, ARCHITECTURE, DATABASE, SECURITY, CHANGELOG, .env.example
 
 ## Phase 2 — Core coaching experience (next)
-1. Commitment builder: mentors create/edit recurring & one-time commitments, rest days, excuse/reschedule
+1. [x] Commitment builder: mentors create/edit recurring & one-time commitments, rest days, excuse/reschedule
 2. Program builder: edit the default 8-week template; per-client week customisation (lessons, assignments, links)
 3. Goal management: create/edit goals, milestones, weekly Big Three, mentor feedback
 4. Onboarding flow (10 steps) with agreement + consent records, mentor notification

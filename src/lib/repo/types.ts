@@ -5,6 +5,7 @@ import type {
   CompletionStatus,
   DailyCheckin,
   Habit,
+  HabitSchedule,
   MentorSettings,
   MentorTask,
   PriorityAction,
@@ -40,6 +41,27 @@ export interface CheckinInput {
   mentorCheckinRequested: boolean;
 }
 
+export interface HabitFields {
+  title: string;
+  description: string | null;
+  pillar: Habit["pillar"];
+  completionType: Habit["completionType"];
+  targetValue: number | null;
+  targetUnit: string | null;
+  isWorkout: boolean;
+  endDate: DateKey | null;
+  /** false removes the commitment entirely (only for commitments that never started). */
+  isActive?: boolean;
+}
+
+export interface NewHabitInput extends HabitFields {
+  clientId: string;
+  createdBy: string;
+  startDate: DateKey;
+  daysOfWeek: number[];
+  oneTimeDate: DateKey | null;
+}
+
 export interface PriorityActionInput {
   mentorId: string;
   clientId: string;
@@ -67,6 +89,11 @@ export interface Repository {
   getHabit(habitId: string): Promise<Habit | null>;
   getCheckin(checkinId: string): Promise<DailyCheckin | null>;
   getMentorTask(taskId: string): Promise<MentorTask | null>;
+
+  createHabit(input: NewHabitInput): Promise<string>;
+  /** Updates fields; when `schedules` is given it replaces the schedule history. */
+  updateHabit(habitId: string, fields: HabitFields, schedules?: HabitSchedule[]): Promise<void>;
+  setRestDay(input: { clientId: string; date: DateKey; on: boolean; createdBy: string }): Promise<void>;
 
   upsertCompletion(input: CompletionInput): Promise<void>;
   deleteCompletion(habitId: string, date: DateKey): Promise<void>;

@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, ClipboardList, Dumbbell, MessageSquare, Plus, Target, Video } from "lucide-react";
+import { ArrowLeft, CalendarClock, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentBars, CompletionBars } from "@/components/charts/charts";
@@ -97,7 +97,10 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Commitments</CardTitle><span className="text-xs text-muted">{data.habits.length} active</span></CardHeader>
+            <CardHeader>
+              <CardTitle>Commitments</CardTitle>
+              <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/commitments`}><ListChecks /> Manage</Link></Button>
+            </CardHeader>
             <CardContent className="grid gap-5 md:grid-cols-2">
               {commitmentDays.map(({ day, items }) => (
                 <div key={day}>

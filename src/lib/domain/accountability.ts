@@ -6,14 +6,56 @@
  *  - No streak penalties.
  */
 import { addDays, dateRange, weekdayOf, type DateKey } from "./dates";
-import type { Habit, HabitCompletion, Pillar, RestDay } from "./types";
+import type { Habit, HabitCompletion, HabitSchedule, Pillar, RestDay } from "./types";
+
+/** The schedule version in effect on a day (null if none). */
+export function scheduleOn(habit: Habit, day: DateKey): HabitSchedule | null {
+  if (habit.schedules?.length) return habit.schedules.find((s) => day >= s.from && (!s.to || day <= s.to)) ?? null;
+  return { from: habit.startDate, to: null, daysOfWeek: habit.daysOfWeek, oneTimeDate: habit.oneTimeDate };
+}
 
 export function isScheduledOn(habit: Habit, day: DateKey): boolean {
   if (!habit.isActive) return false;
   if (day < habit.startDate) return false;
   if (habit.endDate && day > habit.endDate) return false;
-  if (habit.oneTimeDate) return habit.oneTimeDate === day;
-  return habit.daysOfWeek.includes(weekdayOf(day));
+  const s = scheduleOn(habit, day);
+  if (!s) return false;
+  if (s.oneTimeDate) return s.oneTimeDate === day;
+  return s.daysOfWeek.includes(weekdayOf(day));
+}
+
+/**
+ * New schedule history after an edit that takes effect on `effectiveFrom`.
+ * Versions that start on/after effectiveFrom are replaced; the version in effect is closed the day before.
+ */
+export function applyScheduleChange(
+  habit: Habit,
+  next: { daysOfWeek: number[]; oneTimeDate: DateKey | null },
+  effectiveFrom: DateKey,
+): HabitSchedule[] {
+  const history: HabitSchedule[] = habit.schedules?.length
+    ? habit.schedules.map((s) => ({ ...s }))
+    : [{ from: habit.startDate, to: null, daysOfWeek: habit.daysOfWeek, oneTimeDate: habit.oneTimeDate }];
+  const kept = history
+    .filter((s) => s.from < effectiveFrom)
+    .map((s) => (s.to === null || s.to >= effectiveFrom ? { ...s, to: addDays(effectiveFrom, -1) } : s));
+  return [...kept, { from: effectiveFrom, to: null, daysOfWeek: [...next.daysOfWeek].sort(), oneTimeDate: next.oneTimeDate }];
+}
+
+const sameDays = (a: number[], b: number[]) => a.length === b.length && [...a].sort().every((d, i) => d === [...b].sort()[i]);
+export function scheduleChanged(habit: Habit, next: { daysOfWeek: number[]; oneTimeDate: DateKey | null }): boolean {
+  return habit.oneTimeDate !== next.oneTimeDate || (!next.oneTimeDate && !sameDays(habit.daysOfWeek, next.daysOfWeek));
+}
+
+const DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export function describeSchedule(days: number[], oneTimeDate: DateKey | null): string {
+  if (oneTimeDate) return `Once · ${oneTimeDate}`;
+  const sorted = [...days].sort();
+  if (sorted.length === 7) return "Daily";
+  if (sorted.join() === "1,2,3,4,5") return "Weekdays";
+  if (sorted.join() === "0,6") return "Weekends";
+  if (sorted.length === 0) return "Not scheduled";
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => sorted.includes(d)).map((d) => DAY_ABBR[d]).join(" · ");
 }
 
 export interface DayItem {

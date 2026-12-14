@@ -29,6 +29,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // ADR-001: Cache Components disabled — all authenticated pages render per request.
   poweredByHeader: false,
+  // Never echo server-action arguments (check-ins, messages, notes) to the terminal, even in dev.
+  logging: { serverFunctions: false },
   turbopack: {
     rules: {
       "*.css": {

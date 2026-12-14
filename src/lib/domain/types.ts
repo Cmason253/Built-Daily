@@ -61,6 +61,15 @@ export interface ProgramWeek {
   focusAreas: string[];
 }
 
+/** One version of a commitment's schedule. Edits close the current version and open a new one,
+ *  so historical completion percentages never change retroactively. */
+export interface HabitSchedule {
+  from: DateKey;
+  to: DateKey | null;
+  daysOfWeek: number[];
+  oneTimeDate: DateKey | null;
+}
+
 export interface Habit {
   id: string;
   clientId: string;
@@ -76,6 +85,8 @@ export interface Habit {
   /** 0 = Sunday … 6 = Saturday. Empty with oneTimeDate set = one-time commitment. */
   daysOfWeek: number[];
   oneTimeDate: DateKey | null;
+  /** Schedule history (oldest first). When absent, daysOfWeek/oneTimeDate apply from startDate. */
+  schedules?: HabitSchedule[];
   isActive: boolean;
   sortOrder: number;
 }

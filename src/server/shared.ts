@@ -1,0 +1,39 @@
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireStaff } from "@/lib/auth/viewer";
+import { getNow } from "@/lib/config/env";
+import { AccessDeniedError, assertCanCoachClient } from "@/lib/dal/access";
+import { toDateKey } from "@/lib/domain/dates";
+import { getRepository } from "@/lib/repo";
+
+export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+
+/** Typed validation failure whose message is safe to show the user. */
+export class UserFacingError extends Error {}
+
+/** Staff viewer who may coach this client, plus the repository and the client's "today". */
+export async function coachGuard(clientId: string) {
+  const viewer = await requireStaff();
+  const repo = await getRepository();
+  await assertCanCoachClient(viewer, clientId, repo);
+  const profile = await repo.getProfile(clientId);
+  if (!profile) throw new AccessDeniedError();
+  const today = toDateKey(getNow(), profile.timezone);
+  return { viewer, repo, profile, today };
+}
+
+export function failure(e: unknown, scope: string): ActionResult {
+  if (e instanceof AccessDeniedError) return { ok: false, error: "Not found or not permitted." };
+  if (e instanceof UserFacingError) return { ok: false, error: e.message };
+  if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message && !e.issues[0].message.startsWith("Invalid") ? e.issues[0].message : "Please check the form and try again." };
+  console.error(`${scope} action failed`, e instanceof Error ? e.name : "unknown"); // never log payloads
+  return { ok: false, error: "Something went wrong. Please try again." };
+}
+
+export function refreshClient(clientId: string) {
+  revalidatePath("/mentor");
+  revalidatePath("/mentor/clients");
+  revalidatePath(`/mentor/clients/${clientId}`, "layout");
+  revalidatePath("/client", "layout");
+}
