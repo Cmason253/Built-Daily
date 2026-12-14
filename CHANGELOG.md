@@ -17,6 +17,8 @@
 - Migration 12: onboarding responses, client self-update with completion guard, booking/availability/completion database functions.
 - Demo: sixth fictional client, Alex Morgan, mid-onboarding.
 - `BUILT_DAILY_DEMO_LOGIN_LIMIT` (default 30 per 10 min) so the e2e suite can sign in more often than the limiter allows.
+- Self-assessments (non-clinical, 1–10 in eight areas): scheduled automatically when onboarding completes (baseline at program start, week 4, week 8). Clients get a card on Today when one is open, a 2-minute rating form showing their baseline for reference, and a Progress view comparing baseline / week 4 / week 8 with change since baseline (self-reported numbers only, no scores or interpretation; decreases shown neutrally). Mentors see the comparison, schedule and status on each profile and can complete one with the client on a call. Submitted assessments can't be changed.
+- Migration 13: assessment completion rules and automatic scheduling.
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

@@ -8,6 +8,8 @@ import type {
   CompletionStatus,
   DailyCheckin,
   Appointment,
+  Assessment,
+  AssessmentArea,
   CoachingSession,
   Goal,
   GoalCategory,
@@ -152,6 +154,9 @@ export interface Repository {
   /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */
   markMessagesRead(clientId: string, from: "client" | "mentor"): Promise<void>;
   sendMessage(input: { clientId: string; mentorId: string; senderId: string; body: string }): Promise<void>;
+  getAssessment(assessmentId: string): Promise<Assessment | null>;
+  /** Saves all eight ratings and stamps completion. The database refuses re-submission by clients. */
+  submitAssessment(assessmentId: string, scores: Record<AssessmentArea, number>): Promise<void>;
   getOnboarding(clientId: string): Promise<ClientOnboarding | null>;
   /** Marks a step done (timestamp) and merges answers into responses. Never sets completedAt. */
   saveOnboardingStep(clientId: string, step: OnboardingStepKey, responses?: OnboardingResponses): Promise<void>;

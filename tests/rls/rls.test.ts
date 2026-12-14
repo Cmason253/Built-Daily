@@ -341,4 +341,58 @@ d("Row Level Security", () => {
       await expect(as(U.client1, (q) => q(`insert into public.mentor_tasks (mentor_id, client_id, title) values ($1,$2,'x task')`, [U.mentorA, U.client1]))).rejects.toThrow(/row-level security/);
     });
   });
+
+  describe("self-assessments", () => {
+    const SCORES = "mental_wellbeing = 6, physical_fitness = 6, nutrition_habits = 6, personal_discipline = 6, professional_fulfillment = 6, work_life_balance = 6, self_confidence = 6, personal_direction = 6";
+    let week4 = "";
+    let week8 = "";
+
+    beforeAll(async () => {
+      const prog = await db.query(`insert into public.coaching_programs (slug, name) values ('rls-test', 'RLS test') on conflict (slug) do update set name = excluded.name returning id`);
+      const e = await db.query(`insert into public.program_enrollments (client_id, program_id, mentor_id, start_date, end_date, status)
+        values ($1, $2, $3, current_date - 30, current_date + 26, 'active') returning id`, [U.client1, prog.rows[0].id, U.mentorA]);
+      const r = await db.query(`insert into public.client_assessments (client_id, enrollment_id, kind, due_date) values
+        ($1,$2,'week_4', current_date - 6), ($1,$2,'week_8', current_date + 24) returning id, kind`, [U.client1, e.rows[0].id]);
+      week4 = r.rows.find((x) => x.kind === "week_4").id;
+      week8 = r.rows.find((x) => x.kind === "week_8").id;
+    });
+
+    it("clients cannot create or reschedule assessments", async () => {
+      await expect(as(U.client1, (q) => q("insert into public.client_assessments (client_id, kind, due_date) values ($1, 'custom', current_date)", [U.client1]))).rejects.toThrow(/scheduled by your mentor/);
+      await expect(as(U.client1, (q) => q("update public.client_assessments set due_date = current_date + 60 where id = $1", [week4]))).rejects.toThrow(/Only your mentor/);
+    });
+
+    it("clients submit once, with all eight ratings, only when open, and can't back-date", async () => {
+      await expect(as(U.client1, (q) => q("update public.client_assessments set mental_wellbeing = 5 where id = $1", [week4]))).rejects.toThrow(/all eight ratings/);
+      await expect(as(U.client1, (q) => q("update public.client_assessments set mental_wellbeing = 5, completed_at = now() where id = $1", [week4]))).rejects.toThrow(/complete_has_scores/);
+      await expect(as(U.client1, (q) => q(`update public.client_assessments set ${SCORES}, completed_at = now() where id = $1`, [week8]))).rejects.toThrow(/opens 3 days/);
+      const r = await as(U.client1, async (q) => {
+        const done = await q(`update public.client_assessments set ${SCORES}, completed_at = '2020-01-01' where id = $1 returning extract(year from completed_at)::int as y`, [week4]);
+        let again = "";
+        try { await q("savepoint s"); await q("update public.client_assessments set self_confidence = 10 where id = $1", [week4]); } catch (e) { again = (e as Error).message; await q("rollback to savepoint s"); }
+        return { y: done.rows[0]!.y, again };
+      });
+      expect(r.y).toBeGreaterThanOrEqual(2026);
+      expect(r.again).toMatch(/already been submitted/);
+    });
+
+    it("other clients can't see or submit someone else's assessment; the coach can, and can reschedule", async () => {
+      expect(await count(U.client2, "select * from public.client_assessments where id = $1", [week4])).toBe(0);
+      const other = await as(U.client2, (q) => q(`update public.client_assessments set ${SCORES}, completed_at = now() where id = $1 returning id`, [week4]));
+      expect(other.rows).toHaveLength(0);
+      expect(await count(U.mentorB, "select * from public.client_assessments where id = $1", [week4])).toBe(0);
+      const coach = await as(U.mentorA, (q) => q(`update public.client_assessments set due_date = current_date + 30, ${SCORES}, completed_at = now() where id = $1 returning id`, [week8]));
+      expect(coach.rows).toHaveLength(1);
+    });
+
+    it("completing onboarding schedules baseline, week 4 and week 8", async () => {
+      const rows = await as(U.mentorA, async (q) => {
+        await q("delete from public.client_assessments where client_id = $1", [U.client1]);
+        await q("update public.client_onboarding set completed_at = null where client_id = $1", [U.client1]);
+        await q("update public.client_onboarding set completed_at = now() where client_id = $1", [U.client1]);
+        return q("select kind, due_date - (current_date - 30) as offset_days from public.client_assessments where client_id = $1 order by due_date", [U.client1]);
+      });
+      expect(rows.rows).toEqual([{ kind: "onboarding", offset_days: 0 }, { kind: "week_4", offset_days: 24 }, { kind: "week_8", offset_days: 54 }]);
+    });
+  });
 });

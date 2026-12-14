@@ -1,7 +1,8 @@
 import { ArrowLeft, CalendarClock, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AssessmentBars, CompletionBars } from "@/components/charts/charts";
+import { AssessmentCompare } from "@/components/assessments/assessment-compare";
+import { CompletionBars } from "@/components/charts/charts";
 import { CheckinList, MarkReadButton, NotesPanel, StatusSelect } from "@/components/mentor/client-controls";
 import { IntakeCard } from "@/components/mentor/intake-card";
 import { MessageComposer } from "@/components/mentor/message-composer";
@@ -16,8 +17,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
-import { addDays, formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
-import { ASSESSMENT_AREAS, PILLAR_LABELS } from "@/lib/domain/types";
+import { ASSESSMENT_KINDS } from "@/lib/domain/assessments";
+import { addDays, formatDateKey, formatDayLabel, formatTime, toDateKey } from "@/lib/domain/dates";
+import { PILLAR_LABELS } from "@/lib/domain/types";
 import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Client profile" };
@@ -33,10 +35,6 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
   const commitmentDays = [s.today, yesterday].map((day) => ({ day, items: itemsForDay(data.habits, idx, data.restDays, day) }));
   const recentCheckins = [...data.checkins].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const messages = [...data.messages].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
-  const onboarding = data.assessments.find((a) => a.kind === "onboarding" && a.completedAt);
-  const week4 = data.assessments.find((a) => a.kind === "week_4" && a.completedAt);
-  const week8 = data.assessments.find((a) => a.kind === "week_8" && a.completedAt);
-  const assessmentRows = ASSESSMENT_AREAS.map((a) => ({ area: a.label, onboarding: onboarding?.scores[a.key] ?? null, week4: week4?.scores[a.key] ?? null, week8: week8?.scores[a.key] ?? null }));
   const firstName = s.firstName;
 
   return (
@@ -132,13 +130,25 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
 
           <Card>
             <CardHeader>
-              <div><CardTitle>Personal development self-assessment</CardTitle><CardDescription>Non-clinical coaching self-assessment, rated 1–10 by the client. Onboarding · week 4 · week 8.</CardDescription></div>
+              <div><CardTitle>Personal development self-assessment</CardTitle><CardDescription>Non-clinical coaching self-assessment, rated 1–10 by the client. Baseline · week 4 · week 8.</CardDescription></div>
             </CardHeader>
-            <CardContent>
-              {onboarding ? (
-                <AssessmentBars data={assessmentRows} series={[{ key: "onboarding", label: "Onboarding", color: "#5a5a5a" }, ...(week4 ? [{ key: "week4", label: "Week 4", color: "#c5a76d" }] : []), ...(week8 ? [{ key: "week8", label: "Week 8", color: "#7fa58a" }] : [])]} />
-              ) : <EmptyState icon={Target} title="Baseline not completed" />}
-              {s.overdueAssessment && <p className="mt-3 text-xs text-warning">Week-four self-assessment due {formatDateKey(s.overdueAssessment.dueDate)} — {s.overdueAssessment.daysOverdue} days overdue.</p>}
+            <CardContent className="space-y-5">
+              <AssessmentCompare assessments={data.assessments} emptyText="Baseline not completed yet." />
+              {data.assessments.length > 0 && (
+                <ul className="space-y-2 border-t border-line pt-4" aria-label="Assessment schedule">
+                  {[...data.assessments].sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 text-sm">
+                      <span>{ASSESSMENT_KINDS[a.kind].label}<span className="ml-2 text-xs text-muted">due {formatDateKey(a.dueDate)}</span></span>
+                      {a.completedAt ? (
+                        <span className="text-xs text-success">Submitted {formatDateKey(toDateKey(a.completedAt, s.timezone))}</span>
+                      ) : (
+                        <Button asChild size="sm" variant={a.dueDate < s.today ? "primary" : "ghost"}><Link href={`/mentor/clients/${s.id}/assessment/${a.id}`}>Complete with {firstName}</Link></Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {s.overdueAssessment && <p className="text-xs text-warning">{ASSESSMENT_KINDS[s.overdueAssessment.kind].label} due {formatDateKey(s.overdueAssessment.dueDate)}: {s.overdueAssessment.daysOverdue} days overdue. Consider completing it together on your next call.</p>}
             </CardContent>
           </Card>
         </div>

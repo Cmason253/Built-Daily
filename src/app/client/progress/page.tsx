@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { AssessmentBars, CompletionBars } from "@/components/charts/charts";
+import Link from "next/link";
+import { AssessmentCompare } from "@/components/assessments/assessment-compare";
+import { CompletionBars } from "@/components/charts/charts";
 import { getClientHome } from "@/lib/dal/client";
-import { ASSESSMENT_AREAS } from "@/lib/domain/types";
+import { ASSESSMENT_DISCLAIMER, ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
+import { formatDateKey } from "@/lib/domain/dates";
 
 export const metadata: Metadata = { title: "Progress" };
 
 export default async function ProgressPage() {
   const h = await getClientHome();
   const s = h.summary;
-  const onboarding = h.data.assessments.find((a) => a.kind === "onboarding" && a.completedAt);
-  const week4 = h.data.assessments.find((a) => a.kind === "week_4" && a.completedAt);
-  const rows = ASSESSMENT_AREAS.map((a) => ({ area: a.label, onboarding: onboarding?.scores[a.key] ?? null, week4: week4?.scores[a.key] ?? null }));
+  const open = currentAssessment(h.data.assessments, h.today);
+  const upcoming = h.data.assessments.filter((a) => !a.completedAt && a.id !== open?.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   return (
     <div className="space-y-6 animate-fade-up">
       <header><p className="eyebrow">Your progress</p><h1 className="display mt-2 text-2xl">Progress</h1></header>
@@ -30,11 +32,18 @@ export default async function ProgressPage() {
       </section>
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="display text-sm">Self-assessment</h2>
-        <p className="mt-1 text-xs text-muted">A non-clinical coaching self-assessment — your own 1–10 ratings at onboarding, week 4 and week 8.</p>
+        <p className="mt-1 text-xs text-muted">{ASSESSMENT_DISCLAIMER}</p>
+        {open && (
+          <Link href={`/client/assessment/${open.id}`} className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gold/30 bg-gold-soft px-4 py-3 text-sm hover:border-gold/60">
+            <span>{ASSESSMENT_KINDS[open.kind].label} is ready</span><span className="text-xs font-semibold text-gold">Start →</span>
+          </Link>
+        )}
         <div className="mt-4">
-          {onboarding ? <AssessmentBars data={rows} height={300} series={[{ key: "onboarding", label: "Onboarding", color: "#5a5a5a" }, ...(week4 ? [{ key: "week4", label: "Week 4", color: "#c5a76d" }] : [])]} /> : <p className="text-sm text-muted">Complete your onboarding assessment to see this.</p>}
+          <AssessmentCompare assessments={h.data.assessments} emptyText="Complete your baseline self-assessment to see this." />
         </div>
-        {s.overdueAssessment && <p className="mt-3 text-xs text-warning">Your week-four self-assessment is ready. Your mentor can complete it with you on your next call.</p>}
+        {upcoming.length > 0 && (
+          <p className="mt-4 text-xs text-muted">Next: {upcoming.map((a) => `${ASSESSMENT_KINDS[a.kind].short} on ${formatDateKey(a.dueDate)}`).join(" · ")}</p>
+        )}
       </section>
     </div>
   );

@@ -101,6 +101,16 @@ const scheduleRow = (habitId: string, clientId: string, s: HabitSchedule) => ({
   days_of_week: s.oneTimeDate ? [] : s.daysOfWeek, one_time_date: s.oneTimeDate, effective_from: s.from, effective_to: s.to,
 });
 
+const ASSESSMENT_COLUMNS = {
+  mentalWellbeing: "mental_wellbeing", physicalFitness: "physical_fitness", nutritionHabits: "nutrition_habits",
+  personalDiscipline: "personal_discipline", professionalFulfillment: "professional_fulfillment",
+  workLifeBalance: "work_life_balance", selfConfidence: "self_confidence", personalDirection: "personal_direction",
+} as const;
+const mapAssessment = (a: any): Assessment => ({
+  id: a.id, clientId: a.client_id, kind: a.kind, dueDate: a.due_date, completedAt: a.completed_at,
+  scores: Object.fromEntries(Object.entries(ASSESSMENT_COLUMNS).map(([k, col]) => [k, a[col]]).filter(([, v]) => v !== null)),
+});
+
 const mapOnboarding = (r: any): ClientOnboarding => ({
   clientId: r.client_id, steps: r.steps ?? {}, responses: r.responses ?? {}, completedAt: r.completed_at, createdAt: r.created_at,
 });
@@ -276,18 +286,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
             id: c.id, clientId: id, date: c.checkin_date, wentWell: c.went_well, challenge: c.challenge, tomorrowFocus: c.tomorrow_focus,
             notes: c.notes, mentorCheckinRequested: c.mentor_checkin_requested, mentorAcknowledgedAt: c.mentor_acknowledged_at, submittedAt: c.submitted_at,
           })),
-          assessments: of(check(assessments, "assessments")).map(
-            (a): Assessment => ({
-              id: a.id, clientId: id, kind: a.kind, dueDate: a.due_date, completedAt: a.completed_at,
-              scores: Object.fromEntries(
-                ([
-                  ["mentalWellbeing", a.mental_wellbeing], ["physicalFitness", a.physical_fitness], ["nutritionHabits", a.nutrition_habits],
-                  ["personalDiscipline", a.personal_discipline], ["professionalFulfillment", a.professional_fulfillment],
-                  ["workLifeBalance", a.work_life_balance], ["selfConfidence", a.self_confidence], ["personalDirection", a.personal_direction],
-                ] as const).filter(([, v]) => v !== null),
-              ),
-            }),
-          ),
+          assessments: of(check(assessments, "assessments")).map(mapAssessment),
           goals: of(check(goals, "goals")).map((g) => ({
             id: g.id, clientId: id, pillar: g.pillar, category: g.category, title: g.title, why: g.why, measurableOutcome: g.measurable_outcome,
             targetDate: g.target_date, progressPct: g.progress_pct, status: g.status, isPrimary: g.is_primary,
@@ -502,6 +501,20 @@ export async function createSupabaseRepository(): Promise<Repository> {
       }
       check(await sb.from("messages").insert({ conversation_id: convo.id, sender_id: i.senderId, body: i.body }), "message");
       check(await sb.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", convo.id), "conversation");
+    },
+    async getAssessment(assessmentId) {
+      const r = check(await sb.from("client_assessments").select("*").eq("id", assessmentId).maybeSingle(), "assessment");
+      return r ? mapAssessment(r) : null;
+    },
+    async submitAssessment(assessmentId, scores) {
+      const row: Record<string, unknown> = Object.fromEntries(Object.entries(ASSESSMENT_COLUMNS).map(([k, col]) => [col, scores[k as keyof typeof scores]]));
+      row.completed_at = new Date().toISOString(); // the database re-stamps this for clients
+      const res = await sb.from("client_assessments").update(row).eq("id", assessmentId).is("completed_at", null).select("id");
+      if (res.error) {
+        if (res.error.code === "42501" || res.error.code === "22023") throw new RepoUserError(res.error.message);
+        throw new Error("Database error while saving assessment");
+      }
+      if (!res.data?.length) throw new RepoUserError("This self-assessment has already been submitted.");
     },
     async getOnboarding(clientId) {
       const r = check(await sb.from("client_onboarding").select("*").eq("client_id", clientId).maybeSingle(), "onboarding");

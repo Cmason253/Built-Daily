@@ -352,6 +352,18 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "Start my program" }).click();
     await expect(page).toHaveURL(/\/client$/);
 
+    // Baseline self-assessment is scheduled and offered straight away.
+    await page.getByRole("link", { name: /Baseline self-assessment/ }).click();
+    await expect(page.getByText(/non-clinical coaching self-assessment/i)).toBeVisible();
+    const submit = page.getByRole("button", { name: /left to rate|Submit self-assessment/ });
+    await expect(submit).toHaveText("8 left to rate");
+    for (const area of ["Mental well-being", "Physical fitness", "Nutrition habits", "Personal discipline", "Professional fulfillment", "Work-life balance", "Self-confidence", "Personal direction"]) {
+      await page.getByRole("radio", { name: `${area}: 5` }).click();
+    }
+    await page.getByRole("button", { name: "Submit self-assessment" }).click();
+    await expect(page).toHaveURL(/\/client\/progress/);
+    await expect(page.getByRole("img", { name: "Self-assessment comparison" })).toBeVisible();
+
     // Mentor: intake visible, review task in priorities, onboarding card gone.
     const mentor = await page.context().browser()!.newContext();
     const mp = await mentor.newPage();
@@ -362,5 +374,43 @@ test.describe("onboarding", () => {
     await expect(mp.getByText(/Reported limitations/)).toBeVisible();
     await expect(mp.getByText(/Accepted · 2026-12-v1/).first()).toBeVisible();
     await mentor.close();
+  });
+});
+
+test.describe("self-assessments", () => {
+  test("client completes an overdue week-4 assessment and sees change since baseline; mentor's priority clears", async ({ page }) => {
+    await signIn(page, "Priya Nair");
+    await page.getByRole("link", { name: /Week 4 midpoint self-assessment/ }).click();
+    await expect(page.getByText(/Baseline \d/).first()).toBeVisible();
+    for (const area of ["Mental well-being", "Physical fitness", "Nutrition habits", "Personal discipline", "Professional fulfillment", "Work-life balance", "Self-confidence", "Personal direction"]) {
+      await page.getByRole("radio", { name: `${area}: 8` }).click();
+    }
+    await page.getByRole("button", { name: "Submit self-assessment" }).click();
+    await expect(page).toHaveURL(/\/client\/progress/);
+    await expect(page.getByRole("list", { name: "Change since baseline" })).toBeVisible();
+    // Submitted assessments can't be reopened.
+    await page.goto("/client");
+    await expect(page.getByRole("link", { name: /Week 4 midpoint self-assessment/ })).toHaveCount(0);
+
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto("/mentor/clients/00000000-0000-4000-8000-000000000104");
+    await expect(mp.getByRole("list", { name: "Assessment schedule" }).getByText(/Submitted/)).toHaveCount(2);
+    await expect(mp.getByText(/self-assessment overdue/)).toHaveCount(0);
+    await mentor.close();
+  });
+
+  test("mentor can complete an assessment with the client", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103");
+    await page.getByRole("link", { name: /Complete with James/ }).first().click();
+    await expect(page.getByText(/Enter James's own ratings/)).toBeVisible();
+    for (const area of ["Mental well-being", "Physical fitness", "Nutrition habits", "Personal discipline", "Professional fulfillment", "Work-life balance", "Self-confidence", "Personal direction"]) {
+      await page.getByRole("radio", { name: `${area}: 6` }).click();
+    }
+    await page.getByRole("button", { name: "Submit self-assessment" }).click();
+    await expect(page).toHaveURL(/\/mentor\/clients\/00000000-0000-4000-8000-000000000103$/);
+    await expect(page.getByRole("list", { name: "Assessment schedule" }).getByText(/Submitted/).nth(1)).toBeVisible();
   });
 });

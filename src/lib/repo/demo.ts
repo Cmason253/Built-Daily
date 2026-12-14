@@ -3,6 +3,7 @@ import { generateDemoDatabase, DEMO_PROGRAM_WEEKS, type DemoDatabase } from "../
 import { DEFAULT_MENTOR_SETTINGS, type ClientDataSet } from "../domain/types";
 import { getNow } from "../config/env";
 import { hasConsent } from "../domain/agreements";
+import { assessmentSchedule } from "../domain/assessments";
 import { ONBOARDING_STEP_KEYS, type BookingWindow } from "../domain/onboarding";
 import { RepoUserError, type Repository } from "./types";
 
@@ -250,6 +251,16 @@ export const demoRepository: Repository = {
     // read_at tracks the recipient reading the message.
     demoDb().messages.push({ id: newId(), clientId: input.clientId, senderId: input.senderId, body: input.body, createdAt: now, readAt: null });
   },
+  async getAssessment(assessmentId) {
+    return clone(demoDb().assessments.find((a) => a.id === assessmentId) ?? null);
+  },
+  async submitAssessment(assessmentId, scores) {
+    const a = demoDb().assessments.find((x) => x.id === assessmentId);
+    if (!a) return;
+    if (a.completedAt) throw new RepoUserError("This self-assessment has already been submitted.");
+    a.scores = { ...scores };
+    a.completedAt = getNow().toISOString();
+  },
   async getOnboarding(clientId) {
     return clone(demoDb().onboarding.find((o) => o.clientId === clientId) ?? null);
   },
@@ -272,6 +283,15 @@ export const demoRepository: Repository = {
     const now = getNow();
     o.steps.program = now.toISOString();
     o.completedAt = now.toISOString();
+    // Mirrors the schedule_assessments_on_onboarding trigger.
+    const enrollment = db.enrollments.find((e) => e.clientId === clientId && (e.status === "active" || e.status === "paused"));
+    if (enrollment) {
+      for (const s of assessmentSchedule(enrollment.startDate)) {
+        if (!db.assessments.some((a) => a.clientId === clientId && a.kind === s.kind)) {
+          db.assessments.push({ id: newId(), clientId, kind: s.kind, dueDate: s.dueDate, completedAt: null, scores: {} });
+        }
+      }
+    }
     const mentorId = db.assignments.find((a) => a.clientId === clientId)?.mentorId;
     const p = db.profiles.find((x) => x.id === clientId);
     if (mentorId && p) {

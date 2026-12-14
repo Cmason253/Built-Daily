@@ -1,11 +1,12 @@
-import { CalendarClock, MessageSquare, Target, Video } from "lucide-react";
+import { CalendarClock, ClipboardCheck, MessageSquare, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CommitmentItem } from "@/components/client/commitment-item";
 import { EveningCheckin } from "@/components/client/evening-checkin";
 import { ProgressRing } from "@/components/ui/progress";
 import { getClientHome } from "@/lib/dal/client";
-import { formatDayLabel, formatTime } from "@/lib/domain/dates";
+import { ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
+import { formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
 import { PILLAR_LABELS } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Today" };
@@ -19,6 +20,7 @@ export default async function ClientHomePage() {
   const tz = h.data.profile.timezone;
   const latestFromMentor = [...h.data.messages].filter((m) => m.senderId !== h.viewer.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const latestNote = [...h.data.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const assessment = currentAssessment(h.data.assessments, h.today);
   const primaryGoals = h.data.goals.filter((g) => g.status === "active").slice(0, 3);
 
   return (
@@ -55,6 +57,16 @@ export default async function ClientHomePage() {
       </section>
 
       <section className="grid gap-3">
+        {assessment && (
+          <Link href={`/client/assessment/${assessment.id}`} className="flex items-center justify-between gap-4 rounded-2xl border border-gold/30 bg-gold-soft p-5 hover:border-gold/60">
+            <div>
+              <p className="eyebrow flex items-center gap-2"><ClipboardCheck className="size-3.5" /> {ASSESSMENT_KINDS[assessment.kind].label} self-assessment</p>
+              <p className="mt-2 text-sm">Two minutes, eight quick ratings.</p>
+              <p className="text-xs text-muted">{assessment.daysUntilDue > 0 ? `Due ${formatDateKey(assessment.dueDate)}` : assessment.daysUntilDue === 0 ? "Due today" : "Ready when you are"}</p>
+            </div>
+            <span className="shrink-0 rounded-lg bg-gold px-3 py-2 text-xs font-semibold text-[#0d0d0d]">Start</span>
+          </Link>
+        )}
         <div className="rounded-2xl border border-line bg-card p-5">
           <p className="eyebrow flex items-center gap-2"><CalendarClock className="size-3.5" /> Next mentorship session</p>
           {s.nextSession ? (

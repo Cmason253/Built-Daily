@@ -17,7 +17,7 @@
 2. Program builder: edit the default 8-week template; per-client week customisation (lessons, assignments, links)
 3. [x] Goal management: create/edit goals, milestones, weekly Big Three, mentor feedback
 4. [x] Onboarding flow (10 steps) with agreement + consent records, mentor notification
-5. Assessments: onboarding / week 4 / week 8 forms + comparison charts
+5. [x] Assessments: onboarding / week 4 / week 8 forms + comparison charts
 6. [x] Weekly session workspace: prep view, 5-part structure, private/client notes, summary approval
 7. [x] Mentor settings UI: working hours, unavailable days, review times
 8. Supabase live verification: create a project, run RLS + e2e against it
