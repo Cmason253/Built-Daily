@@ -18,7 +18,8 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
--- Supabase's default privileges for API roles:
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- Match current hosted Supabase: tables and functions created by `postgres` are NOT granted to the
+-- API roles automatically (authenticated only gets truncate/references/trigger/maintain on tables, and
+-- functions are not executable by PUBLIC). Migrations must grant what the app needs (see migration 15).
+alter default privileges in schema public grant truncate, references, trigger on tables to authenticated, service_role;
+alter default privileges revoke execute on functions from public;

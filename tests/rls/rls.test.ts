@@ -461,4 +461,11 @@ d("Row Level Security", () => {
       void e2;
     });
   });
+  it("API roles: signed-in users can't TRUNCATE (RLS doesn't cover it) and anon has no table access", async () => {
+    const r = await db.query(`select count(*)::int as n from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'
+        and (has_table_privilege('authenticated', c.oid, 'TRUNCATE') or has_table_privilege('anon', c.oid, 'SELECT')
+          or not has_table_privilege('authenticated', c.oid, 'SELECT'))`);
+    expect(r.rows[0].n).toBe(0);
+  });
 });
