@@ -158,7 +158,10 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Goals</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Goals</CardTitle>
+              <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/goals`}><Target /> Manage</Link></Button>
+            </CardHeader>
             <CardContent className="space-y-4">
               {data.goals.length === 0 && <EmptyState icon={Target} title="No goals yet" />}
               {data.goals.map((g) => (

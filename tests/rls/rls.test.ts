@@ -127,6 +127,27 @@ d("Row Level Security", () => {
     await expect(as(U.mentorB, (q) => q("insert into public.rest_days (client_id, rest_date) values ($1,'2026-12-20')", [U.client1]))).rejects.toThrow(/row-level security/);
   });
 
+  it("goal updates: clients post progress only, mentor feedback is coach-only, authors can't be spoofed", async () => {
+    const goal = await db.query("insert into public.goals (client_id, pillar, title) values ($1,'purpose','Grow revenue') returning id", [U.client1]);
+    const G = goal.rows[0].id;
+    const insert = "insert into public.goal_updates (goal_id, client_id, author_id, kind, body) values ($1,$2,$3,$4,'x') returning id";
+    await expect(as(U.client1, (q) => q(insert, [G, U.client1, U.client1, "progress"]))).resolves.toMatchObject({ rows: [{}] });
+    await expect(as(U.client1, (q) => q(insert, [G, U.client1, U.client1, "feedback"]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.client1, (q) => q(insert, [G, U.client1, U.mentorA, "progress"]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.mentorA, (q) => q(insert, [G, U.client1, U.mentorA, "feedback"]))).resolves.toMatchObject({ rows: [{}] });
+    await expect(as(U.mentorB, (q) => q(insert, [G, U.client1, U.mentorB, "feedback"]))).rejects.toThrow(/row-level security/);
+    await expect(as(U.client2, (q) => q(insert, [G, U.client2, U.client2, "progress"]))).rejects.toThrow(/must match|row-level security/);
+    await db.query("insert into public.goal_updates (goal_id, client_id, author_id, kind, body) values ($1,$2,$3,'feedback','visible')", [G, U.client1, U.mentorA]);
+    expect(await count(U.client1, "select * from public.goal_updates")).toBe(1);
+    expect(await count(U.client2, "select * from public.goal_updates")).toBe(0);
+    expect(await count(U.mentorB, "select * from public.goal_updates")).toBe(0);
+  });
+
+  it("Big Three: client and coach can write, other clients cannot read", async () => {
+    await as(U.client1, (q) => q("insert into public.weekly_checkins (client_id, week_start, big_three) values ($1,'2026-12-14','[{\"text\":\"a\",\"done\":false}]')", [U.client1]));
+    await expect(as(U.client2, (q) => q("insert into public.weekly_checkins (client_id, week_start) values ($1,'2026-12-14')", [U.client1]))).rejects.toThrow(/row-level security/);
+  });
+
   it("private mentor notes are never visible to the client", async () => {
     const rows = await as(U.client1, async (q) => (await q("select visibility from public.session_notes")).rows);
     expect(rows.map((r) => r.visibility)).toEqual(["client"]);

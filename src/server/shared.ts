@@ -1,9 +1,9 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/lib/auth/viewer";
+import { requireStaff, requireViewer } from "@/lib/auth/viewer";
 import { getNow } from "@/lib/config/env";
-import { AccessDeniedError, assertCanCoachClient } from "@/lib/dal/access";
+import { AccessDeniedError, assertCanCoachClient, canCoachClient, canViewClient } from "@/lib/dal/access";
 import { toDateKey } from "@/lib/domain/dates";
 import { getRepository } from "@/lib/repo";
 
@@ -21,6 +21,17 @@ export async function coachGuard(clientId: string) {
   if (!profile) throw new AccessDeniedError();
   const today = toDateKey(getNow(), profile.timezone);
   return { viewer, repo, profile, today };
+}
+
+/** Client themself or their coach. `isCoach` tells the caller which. */
+export async function viewGuard(clientId: string) {
+  const viewer = await requireViewer();
+  const repo = await getRepository();
+  if (!(await canViewClient(viewer, clientId, repo))) throw new AccessDeniedError();
+  const isCoach = viewer.id !== clientId && (await canCoachClient(viewer, clientId, repo));
+  const profile = await repo.getProfile(clientId);
+  if (!profile) throw new AccessDeniedError();
+  return { viewer, repo, profile, isCoach, today: toDateKey(getNow(), profile.timezone) };
 }
 
 export function failure(e: unknown, scope: string): ActionResult {

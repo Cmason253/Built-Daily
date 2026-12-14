@@ -213,6 +213,17 @@ insert(
   ),
 );
 
+insert(
+  "goal_updates",
+  db.goals.flatMap((g) =>
+    (g.updates ?? []).map((u) => ({ id: u.id, goal_id: g.id, client_id: g.clientId, author_id: u.authorId, kind: u.kind, body: u.body, progress_pct: u.progressPct, created_at: ts(u.createdAt) })),
+  ),
+);
+insert(
+  "weekly_checkins",
+  db.bigThree.map((b) => ({ client_id: b.clientId, week_start: date(b.weekStart), big_three: raw(`${lit(JSON.stringify(b.items))}::jsonb`) })),
+);
+
 // ---------- sessions, notes, messages ----------
 insert(
   "appointments",

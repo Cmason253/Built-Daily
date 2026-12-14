@@ -162,6 +162,36 @@ export interface Goal {
   status: "active" | "achieved" | "paused" | "dropped";
   isPrimary: boolean;
   milestones: Milestone[];
+  /** Progress updates (client or mentor) and mentor feedback, oldest first. */
+  updates?: GoalUpdate[];
+}
+
+export const GOAL_CATEGORIES = {
+  business: "Business", career: "Career advancement", leadership: "Leadership", professional_habit: "Professional habit",
+  productivity: "Productivity", financial_literacy: "Financial literacy", skill: "Skill development",
+  fitness: "Fitness", personal: "Personal", mindset: "Mindset", family: "Family",
+} as const;
+export type GoalCategory = keyof typeof GOAL_CATEGORIES;
+
+export interface GoalUpdate {
+  id: string;
+  goalId: string;
+  authorId: string | null;
+  kind: "progress" | "feedback";
+  body: string;
+  progressPct: number | null;
+  createdAt: string;
+}
+
+export interface BigThreeItem {
+  text: string;
+  done: boolean;
+}
+
+/** The client's weekly "Big Three" professional priorities. weekStart is a Monday DateKey. */
+export interface WeeklyPriorities {
+  weekStart: DateKey;
+  items: BigThreeItem[];
 }
 
 export interface Appointment {
@@ -285,6 +315,7 @@ export interface ClientDataSet {
   appointments: Appointment[];
   notes: SessionNote[];
   messages: Message[];
+  bigThree?: WeeklyPriorities[];
   workouts: WorkoutSession[];
   lifestyle: LifestyleLog[];
   /** Only loaded for super_admin viewers and for the client themself. */

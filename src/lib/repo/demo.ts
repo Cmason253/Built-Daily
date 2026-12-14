@@ -64,6 +64,7 @@ export const demoRepository: Repository = {
           appointments: by(db.appointments),
           notes: by(db.notes).filter((n) => opts.includePrivateNotes || n.visibility === "client"),
           messages: by(db.messages),
+          bigThree: by(db.bigThree).map(({ weekStart, items }) => ({ weekStart, items })),
           workouts: by(db.workouts),
           lifestyle: by(db.lifestyle),
           payments: opts.includePayments ? by(db.payments) : undefined,
@@ -111,6 +112,49 @@ export const demoRepository: Repository = {
     const db = demoDb();
     db.restDays = db.restDays.filter((r) => !(r.clientId === clientId && r.date === date));
     if (on) db.restDays.push({ clientId, date });
+  },
+
+  async getGoal(goalId) {
+    return clone(demoDb().goals.find((g) => g.id === goalId) ?? null);
+  },
+  async createGoal({ clientId, createdBy: _by, ...fields }) {
+    void _by;
+    const db = demoDb();
+    const id = newId();
+    if (fields.isPrimary) db.goals.filter((g) => g.clientId === clientId).forEach((g) => (g.isPrimary = false));
+    db.goals.push({ id, clientId, ...fields, milestones: [], updates: [] });
+    return id;
+  },
+  async updateGoal(goalId, fields) {
+    const db = demoDb();
+    const g = db.goals.find((x) => x.id === goalId);
+    if (!g) return;
+    if (fields.isPrimary) db.goals.filter((x) => x.clientId === g.clientId).forEach((x) => (x.isPrimary = false));
+    Object.assign(g, Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)));
+  },
+  async addMilestone({ goalId, title, dueDate }) {
+    demoDb().goals.find((g) => g.id === goalId)?.milestones.push({ id: newId(), title, dueDate, completedAt: null });
+  },
+  async setMilestoneCompleted(milestoneId, completed) {
+    for (const g of demoDb().goals) {
+      const m = g.milestones.find((x) => x.id === milestoneId);
+      if (m) m.completedAt = completed ? getNow().toISOString() : null;
+    }
+  },
+  async deleteMilestone(milestoneId) {
+    for (const g of demoDb().goals) g.milestones = g.milestones.filter((m) => m.id !== milestoneId);
+  },
+  async addGoalUpdate({ clientId: _c, ...u }) {
+    void _c;
+    const g = demoDb().goals.find((x) => x.id === u.goalId);
+    if (!g) return;
+    (g.updates ??= []).push({ id: newId(), ...u, createdAt: getNow().toISOString() });
+    if (u.progressPct !== null) g.progressPct = u.progressPct;
+  },
+  async saveBigThree({ clientId, weekStart, items }) {
+    const db = demoDb();
+    db.bigThree = db.bigThree.filter((b) => !(b.clientId === clientId && b.weekStart === weekStart));
+    db.bigThree.push({ clientId, weekStart, items: clone(items) });
   },
 
   async upsertCompletion(input) {

@@ -3,7 +3,7 @@
  * demo always looks current, and deterministic (seeded PRNG) so tests are stable.
  * The same generator produces supabase/seed.sql (scripts/generate-seed-sql.ts).
  */
-import { addDays, dateRange, toDateKey, weekdayOf, zonedTimeToUtc, type DateKey } from "../domain/dates";
+import { addDays, dateRange, startOfWeek, toDateKey, weekdayOf, zonedTimeToUtc, type DateKey } from "../domain/dates";
 import { DEFAULT_PROGRAM_WEEKS } from "../domain/program";
 import {
   DEFAULT_MENTOR_SETTINGS,
@@ -25,6 +25,7 @@ import {
   type Profile,
   type RestDay,
   type SessionNote,
+  type WeeklyPriorities,
   type WorkoutSession,
 } from "../domain/types";
 
@@ -41,6 +42,7 @@ export interface DemoDatabase {
   checkins: DailyCheckin[];
   assessments: Assessment[];
   goals: Goal[];
+  bigThree: (WeeklyPriorities & { clientId: string })[];
   appointments: Appointment[];
   notes: SessionNote[];
   messages: Message[];
@@ -69,6 +71,21 @@ export const DEMO_IDS = {
   priya: "00000000-0000-4000-8000-000000000104",
   tom: "00000000-0000-4000-8000-000000000105",
 } as const;
+
+const BIG_THREE: Record<string, string[]> = {
+  [DEMO_IDS.marcus]: ["Hand off Monday scheduling to Luis", "Price the Kent commercial bid", "Review Q1 crew capacity"],
+  [DEMO_IDS.danielle]: ["Draft new weekly meeting agenda", "1:1s with both shift leads", "Close the vendor contract review"],
+  [DEMO_IDS.james]: ["Ten prospecting calls before noon, Tue–Thu", "Forecast review with regional VP", "Block Friday afternoon for pipeline cleanup"],
+  [DEMO_IDS.priya]: ["Interview two second-in-command candidates", "Document the listing checklist", "Quarterly numbers to the team"],
+  [DEMO_IDS.tom]: ["Confirm workshop venue and date", "Send invitations to top 40 clients", "Write the 90-day continuation plan"],
+};
+const BIG_THREE_PROGRESS: Record<string, string> = {
+  [DEMO_IDS.marcus]: "Luis ran scheduling Monday and Tuesday without me.",
+  [DEMO_IDS.danielle]: "New agenda cut the meeting from 70 to 45 minutes.",
+  [DEMO_IDS.james]: "Pipeline review done, behind on call blocks.",
+  [DEMO_IDS.priya]: "Shortlisted two internal candidates.",
+  [DEMO_IDS.tom]: "Venue confirmed. Invitations drafted.",
+};
 
 export const DEMO_EMAIL_DOMAIN = "demo.builtdaily.test";
 
@@ -184,6 +201,7 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     checkins: [],
     assessments: [],
     goals: [],
+    bigThree: [],
     appointments: [],
     notes: [],
     messages: [],
@@ -438,6 +456,22 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
         ],
       });
     });
+
+    // Progress update from the client and feedback from the mentor on the primary goal.
+    const primary = db.goals[db.goals.length - 3];
+    if (spec.dayIndex >= 10) {
+      primary.updates = [
+        { id: uid(), goalId: primary.id, authorId: spec.id, kind: "progress", body: BIG_THREE_PROGRESS[spec.id] ?? "Steady week — moved this forward.", progressPct: primary.progressPct, createdAt: at(addDays(today, -4), "19:30", tz) },
+        { id: uid(), goalId: primary.id, authorId: DEMO_IDS.mentor, kind: "feedback", body: "Good momentum. Pick the one bottleneck to remove this week.", progressPct: null, createdAt: at(addDays(today, -3), "07:45", tz) },
+      ];
+    }
+
+    // This week's Big Three.
+    if (spec.dayIndex >= 7) {
+      const items = BIG_THREE[spec.id] ?? [];
+      const doneCount = Math.min(items.length, Math.max(0, weekdayOf(today) === 0 ? 2 : weekdayOf(today) - 2));
+      db.bigThree.push({ clientId: spec.id, weekStart: startOfWeek(today), items: items.map((text, i) => ({ text, done: i < doneCount && spec.recentRate > 0.6 })) });
+    }
 
     // ---------------- Payments ----------------
     const discoveryPaid = at(addDays(start, -10), "10:00", tz);

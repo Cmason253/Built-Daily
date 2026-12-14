@@ -14,7 +14,7 @@ import {
   type Role,
 } from "../domain/types";
 import { createSupabaseServerClient } from "../supabase/server";
-import type { HabitFields, Repository } from "./types";
+import type { GoalFields, HabitFields, Repository } from "./types";
 
 /**
  * Supabase-backed repository. Uses the signed-in user's JWT, so every query is
@@ -79,6 +79,13 @@ const habitRow = (f: HabitFields) => ({
   target_unit: f.targetUnit, is_workout: f.isWorkout, end_date: f.endDate,
   ...(f.isActive === undefined ? {} : { is_active: f.isActive }),
 });
+const goalRow = (f: Partial<GoalFields>) => {
+  const map: Record<string, unknown> = {
+    pillar: f.pillar, category: f.category, title: f.title, why: f.why, measurable_outcome: f.measurableOutcome, target_date: f.targetDate,
+    progress_pct: f.progressPct, status: f.status, is_primary: f.isPrimary,
+  };
+  return Object.fromEntries(Object.entries(map).filter(([, v]) => v !== undefined));
+};
 const scheduleRow = (habitId: string, clientId: string, s: HabitSchedule) => ({
   habit_id: habitId, client_id: clientId,
   frequency: s.oneTimeDate ? "one_time" : s.daysOfWeek.length === 7 ? "daily" : "weekly",
@@ -145,7 +152,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
       const ids = clientIds;
       const historyFrom = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
       const notesQuery = sb.from("session_notes").select("*").in("client_id", ids).order("created_at", { ascending: false }).limit(200);
-      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, appts, notes, convos, workouts, lifestyle, payments] =
+      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, weekly, appts, notes, convos, workouts, lifestyle, payments] =
         await Promise.all([
           sb.from("profiles").select("*").in("id", ids),
           sb.from("user_roles").select("user_id, role").in("user_id", ids),
@@ -158,7 +165,8 @@ export async function createSupabaseRepository(): Promise<Repository> {
           sb.from("rest_days").select("client_id, rest_date").in("client_id", ids).gte("rest_date", historyFrom),
           sb.from("daily_checkins").select("*").in("client_id", ids).gte("checkin_date", historyFrom),
           sb.from("client_assessments").select("*").in("client_id", ids),
-          sb.from("goals").select("*, goal_milestones(*)").in("client_id", ids),
+          sb.from("goals").select("*, goal_milestones(*), goal_updates(*)").in("client_id", ids),
+          sb.from("weekly_checkins").select("client_id, week_start, big_three").in("client_id", ids).gte("week_start", historyFrom),
           sb.from("appointments").select("*").in("client_id", ids).gte("starts_at", new Date(Date.now() - 70 * 86_400_000).toISOString()),
           opts.includePrivateNotes ? notesQuery : notesQuery.eq("visibility", "client"),
           sb.from("conversations").select("id, client_id, messages(id, sender_id, body, created_at, read_at, is_draft, deleted_at)").in("client_id", ids),
@@ -243,7 +251,11 @@ export async function createSupabaseRepository(): Promise<Repository> {
             milestones: (g.goal_milestones ?? [])
               .sort((a: any, b: any) => a.sort_order - b.sort_order)
               .map((m: any) => ({ id: m.id, title: m.title, dueDate: m.due_date, completedAt: m.completed_at })),
+            updates: (g.goal_updates ?? [])
+              .sort((a: any, b: any) => (a.created_at < b.created_at ? -1 : 1))
+              .map((u: any) => ({ id: u.id, goalId: g.id, authorId: u.author_id, kind: u.kind, body: u.body, progressPct: u.progress_pct, createdAt: u.created_at })),
           })),
+          bigThree: of(check(weekly, "weekly check-ins")).map((w) => ({ weekStart: w.week_start, items: Array.isArray(w.big_three) ? w.big_three : [] })),
           appointments: of(check(appts, "appointments")).map((a) => ({
             id: a.id, mentorId: a.mentor_id, clientId: id, kind: a.kind, startsAt: a.starts_at, endsAt: a.ends_at, status: a.status, meetingUrl: a.meeting_url,
           })),
@@ -315,6 +327,48 @@ export async function createSupabaseRepository(): Promise<Repository> {
     async setRestDay({ clientId, date, on, createdBy }) {
       if (on) check(await sb.from("rest_days").upsert({ client_id: clientId, rest_date: date, created_by: createdBy }, { onConflict: "client_id,rest_date" }), "rest day");
       else check(await sb.from("rest_days").delete().eq("client_id", clientId).eq("rest_date", date), "rest day");
+    },
+
+    async getGoal(goalId) {
+      const g: any = check(await sb.from("goals").select("*, goal_milestones(*)").eq("id", goalId).maybeSingle(), "goal");
+      return g
+        ? { id: g.id, clientId: g.client_id, pillar: g.pillar, category: g.category, title: g.title, why: g.why, measurableOutcome: g.measurable_outcome, targetDate: g.target_date,
+            progressPct: g.progress_pct, status: g.status, isPrimary: g.is_primary,
+            milestones: (g.goal_milestones ?? []).map((m: any) => ({ id: m.id, title: m.title, dueDate: m.due_date, completedAt: m.completed_at })) }
+        : null;
+    },
+    async createGoal({ clientId, createdBy, ...f }) {
+      if (f.isPrimary) check(await sb.from("goals").update({ is_primary: false }).eq("client_id", clientId), "goal");
+      const g: any = check(await sb.from("goals").insert({ ...goalRow(f), client_id: clientId, created_by: createdBy }).select("id").single(), "goal");
+      return g.id as string;
+    },
+    async updateGoal(goalId, f) {
+      if (f.isPrimary) {
+        const g: any = check(await sb.from("goals").select("client_id").eq("id", goalId).single(), "goal");
+        check(await sb.from("goals").update({ is_primary: false }).eq("client_id", g.client_id).neq("id", goalId), "goal");
+      }
+      check(await sb.from("goals").update(goalRow(f)).eq("id", goalId), "goal");
+    },
+    async addMilestone({ goalId, clientId, title, dueDate }) {
+      const existing = rows(await sb.from("goal_milestones").select("sort_order").eq("goal_id", goalId), "milestones");
+      const sortOrder = Math.max(-1, ...existing.map((m: any) => m.sort_order ?? 0)) + 1;
+      check(await sb.from("goal_milestones").insert({ goal_id: goalId, client_id: clientId, title, due_date: dueDate, sort_order: sortOrder }), "milestone");
+    },
+    async setMilestoneCompleted(milestoneId, completed) {
+      check(await sb.from("goal_milestones").update({ completed_at: completed ? new Date().toISOString() : null }).eq("id", milestoneId), "milestone");
+    },
+    async deleteMilestone(milestoneId) {
+      check(await sb.from("goal_milestones").delete().eq("id", milestoneId), "milestone");
+    },
+    async addGoalUpdate(u) {
+      check(
+        await sb.from("goal_updates").insert({ goal_id: u.goalId, client_id: u.clientId, author_id: u.authorId, kind: u.kind, body: u.body, progress_pct: u.progressPct }),
+        "goal update",
+      );
+      if (u.progressPct !== null) check(await sb.from("goals").update({ progress_pct: u.progressPct }).eq("id", u.goalId), "goal");
+    },
+    async saveBigThree({ clientId, weekStart, items }) {
+      check(await sb.from("weekly_checkins").upsert({ client_id: clientId, week_start: weekStart, big_three: items }, { onConflict: "client_id,week_start" }), "big three");
     },
 
     async upsertCompletion(i) {

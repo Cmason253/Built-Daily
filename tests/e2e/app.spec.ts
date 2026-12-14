@@ -167,3 +167,48 @@ test.describe("commitment builder", () => {
     await expect(page.getByText("Commitment builder")).toHaveCount(0);
   });
 });
+
+test.describe("goals", () => {
+  test("mentor feedback reaches the client; client updates progress and Big Three @mobile", async ({ page }) => {
+    const note = `Keep going ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000104/goals");
+    await page.getByRole("button", { name: "Feedback or update" }).first().click();
+    await page.getByLabel("Feedback").fill(note);
+    await page.getByRole("button", { name: "Share feedback" }).click();
+    await expect(page.getByText(note)).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Priya Nair");
+    await page.goto("/client/goals");
+    await expect(page.getByText(note)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Feedback or update" })).toHaveCount(0);
+
+    const first = page.getByRole("button", { name: /^(Complete|Reopen) / }).first();
+    const pressed = await first.getAttribute("aria-pressed");
+    await first.click();
+    await expect(page.getByRole("button", { name: /^(Complete|Reopen) / }).first()).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
+
+    await page.getByRole("button", { name: "Update progress" }).first().click();
+    const progress = `Interviewed one candidate ${Date.now().toString().slice(-6)}`;
+    await page.getByLabel("Progress update").fill(progress);
+    await page.getByRole("button", { name: "Save update" }).click();
+    await expect(page.getByText(progress)).toBeVisible();
+  });
+
+  test("client can add a goal with a milestone", async ({ page }) => {
+    const title = `Read 2 books ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "James Whitaker");
+    await page.goto("/client/goals");
+    await page.getByRole("button", { name: "New goal" }).click();
+    await page.locator("#g-title").fill(title);
+    await page.locator("#g-pillar").selectOption("mind");
+    await page.getByRole("button", { name: "Add goal" }).click();
+    const card = page.locator("article", { hasText: title });
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Add milestone" }).click();
+    await card.getByLabel("Milestone", { exact: true }).fill("Finish book one");
+    await card.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(card.getByRole("button", { name: "Complete milestone Finish book one" })).toBeVisible();
+  });
+});

@@ -6,6 +6,8 @@
 - Commitment builder (`/mentor/clients/[id]/commitments`): add/edit recurring or one-time commitments (checkbox, number, duration, written), pillar, targets, workout flag, start/end dates; end with undo; restart without counting the gap; excuse/reschedule any open day in the last 7 days; rest-day picker.
 - Schedule history: editing a started commitment's days applies from today; past percentages never change (`habit_schedules` versions).
 - Migration 8: clients can delete (undo) their own completions.
+- Goals workspace (client `/client/goals`, mentor `/mentor/clients/[id]/goals`): create/edit goals (pillar, type, why, measurable outcome, target date, progress, status, primary), milestones (add/complete/remove), progress updates, mentor feedback (coach-only), weekly Big Three.
+- Migration 9: `goal_updates` (append-only; clients post progress only, authors can't be spoofed).
 
 ### Fixed
 - Client "Undo" on a commitment was a silent no-op under Supabase RLS (no client delete policy).

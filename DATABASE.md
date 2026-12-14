@@ -12,6 +12,7 @@ Never edit an applied migration; add a new one.
 | `…0005_commerce_crm` | products, payment_plans, promotions, leads, lead_activities, discovery_sessions, discovery_assessments, payments, subscriptions, stripe_events |
 | `…0006_automation_hardening` | automation_rules (15 defaults, all disabled), automation_logs (idempotency key); revokes anon; fails if any table lacks RLS |
 | `…0008_client_completion_delete` | clients may undo their own completions |
+| `…0009_goal_updates` | goal progress updates + mentor feedback |
 | `…0007_storage` | private buckets progress-photos, message-attachments, avatars + object policies |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
@@ -43,7 +44,7 @@ Helper functions in `public` (SECURITY DEFINER, empty search_path): `has_role`, 
 | Audit log | — | — (write via `write_audit_log()`) | read |
 | Everything | `anon`: no access | | |
 
-These rules are exercised by `tests/rls/rls.test.ts` (19 tests).
+These rules are exercised by `tests/rls/rls.test.ts` (21 tests).
 
 ## Derived, not stored
 The priority queue is computed from data on each request. Only the mentor's decisions are stored in

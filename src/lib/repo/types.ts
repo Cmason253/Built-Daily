@@ -4,6 +4,10 @@ import type {
   ClientStatus,
   CompletionStatus,
   DailyCheckin,
+  Goal,
+  GoalCategory,
+  GoalUpdate,
+  BigThreeItem,
   Habit,
   HabitSchedule,
   MentorSettings,
@@ -62,6 +66,18 @@ export interface NewHabitInput extends HabitFields {
   oneTimeDate: DateKey | null;
 }
 
+export interface GoalFields {
+  pillar: Goal["pillar"];
+  category: GoalCategory;
+  title: string;
+  why: string | null;
+  measurableOutcome: string | null;
+  targetDate: DateKey | null;
+  progressPct: number;
+  status: Goal["status"];
+  isPrimary: boolean;
+}
+
 export interface PriorityActionInput {
   mentorId: string;
   clientId: string;
@@ -94,6 +110,15 @@ export interface Repository {
   /** Updates fields; when `schedules` is given it replaces the schedule history. */
   updateHabit(habitId: string, fields: HabitFields, schedules?: HabitSchedule[]): Promise<void>;
   setRestDay(input: { clientId: string; date: DateKey; on: boolean; createdBy: string }): Promise<void>;
+
+  getGoal(goalId: string): Promise<Goal | null>;
+  createGoal(input: GoalFields & { clientId: string; createdBy: string }): Promise<string>;
+  updateGoal(goalId: string, fields: Partial<GoalFields>): Promise<void>;
+  addMilestone(input: { goalId: string; clientId: string; title: string; dueDate: DateKey | null }): Promise<void>;
+  setMilestoneCompleted(milestoneId: string, completed: boolean): Promise<void>;
+  deleteMilestone(milestoneId: string): Promise<void>;
+  addGoalUpdate(input: Omit<GoalUpdate, "id" | "createdAt"> & { clientId: string }): Promise<void>;
+  saveBigThree(input: { clientId: string; weekStart: DateKey; items: BigThreeItem[] }): Promise<void>;
 
   upsertCompletion(input: CompletionInput): Promise<void>;
   deleteCompletion(habitId: string, date: DateKey): Promise<void>;
