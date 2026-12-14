@@ -81,6 +81,8 @@ export async function updatePassword(_: AuthState, formData: FormData): Promise<
   const sb = await createSupabaseServerClient();
   const { error } = await sb.auth.updateUser({ password: p.data.password });
   if (error) return { error: "Could not update password. The reset link may have expired." };
+  // New clients arriving from their invite keep their session and go straight to onboarding.
+  if (formData.get("welcome") === "1") redirect("/client");
   redirect("/login?reset=1");
 }
 

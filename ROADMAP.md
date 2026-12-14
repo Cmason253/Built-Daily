@@ -23,7 +23,12 @@
 8. [x] Supabase live verification: hosted project, migrations 1-15, seed, live isolation check 20/20, client + mentor apps end to end
 
 ## Phase 3 — Business operations
-Marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,
+- [x] Public self-serve enrollment: application form, Stripe Checkout (test mode), verified webhooks, fixed installments, automatic account + program provisioning, onboarding pre-fill
+- [ ] Stripe test-mode keys + webhook configured on Vercel (needs Corey)
+- [ ] Custom SMTP (Resend) so invite emails reach clients (Supabase's built-in email only reaches project members)
+- [ ] Terms of Service, Privacy Policy and refund policy pages (attorney review before live payments)
+
+Remaining: marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,
 discovery session workspace, Stripe Checkout (test mode) + verified webhooks + installment stop logic,
 calendar & booking with buffers, enrollment workflow, financial dashboard + CSV.
 
@@ -46,5 +51,5 @@ audit, performance, backup restore test, Vercel deployment (on approval).
 - Client layout and page each load the client's data (small duplicate query; cache in Phase 2).
 - `notFound()` on streamed routes returns HTTP 200 with a noindex not-found page (Next.js streaming behaviour).
 - Rate limiter is per-instance; CSP uses `'unsafe-inline'`.
-- Marketing site is the home page only; other public pages are Phase 3. "Book your discovery session" scrolls to an "opens soon" section.
+- Marketing site is the home page plus `/enroll`; About, FAQ, Contact, Terms and Privacy pages are still to come. Discovery sessions are not offered (direct enrollment only, per Corey).
 - Revenue figures are from seeded fictional payments; MRR is $0 until memberships launch.

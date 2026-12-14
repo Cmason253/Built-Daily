@@ -89,6 +89,27 @@ and mentor apps run end to end (sign-in, MFA, Command Center, client screens, sa
 4. Enable TOTP MFA in Supabase Auth. The founder account is forced through `/auth/mfa` (AAL2) before admin access.
 5. Set the Auth redirect URL to `http://localhost:3000/auth/callback`.
 
+## Online enrollment (Stripe)
+
+`/enroll` lets a new client apply and pay; the verified Stripe webhook then creates their account, program,
+payment schedule and onboarding (pre-filled from the application) and gives the mentor a "Welcome" task.
+In demo mode the payment step is simulated. In Supabase mode it needs, on the server only:
+
+| Variable | Value |
+|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API keys → `service_role` (Secret) |
+| `STRIPE_SECRET_KEY` | Stripe **test mode** secret key `sk_test_…` (Secret) |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret `whsec_…` of the webhook endpoint below (Secret) |
+| `NEXT_PUBLIC_SITE_URL` | The public site address, e.g. `https://app.builtdaily.com` |
+
+Stripe webhook endpoint: `https://<site>/api/stripe/webhook`, events `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
+On a Vercel deployment with Deployment Protection, append `?x-vercel-protection-bypass=<secret>` from
+Vercel → Settings → Deployment Protection → Protection Bypass for Automation.
+
+Live keys are refused unless `BUILT_DAILY_ALLOW_LIVE_PAYMENTS=true`. Invite emails use Supabase's built-in
+mailer until custom SMTP (Resend) is configured; the built-in mailer only delivers to project members.
+
 ## Documentation
 
 - [PRODUCT_SPEC.md](PRODUCT_SPEC.md) — what we're building and the rules that don't bend

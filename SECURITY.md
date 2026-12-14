@@ -38,7 +38,8 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 
 ## Tests
 - `tests/unit/auth.test.ts` — token tampering/expiry, access rules, rate limiter.
-- `tests/rls/rls.test.ts` — 37 database authorization tests (API role grants: no TRUNCATE for signed-in users, no anon table access; program template admin-only writes, private week notes hidden from clients, week-item completion ownership, self-assessment submission rules, onboarding ownership, completion checks, mentor busy-time privacy, booking rules, isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/rls/rls.test.ts` — 43 database authorization tests (public enrollment: applications admin-read only, only the server (service role) can provision accounts or record payments, idempotent provisioning, installment retry matching, webhook event claims, refunds; API role grants: no TRUNCATE for signed-in users, no anon table access; program template admin-only writes, private week notes hidden from clients, week-item completion ownership, self-assessment submission rules, onboarding ownership, completion checks, mentor busy-time privacy, booking rules, isolation, private notes, payments, role escalation, status/ack guards, AI consent, drafts, double booking, audit, RLS coverage).
+- `tests/unit/enrollment.test.ts` — application validation (honeypot, terms, limitations acknowledgement), webhook signatures, fulfillment idempotency and failure handling.
 - `tests/e2e/app.spec.ts` — forged cookie rejected, signed-out redirects, client blocked from mentor area.
 
 ## Known gaps / to do before production
@@ -47,7 +48,7 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 3. **CSP allows `'unsafe-inline'` scripts** — switch to nonces (Phase 6).
 4. **Account deletion and data export** — tables exist (`data_requests`); self-service flows are Phase 6.
 5. **Session expiry policy** in Supabase (inactivity timeout, refresh token rotation) — configure at project setup.
-6. **Stripe webhook signature verification** — Phase 3, with tests.
+6. **Stripe webhook signature verification** — done: `verifyWebhook` rejects unsigned, tampered and wrongly-signed events (`tests/unit/enrollment.test.ts`); events are claimed once in `stripe_events`. Card data never reaches BUILT DAILY (Stripe Checkout).
 7. **Retention periods** — decide with counsel; enforce via scheduled job.
 8. **Backups** — verify a restore before launch.
 9. **Penetration test / dependency audit** — Phase 6.

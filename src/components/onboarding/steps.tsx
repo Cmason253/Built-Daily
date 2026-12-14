@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import type { AgreementDoc } from "@/lib/domain/agreements";
-import { ACTIVITY_LEVELS, TRAINING_TIMES, type ActivityLevel, type TrainingTime } from "@/lib/domain/onboarding";
+import { ACTIVITY_LEVELS, TRAINING_TIMES, type ActivityLevel, type FitnessAnswers, type PersonalAnswers, type TrainingTime } from "@/lib/domain/onboarding";
 import type { ProgramWeek } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 import {
@@ -108,9 +108,9 @@ export function AgreementStep({ step, docs }: { step: "agreement" | "privacy" | 
 }
 
 // 5 ─────────────────────────────────────────────────────────────────────────────
-export function PersonalStep({ defaults }: { defaults: { occupation: string | null; isBusinessOwner: boolean | null } }) {
+export function PersonalStep({ defaults, saved }: { defaults: { occupation: string | null; isBusinessOwner: boolean | null }; saved?: PersonalAnswers }) {
   const { pending, submit } = useStep();
-  const [owner, setOwner] = useState(defaults.isBusinessOwner ?? false);
+  const [owner, setOwner] = useState(saved?.isBusinessOwner ?? defaults.isBusinessOwner ?? false);
   return (
     <form
       action={(f) => {
@@ -122,24 +122,25 @@ export function PersonalStep({ defaults }: { defaults: { occupation: string | nu
       }}
       className="space-y-5"
     >
-      <Field id="occupation" label="What do you do?"><Input id="occupation" name="occupation" defaultValue={defaults.occupation ?? ""} maxLength={120} placeholder="e.g. Owner, landscaping company" required /></Field>
+      {saved && <p className="rounded-lg border border-gold/30 bg-gold-soft px-4 py-3 text-xs text-gold">Filled in from your application. Review, change anything, and continue.</p>}
+      <Field id="occupation" label="What do you do?"><Input id="occupation" name="occupation" defaultValue={saved?.occupation ?? defaults.occupation ?? ""} maxLength={120} placeholder="e.g. Owner, landscaping company" required /></Field>
       <label className="flex cursor-pointer items-center gap-3 text-sm">
         <Checkbox checked={owner} onCheckedChange={(v) => setOwner(v === true)} aria-label="I own a business" /> I own a business
       </label>
-      <Field id="family" label="Family responsibilities" hint="Optional. Helps us plan realistic commitments."><Textarea id="family" name="family" rows={2} maxLength={1000} /></Field>
-      <Field id="typicalDay" label="What does a typical weekday look like?"><Textarea id="typicalDay" name="typicalDay" rows={3} maxLength={1500} required /></Field>
-      <Field id="priorities" label="Current priorities" hint="Optional."><Textarea id="priorities" name="priorities" rows={2} maxLength={1500} /></Field>
-      <Field id="whyNow" label="Why mentorship, and why now?"><Textarea id="whyNow" name="whyNow" rows={3} maxLength={1500} required /></Field>
-      <Field id="outcomes" label="What do you want to be true in eight weeks?"><Textarea id="outcomes" name="outcomes" rows={3} maxLength={1500} required /></Field>
+      <Field id="family" label="Family responsibilities" hint="Optional. Helps us plan realistic commitments."><Textarea id="family" name="family" defaultValue={saved?.familyResponsibilities ?? ""} rows={2} maxLength={1000} /></Field>
+      <Field id="typicalDay" label="What does a typical weekday look like?"><Textarea id="typicalDay" name="typicalDay" defaultValue={saved?.typicalDay ?? ""} rows={3} maxLength={1500} required /></Field>
+      <Field id="priorities" label="Current priorities" hint="Optional."><Textarea id="priorities" name="priorities" defaultValue={saved?.currentPriorities ?? ""} rows={2} maxLength={1500} /></Field>
+      <Field id="whyNow" label="Why mentorship, and why now?"><Textarea id="whyNow" name="whyNow" defaultValue={saved?.whyNow ?? ""} rows={3} maxLength={1500} required /></Field>
+      <Field id="outcomes" label="What do you want to be true in eight weeks?"><Textarea id="outcomes" name="outcomes" defaultValue={saved?.desiredOutcomes ?? ""} rows={3} maxLength={1500} required /></Field>
       <Continue pending={pending} />
     </form>
   );
 }
 
 // 6 ─────────────────────────────────────────────────────────────────────────────
-export function FitnessStep() {
+export function FitnessStep({ saved }: { saved?: FitnessAnswers }) {
   const { pending, submit } = useStep();
-  const [limits, setLimits] = useState(false);
+  const [limits, setLimits] = useState(saved?.hasLimitations ?? false);
   const [ack, setAck] = useState(false);
   return (
     <form
@@ -153,17 +154,18 @@ export function FitnessStep() {
       }}
       className="space-y-5"
     >
+      {saved && <p className="rounded-lg border border-gold/30 bg-gold-soft px-4 py-3 text-xs text-gold">Filled in from your application. Review, change anything, and continue.</p>}
       <p className="text-xs text-muted">Self-reported, for coaching only. Your mentor doesn&apos;t diagnose or treat any condition.</p>
       <Field id="activity" label="Current activity level">
-        <NativeSelect id="activity" name="activity" defaultValue="light">
+        <NativeSelect id="activity" name="activity" defaultValue={saved?.activityLevel ?? "light"}>
           {Object.entries(ACTIVITY_LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </NativeSelect>
       </Field>
-      <Field id="experience" label="Training experience" hint="Optional. Sports, gym, programs you've followed."><Textarea id="experience" name="experience" rows={2} maxLength={1000} /></Field>
-      <Field id="fitnessGoals" label="Fitness goals"><Textarea id="fitnessGoals" name="fitnessGoals" rows={2} maxLength={1000} required /></Field>
-      <Field id="equipment" label="Equipment you can use" hint="Optional. Gym, home dumbbells, bodyweight only…"><Input id="equipment" name="equipment" maxLength={500} /></Field>
-      <Field id="sleep" label="Average sleep (hours per night)" hint="Optional."><Input id="sleep" name="sleep" type="number" min={3} max={12} step={0.5} inputMode="decimal" className="w-32" /></Field>
-      <Field id="nutrition" label="General eating habits" hint="Optional. No calorie counts needed."><Textarea id="nutrition" name="nutrition" rows={2} maxLength={1000} /></Field>
+      <Field id="experience" label="Training experience" hint="Optional. Sports, gym, programs you've followed."><Textarea id="experience" name="experience" defaultValue={saved?.trainingExperience ?? ""} rows={2} maxLength={1000} /></Field>
+      <Field id="fitnessGoals" label="Fitness goals"><Textarea id="fitnessGoals" name="fitnessGoals" defaultValue={saved?.fitnessGoals ?? ""} rows={2} maxLength={1000} required /></Field>
+      <Field id="equipment" label="Equipment you can use" hint="Optional. Gym, home dumbbells, bodyweight only…"><Input id="equipment" name="equipment" defaultValue={saved?.equipment ?? ""} maxLength={500} /></Field>
+      <Field id="sleep" label="Average sleep (hours per night)" hint="Optional."><Input id="sleep" name="sleep" defaultValue={saved?.sleepHours ?? ""} type="number" min={3} max={12} step={0.5} inputMode="decimal" className="w-32" /></Field>
+      <Field id="nutrition" label="General eating habits" hint="Optional. No calorie counts needed."><Textarea id="nutrition" name="nutrition" defaultValue={saved?.nutritionHabits ?? ""} rows={2} maxLength={1000} /></Field>
       <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
         <label className="flex cursor-pointer items-start gap-3 text-sm">
           <Checkbox checked={limits} onCheckedChange={(v) => setLimits(v === true)} aria-label="I have an injury, condition or limitation" className="mt-0.5" />
@@ -171,7 +173,7 @@ export function FitnessStep() {
         </label>
         {limits && (
           <>
-            <Field id="limitsNote" label="Briefly, what should your mentor know?" hint="Share only what you're comfortable with."><Textarea id="limitsNote" name="limitsNote" rows={2} maxLength={1000} /></Field>
+            <Field id="limitsNote" label="Briefly, what should your mentor know?" hint="Share only what you're comfortable with."><Textarea id="limitsNote" name="limitsNote" defaultValue={saved?.limitationsNote ?? ""} rows={2} maxLength={1000} /></Field>
             <div className="flex gap-2 text-xs text-warning"><ShieldAlert className="size-4 shrink-0" />Please check with a qualified health professional before starting or changing your training.</div>
             <label className="flex cursor-pointer items-start gap-3 text-sm">
               <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} aria-label="I will check with a qualified professional" className="mt-0.5" />

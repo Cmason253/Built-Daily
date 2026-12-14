@@ -10,7 +10,7 @@ test.describe("public & auth", () => {
   test("home page renders the brand promise @mobile", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/capable of being/i);
-    await expect(page.getByRole("link", { name: /book your discovery session/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /enroll now/i }).first()).toBeVisible();
   });
 
   test("protected areas redirect to login when signed out", async ({ page }) => {
@@ -149,6 +149,7 @@ test.describe("commitment builder", () => {
     await signIn(page, "Corey Mason");
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103/commitments");
     const missed = page.getByRole("button", { name: /^Adjust .*Not logged/ });
+    await expect(missed.first()).toBeVisible(); // count() doesn't wait for the page
     const before = await missed.count();
     expect(before).toBeGreaterThan(0);
     await missed.first().click();
@@ -463,5 +464,74 @@ test.describe("program builder", () => {
     await expect(page.locator("details[open]").getByRole("textbox", { name: "Item title" }).first()).toBeVisible();
     await expect(page.locator('details[open] input[value="Call two clients before 9am"]')).toHaveCount(0);
     await expect(page.locator("details[open]").getByText("Customised")).toHaveCount(0);
+  });
+});
+
+test.describe("public enrollment", () => {
+  test("applicant fills the form, pays (simulated), and lands in onboarding with answers pre-filled; mentor is told @mobile", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Enroll now" }).first().click();
+    await expect(page).toHaveURL(/\/enroll$/);
+
+    await page.getByRole("radio", { name: /Eight weekly payments/ }).click();
+    await page.getByLabel("Full name").fill("Jordan Fictional");
+    await page.getByLabel("Email").fill(`jordan.${Date.now()}@demo.builtdaily.test`);
+    await page.getByLabel("What do you do?").fill("Owner, fictional roofing company");
+    await page.getByRole("checkbox", { name: "I own a business" }).click();
+    await page.getByLabel("What does a typical weekday look like?").fill("Site visits 7 to 4, quotes at night.");
+    await page.getByLabel("Why mentorship, and why now?").fill("Business is growing faster than my habits.");
+    await page.getByLabel("What do you want to be true in eight weeks?").fill("Training 3x a week and out of the office by 6.");
+    await page.getByLabel("Fitness goals").fill("Lose the afternoon crash, deadlift again.");
+
+    const pay = page.getByRole("button", { name: /Continue to secure payment/ });
+    await expect(pay).toBeDisabled(); // terms not accepted yet
+    await page.getByRole("checkbox", { name: "Accept terms" }).click();
+    await pay.click();
+
+    await expect(page).toHaveURL(/\/enroll\/checkout\?application=/);
+    await expect(page.getByText("8 × $275, weekly")).toBeVisible();
+    await page.getByRole("button", { name: /Pay \$275 \(simulated\)/ }).click();
+    await page.getByRole("button", { name: "Continue to onboarding" }).click();
+
+    // New account goes straight into onboarding; step 1 (account) is already done.
+    await expect(page).toHaveURL(/\/onboarding/);
+    await expect(page.getByRole("heading", { name: "Coaching agreement" })).toBeVisible();
+    await page.getByRole("checkbox", { name: /accept the coaching agreement/ }).click();
+    await page.getByRole("button", { name: "Accept & continue" }).click();
+    await page.getByRole("checkbox", { name: /read the privacy notice/ }).click();
+    await page.getByRole("button", { name: "Accept & continue" }).click();
+    await page.getByRole("checkbox", { name: /non-clinical coaching/ }).click();
+    await page.getByRole("checkbox", { name: /how and when my mentor responds/ }).click();
+    await page.getByRole("button", { name: "Accept & continue" }).click();
+
+    // Application answers are already filled in.
+    await expect(page.getByRole("heading", { name: "About you" })).toBeVisible();
+    await expect(page.getByText(/Filled in from your application/)).toBeVisible();
+    await expect(page.getByLabel("What do you do?")).toHaveValue("Owner, fictional roofing company");
+    await expect(page.getByLabel("Why mentorship, and why now?")).toHaveValue("Business is growing faster than my habits.");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByLabel("Fitness goals")).toHaveValue("Lose the afternoon crash, deadlift again.");
+
+    // The mentor gets a welcome task and sees the new client mid-onboarding.
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await expect(mp.getByText(/Welcome Jordan Fictional/).first()).toBeVisible();
+    await expect(mp.getByRole("link", { name: "Jordan Fictional" }).first()).toBeVisible();
+    await mentor.close();
+  });
+
+  test("enrollment form keeps the applicant on the page when a required answer is missing @mobile", async ({ page }) => {
+    await page.goto("/enroll");
+    await page.getByLabel("Full name").fill("Sam Fictional");
+    await page.getByLabel("Email").fill("sam@demo.builtdaily.test");
+    await page.getByRole("checkbox", { name: "Accept terms" }).click();
+    await page.getByRole("button", { name: /Continue to secure payment/ }).click();
+    await expect(page).toHaveURL(/\/enroll$/);
+  });
+
+  test("demo checkout for an unknown application is not found", async ({ page }) => {
+    const res = await page.goto("/enroll/checkout?application=00000000-0000-4000-8000-00000000dead");
+    expect(res?.status()).toBe(404);
   });
 });

@@ -38,14 +38,15 @@ export function ForgotPasswordForm() {
   );
 }
 
-export function UpdatePasswordForm() {
+export function UpdatePasswordForm({ welcome = false }: { welcome?: boolean }) {
   const [state, action, pending] = useActionState(updatePassword, undefined);
   return (
     <form action={action} className="space-y-4">
+      {welcome && <input type="hidden" name="welcome" value="1" />}
       <div className="space-y-1.5"><Label htmlFor="password">New password</Label><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} /></div>
       <div className="space-y-1.5"><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} /></div>
       <Feedback state={state} />
-      <Button type="submit" variant="primary" className="w-full" disabled={pending}>{pending ? "Saving…" : "Update password"}</Button>
+      <Button type="submit" variant="primary" className="w-full" disabled={pending}>{pending ? "Saving…" : welcome ? "Set password & start onboarding" : "Update password"}</Button>
     </form>
   );
 }

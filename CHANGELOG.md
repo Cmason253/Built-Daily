@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased] — Phase 3: Public self-serve enrollment
+
+### Added
+- Public enrollment (`/enroll`, "Enroll now" on the home page): applicants choose a payment option ($2,000 in full, 2 × $1,050 monthly, 8 × $275 weekly; prices come from the database), give their details, answer the onboarding "About you" and "Fitness readiness" questions, accept the non-clinical terms, then pay on Stripe Checkout. Hidden honeypot and a 5-per-10-minutes limit stop form spam.
+- Automatic provisioning after payment (verified Stripe webhook `/api/stripe/webhook`): account invite email, client role, assignment to the default mentor, active enrollment starting the first Monday at least 3 days out, eight program weeks, payment schedule, CRM lead marked enrolled, and a "Welcome …: new enrollment" task for the mentor. Onboarding opens with step 1 done and the application answers pre-filled.
+- Fixed installments: each paid invoice fills the next scheduled payment; at the agreed count the subscription is cancelled, and `cancel_at` is set at checkout as a backstop so it can never bill an extra period. Failed payments mark the installment failed, set the subscription past due and create one mentor task. Refunds are recorded against the payment.
+- Webhook safety: signature verified, every event claimed once (duplicates return 200 without reprocessing), failures logged by event id and type only.
+- Invite links land on `/auth/confirm` → "Welcome to BUILT DAILY" set-password screen → straight into onboarding.
+- Live keys refused unless `BUILT_DAILY_ALLOW_LIVE_PAYMENTS=true`. Without Stripe + the Supabase service key, `/enroll` shows "Online enrollment opens soon".
+- Demo mode: simulated checkout (`/enroll/checkout`) runs the same fulfillment code, then signs in as the new client.
+- Migration 16 (see DATABASE.md).
+
+### Fixed
+- Enrollment email with a stray leading/trailing space (common with phone autofill) was rejected.
+- `/enroll` was 2px wider than a phone screen (long pay button label).
+
+
 ## [Unreleased] — Phase 2: Core coaching experience
 
 ### Added

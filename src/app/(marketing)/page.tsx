@@ -31,6 +31,7 @@ export default function HomePage() {
           <a href="#method" className="hidden px-2 py-1 text-muted hover:text-fg md:inline">The Method</a>
           <a href="#program" className="hidden px-2 py-1 text-muted hover:text-fg md:inline">The Program</a>
           <Button asChild variant="outline" size="sm"><Link href="/login">Client login</Link></Button>
+          <Button asChild variant="primary" size="sm" className="hidden sm:inline-flex"><Link href="/enroll">Enroll</Link></Button>
         </nav>
       </header>
 
@@ -43,7 +44,7 @@ export default function HomePage() {
               An exclusive eight-week private mentorship designed to elevate your mindset, physical fitness, discipline and professional life.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button asChild variant="primary" size="lg"><a href="#discovery">Book your discovery session</a></Button>
+              <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now</Link></Button>
               <Button asChild variant="outline" size="lg"><a href="#program">Explore the program <ArrowRight /></a></Button>
             </div>
             <p className="mt-8 font-serif text-xl italic text-gold/90">Better is built daily.</p>
@@ -89,14 +90,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="discovery" className="border-t border-line bg-surface/60">
+        <section id="enroll" className="border-t border-line bg-surface/60">
           <div className="mx-auto max-w-3xl px-5 py-20 text-center md:px-8">
             <p className="eyebrow">Start here</p>
-            <h2 className="display mt-3 text-3xl md:text-4xl">The Discovery Session</h2>
+            <h2 className="display mt-3 text-3xl md:text-4xl">Enroll in the eight-week mentorship</h2>
             <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-muted">
-              A paid, 45-minute conversation to understand where you are, where you want to go, and whether private mentorship is the right fit. $75, credited toward enrollment.
+              Fill out a short application, choose how to pay, and your program is ready the same day. Your first week starts the following Monday.
             </p>
-            <p className="mt-8 inline-block rounded-full border border-gold/30 bg-gold-soft px-4 py-2 text-xs text-gold">Online booking opens soon.</p>
+            <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left sm:grid-cols-3">
+              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">$2,000</p><p className="mt-1 text-xs text-muted">Paid in full</p></li>
+              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">2 × $1,050</p><p className="mt-1 text-xs text-muted">Monthly</p></li>
+              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">8 × $275</p><p className="mt-1 text-xs text-muted">Weekly</p></li>
+            </ul>
+            <Button asChild variant="primary" size="lg" className="mt-9"><Link href="/enroll">Enroll now <ArrowRight /></Link></Button>
           </div>
         </section>
       </main>

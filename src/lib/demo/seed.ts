@@ -63,7 +63,35 @@ export interface DemoDatabase {
   enrollmentWeeks: { enrollmentId: string; clientId: string; week: ProgramWeek }[];
   weekItemCompletions: { clientId: string; enrollmentId: string; itemId: string; weekNumber: number; completedAt: string }[];
   auditLogs: AuditEntry[];
+  /** Public enrollment (demo mode): applications, CRM leads, installment subscriptions, webhook events. */
+  applications: DemoApplication[];
+  leads: { id: string; fullName: string; email: string; phone: string | null; stage: string; convertedClientId: string | null; createdAt: string }[];
+  subscriptions: { id: string; clientId: string; enrollmentId: string; total: number; paid: number; status: "active" | "past_due" | "completed" | "canceled" }[];
+  stripeEvents: { id: string; status: "received" | "processed" | "failed" | "ignored" }[];
 }
+
+export interface DemoApplication {
+  id: string;
+  leadId: string;
+  planId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  timezone: string;
+  answers: Record<string, unknown>;
+  status: "submitted" | "checkout_started" | "provisioned" | "failed" | "cancelled";
+  checkoutSessionId: string | null;
+  clientId: string | null;
+  enrollmentId: string | null;
+  createdAt: string;
+}
+
+/** Mentorship payment options (same ids and prices as the generated SQL seed). */
+export const DEMO_MENTORSHIP_PLANS = [
+  { id: "00000000-0000-4000-9000-000000000022", name: "Paid in full", kind: "one_time" as const, totalCents: 200000, installmentCount: 1, installmentCents: 200000, interval: null, currency: "usd" },
+  { id: "00000000-0000-4000-9000-000000000023", name: "Two payments", kind: "installments" as const, totalCents: 210000, installmentCount: 2, installmentCents: 105000, interval: "month" as const, currency: "usd" },
+  { id: "00000000-0000-4000-9000-000000000024", name: "Eight weekly payments", kind: "installments" as const, totalCents: 220000, installmentCount: 8, installmentCents: 27500, interval: "week" as const, currency: "usd" },
+];
 
 export interface AuditEntry {
   actorId: string;
@@ -229,6 +257,10 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     templates: [{ id: DEMO_TEMPLATE_ID, name: "BUILT DAILY Eight-Week Private Mentorship", durationWeeks: 8, weeks: structuredClone(DEFAULT_PROGRAM_WEEKS) }],
     enrollmentWeeks: [],
     weekItemCompletions: [],
+    applications: [],
+    leads: [],
+    subscriptions: [],
+    stripeEvents: [],
     auditLogs: [],
   };
 

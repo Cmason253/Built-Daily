@@ -33,6 +33,17 @@ async function as<T>(uid: string | null, fn: (q: (sql: string, params?: unknown[
   }
 }
 
+/** Run queries as the server's service role (webhooks / provisioning) inside a rolled-back transaction. */
+async function asService<T>(fn: (q: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) => Promise<T>): Promise<T> {
+  await db.query("begin");
+  try {
+    await db.query("set local role service_role");
+    return await fn((sql, params) => db.query(sql, params as unknown[]));
+  } finally {
+    await db.query("rollback");
+  }
+}
+
 const count = async (uid: string | null, sql: string, params?: unknown[]) => as(uid, async (q) => Number((await q(sql, params)).rows.length));
 
 d("Row Level Security", () => {
@@ -467,5 +478,134 @@ d("Row Level Security", () => {
         and (has_table_privilege('authenticated', c.oid, 'TRUNCATE') or has_table_privilege('anon', c.oid, 'SELECT')
           or not has_table_privilege('authenticated', c.oid, 'SELECT'))`);
     expect(r.rows[0].n).toBe(0);
+  });
+  describe("public enrollment", () => {
+    const NEW = "10000000-0000-4000-8000-000000000099";
+    let weeklyPlan = "";
+    let fullPlan = "";
+    let app = "";
+
+    beforeAll(async () => {
+      await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'new@test.local', '{}') on conflict do nothing", [NEW]);
+      const t = await db.query(`insert into public.program_templates (name, duration_weeks, is_default) values ('Enroll template', 8, false) returning id`);
+      await db.query(`insert into public.program_weeks (template_id, week_number, title, content) select $1, n, 'Week ' || n, '[]' from generate_series(1, 8) n`, [t.rows[0].id]);
+      const prog = await db.query(`insert into public.coaching_programs (slug, name, template_id) values ('enroll-test', 'Enroll test', $1) returning id`, [t.rows[0].id]);
+      const prod = await db.query(`insert into public.products (sku, name, kind, program_id) values ('enroll-test', 'Mentorship', 'mentorship', $1) returning id`, [prog.rows[0].id]);
+      const plans = await db.query(`insert into public.payment_plans (product_id, name, kind, total_amount_cents, installment_count, installment_amount_cents, billing_interval) values
+        ($1, 'Eight weekly payments', 'installments', 220000, 8, 27500, 'week'), ($1, 'Paid in full', 'one_time', 200000, 1, 200000, null) returning id, kind`, [prod.rows[0].id]);
+      weeklyPlan = plans.rows.find((r) => r.kind === "installments").id;
+      fullPlan = plans.rows.find((r) => r.kind === "one_time").id;
+      const lead = await db.query(`insert into public.leads (full_name, email, stage) values ('New Person', 'new@test.local', 'payment_pending') returning id`);
+      const a = await db.query(`insert into public.enrollment_applications (lead_id, payment_plan_id, full_name, email, timezone, answers, terms_accepted_at)
+        values ($1, $2, 'New Person', 'new@test.local', 'America/Chicago', '{"personal":{"occupation":"Owner, HVAC company","isBusinessOwner":true,"whyNow":"Ready"},"fitness":{"activityLevel":"light"}}', now()) returning id`,
+        [lead.rows[0].id, weeklyPlan]);
+      app = a.rows[0].id;
+    });
+
+    it("applications are visible to the administrator only, and nobody signed in can write them", async () => {
+      expect(await count(U.admin, "select * from public.enrollment_applications where id = $1", [app])).toBe(1);
+      expect(await count(U.mentorA, "select * from public.enrollment_applications where id = $1", [app])).toBe(0);
+      expect(await count(U.client1, "select * from public.enrollment_applications where id = $1", [app])).toBe(0);
+      await expect(count(null, "select * from public.enrollment_applications")).rejects.toThrow(/permission denied/);
+      await expect(as(U.client1, (q) => q(`insert into public.enrollment_applications (payment_plan_id, full_name, email, terms_accepted_at) values ($1, 'x', 'x@y.zz', now())`, [fullPlan]))).rejects.toThrow(/row-level security/);
+    });
+
+    it("only the server (service role) can provision or record payments", async () => {
+      for (const uid of [U.client1, U.mentorA, U.admin]) {
+        await expect(as(uid, (q) => q("select public.provision_enrollment($1, $2, now(), 27500, 'pi_x', 'cs_x', 'sub_x', 'in_x')", [app, NEW]))).rejects.toThrow(/permission denied/);
+        await expect(as(uid, (q) => q("select * from public.record_installment_payment('sub_x', 'in_y', 27500, now(), 'pi_y')"))).rejects.toThrow(/permission denied/);
+        await expect(as(uid, (q) => q("select public.claim_stripe_event('evt_x', 'x', false)"))).rejects.toThrow(/permission denied/);
+      }
+    });
+
+    it("provisioning creates the whole client setup once, and stops installments at the agreed count", async () => {
+      const r = await asService(async (q) => {
+        const id = (await q("select public.provision_enrollment($1, $2, '2026-12-16 18:00+00', 27500, 'pi_1', 'cs_1', 'sub_1', 'in_1') as id", [app, NEW])).rows[0].id;
+        const again = (await q("select public.provision_enrollment($1, $2, '2026-12-16 18:00+00', 27500, 'pi_1', 'cs_1', 'sub_1', 'in_1') as id", [app, NEW])).rows[0].id;
+        const one = async (sql: string) => (await q(sql, [NEW])).rows[0];
+        const out = {
+          same: id === again,
+          role: await one("select count(*)::int n from public.user_roles where user_id = $1 and role = 'client'"),
+          enrollment: await one("select start_date::text, end_date::text, status, extract(isodow from start_date)::int dow from public.program_enrollments where client_id = $1"),
+          weeks: await one("select count(*)::int n from public.enrollment_weeks where client_id = $1"),
+          onboarding: await one("select steps ? 'account' as account, responses #>> '{personal,occupation}' as occupation, completed_at from public.client_onboarding where client_id = $1"),
+          payments: (await q("select installment_number n, status from public.payments where client_id = $1 order by installment_number", [NEW])).rows,
+          sub: await one("select installments_paid, installments_total, status from public.subscriptions where client_id = $1"),
+          lead: await one("select stage from public.leads where converted_client_id = $1"),
+          task: await one("select count(*)::int n from public.mentor_tasks where client_id = $1 and show_in_priorities"),
+          assigned: await one("select count(*)::int n from public.mentor_client_assignments where client_id = $1 and ended_at is null"),
+          profile: await one("select occupation, is_business_owner from public.client_profiles where client_id = $1"),
+        };
+        // Installments 2..8 arrive as paid invoices; a repeated invoice event changes nothing.
+        let last: Record<string, unknown> = {};
+        for (let n = 2; n <= 8; n++) {
+          last = (await q("select * from public.record_installment_payment('sub_1', $1, 27500, now(), $2)", [`in_${n}`, `pi_${n}`])).rows[0];
+          if (n === 4) last = (await q("select * from public.record_installment_payment('sub_1', 'in_4', 27500, now(), 'pi_4')")).rows[0];
+        }
+        const paid = (await q("select count(*)::int n from public.payments where client_id = $1 and status = 'succeeded'", [NEW])).rows[0].n;
+        return { ...out, last, paid };
+      });
+      expect(r.same).toBe(true);
+      expect(r.role.n).toBe(1);
+      expect(r.enrollment).toMatchObject({ status: "active", dow: 1, start_date: "2026-12-21", end_date: "2027-02-15" });
+      expect(r.weeks.n).toBe(8);
+      expect(r.onboarding).toMatchObject({ account: true, occupation: "Owner, HVAC company", completed_at: null });
+      expect(r.payments).toHaveLength(8);
+      expect(r.payments[0].status).toBe("succeeded");
+      expect(r.payments.slice(1).every((p) => p.status === "scheduled")).toBe(true);
+      expect(r.sub).toMatchObject({ installments_paid: 1, installments_total: 8, status: "active" });
+      expect(r.lead.stage).toBe("enrolled");
+      expect(r.task.n).toBe(1);
+      expect(r.assigned.n).toBe(1);
+      expect(r.profile).toMatchObject({ occupation: "Owner, HVAC company", is_business_owner: true });
+      expect(r.last).toMatchObject({ paid: 8, total: 8 });
+      expect(r.paid).toBe(8);
+    });
+
+    it("a failed installment is recorded and raises one mentor priority; a later success clears past_due", async () => {
+      const r = await asService(async (q) => {
+        await q("select public.provision_enrollment($1, $2, now(), 27500, 'pi_1', 'cs_1', 'sub_1', 'in_1')", [app, NEW]);
+        await q("select public.record_installment_failure('sub_1', 'in_2', 'Your card was declined.')");
+        await q("select public.record_installment_failure('sub_1', 'in_2', 'Your card was declined.')");
+        const failed = (await q("select installment_number n, failure_reason from public.payments where client_id = $1 and status = 'failed'", [NEW])).rows;
+        const tasks = (await q("select count(*)::int n from public.mentor_tasks where client_id = $1 and title like 'Payment failed:%'", [NEW])).rows[0].n;
+        const past = (await q("select status from public.subscriptions where client_id = $1", [NEW])).rows[0].status;
+        const retry = (await q("select * from public.record_installment_payment('sub_1', 'in_2', 27500, now(), 'pi_2b')")).rows[0];
+        const after = (await q("select status from public.subscriptions where client_id = $1", [NEW])).rows[0].status;
+        const third = (await q("select installment_number n, status from public.payments where client_id = $1 and installment_number = 3", [NEW])).rows[0];
+        return { failed, tasks, past, retry, after, third };
+      });
+      expect(r.failed).toEqual([{ n: 2, failure_reason: "Your card was declined." }]);
+      expect(r.tasks).toBe(1);
+      expect(r.past).toBe("past_due");
+      expect(r.retry).toMatchObject({ paid: 2, total: 8 });
+      expect(r.after).toBe("active");
+      expect(r.third).toEqual({ n: 3, status: "scheduled" });
+    });
+
+    it("webhook events are claimed once; a failed one can be retried", async () => {
+      const r = await asService(async (q) => {
+        const first = (await q("select public.claim_stripe_event('evt_1', 'checkout.session.completed', false) as ok")).rows[0].ok;
+        const dup = (await q("select public.claim_stripe_event('evt_1', 'checkout.session.completed', false) as ok")).rows[0].ok;
+        await q("select public.finish_stripe_event('evt_1', 'failed', 'boom')");
+        const retry = (await q("select public.claim_stripe_event('evt_1', 'checkout.session.completed', false) as ok")).rows[0].ok;
+        return { first, dup, retry };
+      });
+      expect(r).toEqual({ first: true, dup: false, retry: true });
+    });
+
+    it("refunds are tracked against the payment", async () => {
+      const r = await asService(async (q) => {
+        await q("update public.enrollment_applications set payment_plan_id = $2 where id = $1", [app, fullPlan]);
+        await q("select public.provision_enrollment($1, $2, now(), 200000, 'pi_full', 'cs_full', null, null)", [app, NEW]);
+        await q("select public.record_refund('pi_full', 50000)");
+        const part = (await q("select status, refunded_amount_cents from public.payments where stripe_payment_intent_id = 'pi_full'")).rows[0];
+        await q("select public.record_refund('pi_full', 200000)");
+        const full = (await q("select status from public.payments where stripe_payment_intent_id = 'pi_full'")).rows[0];
+        return { part, full };
+      });
+      expect(r.part).toEqual({ status: "partially_refunded", refunded_amount_cents: 50000 });
+      expect(r.full.status).toBe("refunded");
+    });
   });
 });

@@ -10,6 +10,11 @@ const schema = z.object({
   BUILT_DAILY_ALLOW_DEMO_IN_PRODUCTION: z.enum(["true", "false"]).optional(),
   DEMO_SESSION_SECRET: z.string().min(32).optional(),
   BUILT_DAILY_FIXED_NOW: z.iso.datetime({ offset: true }).optional(),
+  STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/, "must be a Stripe secret or restricted key").optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().regex(/^whsec_[A-Za-z0-9+/=]+$/).optional(),
+  /** Live (real-money) Stripe keys are refused unless this is exactly "true". */
+  BUILT_DAILY_ALLOW_LIVE_PAYMENTS: z.enum(["true", "false"]).optional(),
+  NEXT_PUBLIC_SITE_URL: z.url().optional(),
 });
 
 const blankToUndefined = (v: string | undefined) => (v === undefined || v.trim() === "" ? undefined : v);
