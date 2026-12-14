@@ -1,0 +1,59 @@
+"use client";
+import { LayoutDashboard, Menu, Users } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Logo } from "@/components/brand/logo";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { href: "/mentor", label: "Command Center", icon: LayoutDashboard, exact: true },
+  { href: "/mentor/clients", label: "Clients", icon: Users, exact: false },
+];
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const path = usePathname();
+  return (
+    <nav className="space-y-1" aria-label="Mentor">
+      {NAV.map(({ href, label, icon: Icon, exact }) => {
+        const active = exact ? path === href : path.startsWith(href);
+        return (
+          <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+            className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors", active ? "bg-elevated text-fg" : "text-muted hover:bg-elevated/60 hover:text-fg")}>
+            <Icon className={cn("size-4", active && "text-gold")} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function MentorSidebar({ footer }: { footer: React.ReactNode }) {
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
+      <Link href="/mentor" className="px-2"><Logo /></Link>
+      <div className="mt-10 flex-1"><NavLinks /></div>
+      {footer}
+    </aside>
+  );
+}
+
+export function MentorMobileNav({ footer }: { footer: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
+      <Link href="/mentor"><Logo /></Link>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger className="rounded-lg p-2 text-muted hover:text-fg" aria-label="Open navigation"><Menu className="size-5" /></DialogTrigger>
+        <DialogContent side="left" className="flex flex-col">
+          <DialogTitle className="sr-only">Navigation</DialogTitle>
+          <Logo />
+          <div className="mt-8 flex-1"><NavLinks onNavigate={() => setOpen(false)} /></div>
+          {footer}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

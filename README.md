@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BUILT DAILY
 
-## Getting Started
+**MIND. BODY. PURPOSE.** — Better is built daily.
 
-First, run the development server:
+Private mentorship platform for BUILT DAILY (founder: Corey Mason). Mentor Command Center, client
+accountability app, and (in later phases) marketing site, CRM, payments, scheduling and automation.
+
+> Nonclinical coaching and personal development. Not psychotherapy, medical treatment or an emergency service.
+
+**Status:** Phase 1 (foundation) complete. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## Quick start (demo mode — no accounts or keys needed)
+
+Requires Node.js 20.9+ (22 recommended).
+
+```bash
+npm install
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 → **Client login** → pick an account. Demo data is fictional, in memory,
+and resets when the server restarts.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Account | What it shows |
+|---|---|
+| **Corey Mason** — founder, super admin + mentor | Command Center, priority queue, two daily reviews, all 5 clients, finance snapshot |
+| Marcus Reed — week 6 | Roofing company owner, steady, optional faith commitment enabled |
+| Danielle Ortiz — week 3 | Requested a mentor check-in, unread messages, weight tracking turned off |
+| James Whitaker — week 2 | Falling behind: missed check-ins and a missed workout |
+| Priya Nair — week 4 | Week-4 assessment overdue, Central time zone |
+| Tom Becker — week 8 | 96% consistency, approaching graduation, a failed installment |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## The mentor's daily rhythm (two short reviews)
 
-## Learn More
+1. **Morning review (7:30 AM)** — open `/mentor`. The priority queue tells you who needs you; the
+   Morning Review checklist walks through yesterday's commitments, overnight messages and check-in
+   requests. Mark items done, snooze, message or open the profile in one click.
+2. **Afternoon review (4:30 PM)** — respond to outstanding messages, finish follow-ups, update notes.
+3. **Weekly prep (Sunday)** — weekly summaries, goals, next week's commitments.
 
-To learn more about Next.js, take a look at the following resources:
+Saturdays are unavailable by default; hours and days are stored per mentor in `mentor_settings`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Scripts
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on :3000 |
+| `npm run build` / `npm start` | Production build / serve (demo mode needs `BUILT_DAILY_ALLOW_DEMO_IN_PRODUCTION=true`) |
+| `npm run typecheck` / `npm run lint` | TypeScript / ESLint |
+| `npm run test:unit` | Domain logic, auth tokens, access rules (Vitest) |
+| `npm run test:db` | Spins up a throwaway PostgreSQL 15+, applies all migrations, runs Row Level Security tests |
+| `npm run test:e2e` | Playwright, desktop + mobile, against a demo-mode dev server on :3100 |
+| `npm run test:all` | Everything above |
+| `npm run db:seed:generate` | Regenerates `supabase/seed.sql` from the demo data |
 
-## Deploy on Vercel
+`test:db` needs PostgreSQL server binaries (`initdb`, `pg_ctl`) on the PATH or under `/usr/lib/postgresql/*/bin`.
+`test:e2e` needs Playwright's Chromium (`npx playwright install chromium` on a fresh machine). Stop any
+other `next dev` in this folder first — Next.js allows one dev server per project directory.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Supabase mode (real auth + database)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Supabase code path is written and the schema is tested on PostgreSQL, but it **has not yet been run
+against a live Supabase project**. To set one up:
+
+1. Install the Supabase CLI and Docker, then `supabase init` (keep the existing `supabase/` folder) and `supabase start`.
+2. `supabase db reset` — applies `supabase/migrations/*` and `supabase/seed.sql` (fictional accounts;
+   local password `builtdaily-local-dev`). **Never seed a production database.**
+3. Copy `.env.example` to `.env.local`; set `BUILT_DAILY_DATA_MODE=supabase`,
+   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from `supabase status`.
+4. Enable TOTP MFA in Supabase Auth. The founder account is forced through `/auth/mfa` (AAL2) before admin access.
+5. Set the Auth redirect URL to `http://localhost:3000/auth/callback`.
+
+## Documentation
+
+- [PRODUCT_SPEC.md](PRODUCT_SPEC.md) — what we're building and the rules that don't bend
+- [ARCHITECTURE.md](ARCHITECTURE.md) — system design and decisions (ADRs)
+- [DATABASE.md](DATABASE.md) — schema, ownership, RLS model, retention
+- [SECURITY.md](SECURITY.md) — threat model, controls, open items
+- [ROADMAP.md](ROADMAP.md) — phases, done / next / known issues
+- [CLAUDE.md](CLAUDE.md) — working rules for AI-assisted development

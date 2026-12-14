@@ -6,15 +6,22 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit",
+    "test:unit": "vitest run tests/unit",
+    "test:db": "./scripts/test-db.sh",
+    "test:e2e": "playwright test",
+    "test:all": "npm run typecheck && npm run lint && npm run test:unit && npm run test:db && npm run test:e2e",
+    "db:test:start": "./scripts/db-test-cluster.sh start",
+    "db:test:stop": "./scripts/db-test-cluster.sh stop",
+    "db:seed:generate": "tsx scripts/generate-seed-sql.ts"
   },
   "dependencies": {
-    "@date-fns/tz": "^1.5.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "date-fns": "^4.4.0",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "radix-ui": "^1.8.4",
@@ -22,6 +29,7 @@
     "react-dom": "19.3.1",
     "recharts": "^3.11.3",
     "server-only": "^0.0.1",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },

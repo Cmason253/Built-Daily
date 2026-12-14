@@ -1,0 +1,340 @@
+import "server-only";
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows are mapped explicitly below; generated DB types arrive with `supabase gen types` in Phase 2 */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_PROGRAM_WEEKS } from "../domain/program";
+import {
+  DEFAULT_MENTOR_SETTINGS,
+  type Assessment,
+  type ClientDataSet,
+  type Habit,
+  type MentorSettings,
+  type MentorTask,
+  type Profile,
+  type Role,
+} from "../domain/types";
+import { createSupabaseServerClient } from "../supabase/server";
+import type { Repository } from "./types";
+
+/**
+ * Supabase-backed repository. Uses the signed-in user's JWT, so every query is
+ * constrained by Row Level Security in addition to the DAL's checks.
+ *
+ * STATUS: implemented against the migration schema; not yet integration-tested
+ * against a live Supabase project (requires credentials — see ROADMAP.md).
+ */
+function check<T>(res: { data: T; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`Database error while loading ${what}`); // never echo row data
+  return res.data;
+}
+
+/** Array results: a null data set is treated as empty. */
+function rows(res: { data: unknown; error: { message: string } | null }, what: string): any[] {
+  return (check(res, what) as any[] | null) ?? [];
+}
+
+const time = (t: string | null | undefined) => (t ? t.slice(0, 5) : null);
+
+const mapProfile = (p: any, roles: Role[]): Profile => ({
+  id: p.id,
+  email: p.email,
+  fullName: p.full_name,
+  preferredName: p.preferred_name,
+  timezone: p.timezone,
+  avatarUrl: null, // signed URLs are created on demand (Phase 4)
+  roles,
+});
+
+const mapHabit = (h: any): Habit => {
+  const sched = (h.habit_schedules ?? []).sort((a: any, b: any) => (a.effective_from < b.effective_from ? 1 : -1))[0];
+  return {
+    id: h.id,
+    clientId: h.client_id,
+    title: h.title,
+    description: h.description,
+    pillar: h.pillar,
+    completionType: h.completion_type,
+    targetValue: h.target_value === null ? null : Number(h.target_value),
+    targetUnit: h.target_unit,
+    isWorkout: h.is_workout,
+    startDate: h.start_date,
+    endDate: h.end_date,
+    daysOfWeek: sched?.frequency === "one_time" ? [] : (sched?.days_of_week ?? [0, 1, 2, 3, 4, 5, 6]),
+    oneTimeDate: sched?.frequency === "one_time" ? sched.one_time_date : null,
+    isActive: h.is_active,
+    sortOrder: h.sort_order,
+  };
+};
+
+const mapTask = (t: any): MentorTask => ({
+  id: t.id,
+  mentorId: t.mentor_id,
+  clientId: t.client_id,
+  title: t.title,
+  notes: t.notes,
+  priority: t.priority,
+  showInPriorities: t.show_in_priorities,
+  dueDate: t.due_date,
+  completedAt: t.completed_at,
+  createdAt: t.created_at,
+});
+
+export async function createSupabaseRepository(): Promise<Repository> {
+  const sb: SupabaseClient = await createSupabaseServerClient();
+
+  const repo: Repository = {
+    async getProfile(userId) {
+      const [p, r] = await Promise.all([
+        sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
+        sb.from("user_roles").select("role").eq("user_id", userId),
+      ]);
+      const row = check(p, "profile");
+      if (!row) return null;
+      return mapProfile(row, (check(r, "roles") ?? []).map((x: any) => x.role));
+    },
+    async listClientIdsForMentor(mentorId) {
+      const res = await sb.from("mentor_client_assignments").select("client_id").eq("mentor_id", mentorId).is("ended_at", null);
+      return rows(res, "assignments").map((r: any) => r.client_id);
+    },
+    async listAllClientIds() {
+      const res = await sb.from("client_profiles").select("client_id");
+      return rows(res, "clients").map((r: any) => r.client_id);
+    },
+    async getMentorIdForClient(clientId) {
+      const res = await sb.from("mentor_client_assignments").select("mentor_id").eq("client_id", clientId).is("ended_at", null).eq("is_primary", true).maybeSingle();
+      return (check(res, "assignment") as any)?.mentor_id ?? null;
+    },
+    async getMentorSettings(mentorId): Promise<MentorSettings> {
+      const res = await sb.from("mentor_settings").select("*").eq("mentor_id", mentorId).maybeSingle();
+      const s: any = check(res, "mentor settings");
+      if (!s) return { mentorId, ...DEFAULT_MENTOR_SETTINGS };
+      return {
+        mentorId,
+        timezone: s.timezone,
+        workingDays: s.working_days,
+        unavailableDays: s.unavailable_days,
+        morningReviewTime: time(s.morning_review_time)!,
+        afternoonReviewTime: time(s.afternoon_review_time)!,
+        weeklyPrepDay: s.weekly_prep_day,
+        sessionDurationMinutes: s.session_duration_minutes,
+        bufferMinutes: s.buffer_minutes,
+      };
+    },
+
+    async loadClients(clientIds, opts) {
+      if (clientIds.length === 0) return [];
+      const ids = clientIds;
+      const historyFrom = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
+      const notesQuery = sb.from("session_notes").select("*").in("client_id", ids).order("created_at", { ascending: false }).limit(200);
+      const [profiles, roles, cps, assigns, enrollments, weeks, habits, completions, rest, checkins, assessments, goals, appts, notes, convos, workouts, lifestyle, payments] =
+        await Promise.all([
+          sb.from("profiles").select("*").in("id", ids),
+          sb.from("user_roles").select("user_id, role").in("user_id", ids),
+          sb.from("client_profiles").select("*").in("client_id", ids),
+          sb.from("mentor_client_assignments").select("client_id, mentor_id").in("client_id", ids).is("ended_at", null).eq("is_primary", true),
+          sb.from("program_enrollments").select("*, coaching_programs(name), program_templates(duration_weeks)").in("client_id", ids).in("status", ["active", "paused"]),
+          sb.from("enrollment_weeks").select("client_id, week_number, title, focus_areas").in("client_id", ids),
+          sb.from("habits").select("*, habit_schedules(*)").in("client_id", ids),
+          sb.from("habit_completions").select("*").in("client_id", ids).gte("completion_date", historyFrom),
+          sb.from("rest_days").select("client_id, rest_date").in("client_id", ids).gte("rest_date", historyFrom),
+          sb.from("daily_checkins").select("*").in("client_id", ids).gte("checkin_date", historyFrom),
+          sb.from("client_assessments").select("*").in("client_id", ids),
+          sb.from("goals").select("*, goal_milestones(*)").in("client_id", ids),
+          sb.from("appointments").select("*").in("client_id", ids).gte("starts_at", new Date(Date.now() - 70 * 86_400_000).toISOString()),
+          opts.includePrivateNotes ? notesQuery : notesQuery.eq("visibility", "client"),
+          sb.from("conversations").select("id, client_id, messages(id, sender_id, body, created_at, read_at, is_draft, deleted_at)").in("client_id", ids),
+          sb.from("workout_sessions").select("*").in("client_id", ids).gte("performed_on", historyFrom),
+          sb.from("lifestyle_logs").select("*").in("client_id", ids).gte("log_date", historyFrom),
+          opts.includePayments
+            ? sb.from("payments").select("*, products(kind, name), payment_plans(installment_count)").in("client_id", ids)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+
+      // Clients cannot read enrollment_weeks (contains private mentor notes) → RPC returns their own weeks.
+      let weekRows: any[] = rows(weeks, "program weeks");
+      if (weekRows.length === 0) {
+        const rpc = await sb.rpc("my_program_weeks");
+        if (!rpc.error) weekRows = rpc.data ?? [];
+      }
+
+      const P = check(profiles, "profiles") as any[];
+      const R = check(roles, "roles") as any[];
+      const out: ClientDataSet[] = [];
+      for (const id of ids) {
+        const p = P.find((x) => x.id === id);
+        const cp: any = (check(cps, "client profiles") as any[]).find((x) => x.client_id === id);
+        if (!p || !cp) continue;
+        const e: any = (check(enrollments, "enrollments") as any[]).find((x) => x.client_id === id);
+        const of = (rows: any) => (rows as any[]).filter((r) => r.client_id === id);
+        const clientWeeks = weekRows.filter((w) => w.client_id === id);
+        out.push({
+          profile: mapProfile(p, R.filter((r) => r.user_id === id).map((r) => r.role)),
+          clientProfile: {
+            clientId: id,
+            status: cp.status,
+            occupation: cp.occupation,
+            isBusinessOwner: cp.is_business_owner,
+            primaryGoals: cp.primary_goals ?? [],
+            faithCommitmentsEnabled: cp.faith_commitments_enabled,
+            nutritionFeaturesEnabled: cp.nutrition_features_enabled,
+            weightFeaturesEnabled: cp.weight_features_enabled,
+            aiProcessingEnabled: cp.ai_processing_enabled,
+          },
+          mentorId: (check(assigns, "assignments") as any[]).find((a) => a.client_id === id)?.mentor_id ?? null,
+          enrollment: e
+            ? {
+                id: e.id,
+                clientId: id,
+                mentorId: e.mentor_id,
+                programName: e.coaching_programs?.name ?? "Mentorship",
+                startDate: e.start_date,
+                endDate: e.end_date,
+                status: e.status,
+                durationWeeks: e.program_templates?.duration_weeks ?? 8,
+              }
+            : null,
+          programWeeks: clientWeeks.length
+            ? clientWeeks.map((w) => ({ weekNumber: w.week_number, title: w.title, focusAreas: w.focus_areas }))
+            : DEFAULT_PROGRAM_WEEKS,
+          habits: of(check(habits, "habits")).map(mapHabit),
+          completions: of(check(completions, "completions")).map((c) => ({
+            id: c.id, habitId: c.habit_id, clientId: id, date: c.completion_date, status: c.status,
+            valueNumeric: c.value_numeric === null ? null : Number(c.value_numeric), textResponse: c.text_response, clientNote: c.client_note, updatedAt: c.updated_at,
+          })),
+          restDays: of(check(rest, "rest days")).map((r) => ({ clientId: id, date: r.rest_date })),
+          checkins: of(check(checkins, "check-ins")).map((c) => ({
+            id: c.id, clientId: id, date: c.checkin_date, wentWell: c.went_well, challenge: c.challenge, tomorrowFocus: c.tomorrow_focus,
+            notes: c.notes, mentorCheckinRequested: c.mentor_checkin_requested, mentorAcknowledgedAt: c.mentor_acknowledged_at, submittedAt: c.submitted_at,
+          })),
+          assessments: of(check(assessments, "assessments")).map(
+            (a): Assessment => ({
+              id: a.id, clientId: id, kind: a.kind, dueDate: a.due_date, completedAt: a.completed_at,
+              scores: Object.fromEntries(
+                ([
+                  ["mentalWellbeing", a.mental_wellbeing], ["physicalFitness", a.physical_fitness], ["nutritionHabits", a.nutrition_habits],
+                  ["personalDiscipline", a.personal_discipline], ["professionalFulfillment", a.professional_fulfillment],
+                  ["workLifeBalance", a.work_life_balance], ["selfConfidence", a.self_confidence], ["personalDirection", a.personal_direction],
+                ] as const).filter(([, v]) => v !== null),
+              ),
+            }),
+          ),
+          goals: of(check(goals, "goals")).map((g) => ({
+            id: g.id, clientId: id, pillar: g.pillar, category: g.category, title: g.title, why: g.why, measurableOutcome: g.measurable_outcome,
+            targetDate: g.target_date, progressPct: g.progress_pct, status: g.status, isPrimary: g.is_primary,
+            milestones: (g.goal_milestones ?? [])
+              .sort((a: any, b: any) => a.sort_order - b.sort_order)
+              .map((m: any) => ({ id: m.id, title: m.title, dueDate: m.due_date, completedAt: m.completed_at })),
+          })),
+          appointments: of(check(appts, "appointments")).map((a) => ({
+            id: a.id, mentorId: a.mentor_id, clientId: id, kind: a.kind, startsAt: a.starts_at, endsAt: a.ends_at, status: a.status, meetingUrl: a.meeting_url,
+          })),
+          notes: of(check(notes, "notes")).map((n) => ({ id: n.id, clientId: id, authorId: n.author_id, visibility: n.visibility, body: n.body, createdAt: n.created_at })),
+          messages: of(check(convos, "conversations")).flatMap((c) =>
+            (c.messages ?? [])
+              .filter((m: any) => !m.is_draft && !m.deleted_at)
+              .map((m: any) => ({ id: m.id, clientId: id, senderId: m.sender_id, body: m.body, createdAt: m.created_at, readAt: m.read_at })),
+          ),
+          workouts: of(check(workouts, "workouts")).map((w) => ({
+            id: w.id, clientId: id, performedOn: w.performed_on, kind: w.kind, title: w.title ?? "Workout", durationMinutes: w.duration_minutes, perceivedEffort: w.perceived_effort,
+          })),
+          lifestyle: of(check(lifestyle, "lifestyle")).map((l) => ({ clientId: id, date: l.log_date, sleepHours: l.sleep_hours === null ? null : Number(l.sleep_hours), energyLevel: l.energy_level })),
+          payments: opts.includePayments
+            ? of(check(payments, "payments")).map((x) => ({
+                id: x.id, clientId: id, description: x.products?.name ?? "Payment", amountCents: x.amount_cents, status: x.status, dueDate: x.due_date,
+                paidAt: x.paid_at, installmentNumber: x.installment_number, installmentsTotal: x.payment_plans?.installment_count ?? null, productKind: x.products?.kind ?? "custom",
+              }))
+            : undefined,
+        });
+      }
+      return out;
+    },
+
+    async listMentorTasks(mentorId) {
+      return rows(await sb.from("mentor_tasks").select("*").eq("mentor_id", mentorId), "tasks").map(mapTask);
+    },
+    async listPriorityActions(mentorId) {
+      return rows(await sb.from("priority_actions").select("*").eq("mentor_id", mentorId), "priority actions").map((a: any) => ({
+        mentorId: a.mentor_id, clientId: a.client_id, priorityKey: a.priority_key, status: a.status, snoozedUntil: a.snoozed_until, levelOverride: a.level_override, updatedAt: a.updated_at,
+      }));
+    },
+    async getHabit(habitId) {
+      const row = check(await sb.from("habits").select("*, habit_schedules(*)").eq("id", habitId).maybeSingle(), "habit");
+      return row ? mapHabit(row) : null;
+    },
+    async getCheckin(checkinId) {
+      const c: any = check(await sb.from("daily_checkins").select("*").eq("id", checkinId).maybeSingle(), "check-in");
+      return c
+        ? { id: c.id, clientId: c.client_id, date: c.checkin_date, wentWell: c.went_well, challenge: c.challenge, tomorrowFocus: c.tomorrow_focus, notes: c.notes, mentorCheckinRequested: c.mentor_checkin_requested, mentorAcknowledgedAt: c.mentor_acknowledged_at, submittedAt: c.submitted_at }
+        : null;
+    },
+    async getMentorTask(taskId) {
+      const t = check(await sb.from("mentor_tasks").select("*").eq("id", taskId).maybeSingle(), "task");
+      return t ? mapTask(t) : null;
+    },
+
+    async upsertCompletion(i) {
+      check(
+        await sb.from("habit_completions").upsert(
+          { habit_id: i.habitId, client_id: i.clientId, completion_date: i.date, status: i.status, value_numeric: i.valueNumeric, text_response: i.textResponse, client_note: i.clientNote, recorded_by: i.recordedBy },
+          { onConflict: "habit_id,completion_date" },
+        ),
+        "completion",
+      );
+    },
+    async deleteCompletion(habitId, date) {
+      check(await sb.from("habit_completions").delete().eq("habit_id", habitId).eq("completion_date", date), "completion");
+    },
+    async upsertCheckin(i) {
+      check(
+        await sb.from("daily_checkins").upsert(
+          { client_id: i.clientId, checkin_date: i.date, went_well: i.wentWell, challenge: i.challenge, tomorrow_focus: i.tomorrowFocus, notes: i.notes, mentor_checkin_requested: i.mentorCheckinRequested, submitted_at: new Date().toISOString() },
+          { onConflict: "client_id,checkin_date" },
+        ),
+        "check-in",
+      );
+    },
+    async acknowledgeCheckin(checkinId) {
+      check(await sb.from("daily_checkins").update({ mentor_acknowledged_at: new Date().toISOString() }).eq("id", checkinId), "check-in");
+    },
+    async upsertPriorityAction(i) {
+      const row: Record<string, unknown> = { mentor_id: i.mentorId, client_id: i.clientId, priority_key: i.priorityKey, status: i.status, snoozed_until: i.snoozedUntil };
+      if (i.levelOverride !== undefined) row.level_override = i.levelOverride;
+      check(await sb.from("priority_actions").upsert(row, { onConflict: "mentor_id,priority_key" }), "priority action");
+    },
+    async updateClientStatus(clientId, status) {
+      check(await sb.from("client_profiles").update({ status }).eq("client_id", clientId), "client status");
+    },
+    async insertNote(i) {
+      check(await sb.from("session_notes").insert({ client_id: i.clientId, author_id: i.authorId, visibility: i.visibility, body: i.body }), "note");
+    },
+    async insertMentorTask(t) {
+      check(
+        await sb.from("mentor_tasks").insert({ mentor_id: t.mentorId, client_id: t.clientId, title: t.title, notes: t.notes, priority: t.priority, show_in_priorities: t.showInPriorities, due_date: t.dueDate }),
+        "task",
+      );
+    },
+    async setMentorTaskCompleted(taskId, completed) {
+      check(await sb.from("mentor_tasks").update({ completed_at: completed ? new Date().toISOString() : null }).eq("id", taskId), "task");
+    },
+    async markMessagesRead(clientId, from) {
+      const convos = check(await sb.from("conversations").select("id").eq("client_id", clientId), "conversations") as any[];
+      if (!convos.length) return;
+      const q = sb.from("messages").update({ read_at: new Date().toISOString() }).in("conversation_id", convos.map((c) => c.id)).is("read_at", null);
+      check(await (from === "client" ? q.eq("sender_id", clientId) : q.neq("sender_id", clientId)), "messages");
+    },
+    async sendMessage(i) {
+      let convo: any = check(await sb.from("conversations").select("id").eq("client_id", i.clientId).eq("mentor_id", i.mentorId).maybeSingle(), "conversation");
+      if (!convo) {
+        convo = check(await sb.from("conversations").insert({ client_id: i.clientId, mentor_id: i.mentorId }).select("id").single(), "conversation");
+      }
+      check(await sb.from("messages").insert({ conversation_id: convo.id, sender_id: i.senderId, body: i.body }), "message");
+      check(await sb.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", convo.id), "conversation");
+    },
+    async writeAudit(e) {
+      check(
+        await sb.rpc("write_audit_log", { p_action: e.action, p_entity_type: e.entityType, p_entity_id: e.entityId, p_client_id: e.clientId, p_metadata: {} }),
+        "audit log",
+      );
+    },
+  };
+  return repo;
+}

@@ -1,0 +1,158 @@
+import "server-only";
+import { generateDemoDatabase, DEMO_PROGRAM_WEEKS, type DemoDatabase } from "../demo/seed";
+import { DEFAULT_MENTOR_SETTINGS, type ClientDataSet } from "../domain/types";
+import { getNow } from "../config/env";
+import type { Repository } from "./types";
+
+/**
+ * In-memory repository for demo mode. State lives on globalThis so it survives
+ * dev-server module reloads; it resets when the server process restarts.
+ */
+const g = globalThis as unknown as { __builtDailyDemoDb?: DemoDatabase };
+
+export function demoDb(): DemoDatabase {
+  if (!g.__builtDailyDemoDb) g.__builtDailyDemoDb = generateDemoDatabase(getNow());
+  return g.__builtDailyDemoDb;
+}
+
+/** Test helper: reset the demo database. */
+export function resetDemoDb(now = getNow()) {
+  g.__builtDailyDemoDb = generateDemoDatabase(now);
+}
+
+let idCounter = 0;
+const newId = () => `00000000-0000-4000-9000-${(++idCounter).toString(16).padStart(12, "0")}`;
+const clone = <T,>(v: T): T => structuredClone(v);
+
+export const demoRepository: Repository = {
+  async getProfile(userId) {
+    return clone(demoDb().profiles.find((p) => p.id === userId) ?? null);
+  },
+  async listClientIdsForMentor(mentorId) {
+    return demoDb().assignments.filter((a) => a.mentorId === mentorId).map((a) => a.clientId);
+  },
+  async listAllClientIds() {
+    return demoDb().clientProfiles.map((c) => c.clientId);
+  },
+  async getMentorIdForClient(clientId) {
+    return demoDb().assignments.find((a) => a.clientId === clientId)?.mentorId ?? null;
+  },
+  async getMentorSettings(mentorId) {
+    return clone(demoDb().mentorSettings.find((s) => s.mentorId === mentorId) ?? { mentorId, ...DEFAULT_MENTOR_SETTINGS });
+  },
+  async loadClients(clientIds, opts) {
+    const db = demoDb();
+    const out: ClientDataSet[] = [];
+    for (const id of clientIds) {
+      const profile = db.profiles.find((p) => p.id === id);
+      const clientProfile = db.clientProfiles.find((c) => c.clientId === id);
+      if (!profile || !clientProfile) continue;
+      const by = <T extends { clientId: string | null }>(rows: T[]) => rows.filter((r) => r.clientId === id);
+      out.push(
+        clone({
+          profile,
+          clientProfile,
+          mentorId: db.assignments.find((a) => a.clientId === id)?.mentorId ?? null,
+          enrollment: db.enrollments.find((e) => e.clientId === id && (e.status === "active" || e.status === "paused")) ?? null,
+          programWeeks: DEMO_PROGRAM_WEEKS,
+          habits: by(db.habits),
+          completions: by(db.completions),
+          restDays: by(db.restDays),
+          checkins: by(db.checkins),
+          assessments: by(db.assessments),
+          goals: by(db.goals),
+          appointments: by(db.appointments),
+          notes: by(db.notes).filter((n) => opts.includePrivateNotes || n.visibility === "client"),
+          messages: by(db.messages),
+          workouts: by(db.workouts),
+          lifestyle: by(db.lifestyle),
+          payments: opts.includePayments ? by(db.payments) : undefined,
+        }),
+      );
+    }
+    return out;
+  },
+  async listMentorTasks(mentorId) {
+    return clone(demoDb().mentorTasks.filter((t) => t.mentorId === mentorId));
+  },
+  async listPriorityActions(mentorId) {
+    return clone(demoDb().priorityActions.filter((a) => a.mentorId === mentorId));
+  },
+  async getHabit(habitId) {
+    return clone(demoDb().habits.find((h) => h.id === habitId) ?? null);
+  },
+  async getCheckin(checkinId) {
+    return clone(demoDb().checkins.find((c) => c.id === checkinId) ?? null);
+  },
+  async getMentorTask(taskId) {
+    return clone(demoDb().mentorTasks.find((t) => t.id === taskId) ?? null);
+  },
+
+  async upsertCompletion(input) {
+    const db = demoDb();
+    const now = getNow().toISOString();
+    const existing = db.completions.find((c) => c.habitId === input.habitId && c.date === input.date);
+    if (existing) {
+      Object.assign(existing, { status: input.status, valueNumeric: input.valueNumeric, textResponse: input.textResponse, clientNote: input.clientNote, updatedAt: now });
+    } else {
+      db.completions.push({ id: newId(), habitId: input.habitId, clientId: input.clientId, date: input.date, status: input.status, valueNumeric: input.valueNumeric, textResponse: input.textResponse, clientNote: input.clientNote, updatedAt: now });
+    }
+  },
+  async deleteCompletion(habitId, date) {
+    const db = demoDb();
+    db.completions = db.completions.filter((c) => !(c.habitId === habitId && c.date === date));
+  },
+  async upsertCheckin(input) {
+    const db = demoDb();
+    const now = getNow().toISOString();
+    const existing = db.checkins.find((c) => c.clientId === input.clientId && c.date === input.date);
+    if (existing) Object.assign(existing, input, { submittedAt: now });
+    else db.checkins.push({ id: newId(), ...input, mentorAcknowledgedAt: null, submittedAt: now });
+  },
+  async acknowledgeCheckin(checkinId) {
+    const c = demoDb().checkins.find((x) => x.id === checkinId);
+    if (c) c.mentorAcknowledgedAt = getNow().toISOString();
+  },
+  async upsertPriorityAction(input) {
+    const db = demoDb();
+    const now = getNow().toISOString();
+    const existing = db.priorityActions.find((a) => a.mentorId === input.mentorId && a.priorityKey === input.priorityKey);
+    if (existing) {
+      existing.status = input.status;
+      existing.snoozedUntil = input.snoozedUntil;
+      if (input.levelOverride !== undefined) existing.levelOverride = input.levelOverride;
+      existing.updatedAt = now;
+    } else {
+      db.priorityActions.push({ mentorId: input.mentorId, clientId: input.clientId, priorityKey: input.priorityKey, status: input.status, snoozedUntil: input.snoozedUntil, levelOverride: input.levelOverride ?? null, updatedAt: now });
+    }
+  },
+  async updateClientStatus(clientId, status) {
+    const c = demoDb().clientProfiles.find((x) => x.clientId === clientId);
+    if (c) c.status = status;
+  },
+  async insertNote(input) {
+    demoDb().notes.push({ id: newId(), ...input, createdAt: getNow().toISOString() });
+  },
+  async insertMentorTask(input) {
+    demoDb().mentorTasks.push({ id: newId(), ...input, completedAt: null, createdAt: getNow().toISOString() });
+  },
+  async setMentorTaskCompleted(taskId, completed) {
+    const t = demoDb().mentorTasks.find((x) => x.id === taskId);
+    if (t) t.completedAt = completed ? getNow().toISOString() : null;
+  },
+  async markMessagesRead(clientId, from) {
+    const now = getNow().toISOString();
+    for (const m of demoDb().messages) {
+      if (m.clientId !== clientId || m.readAt) continue;
+      if ((from === "client") === (m.senderId === clientId)) m.readAt = now;
+    }
+  },
+  async sendMessage(input) {
+    const now = getNow().toISOString();
+    // read_at tracks the recipient reading the message.
+    demoDb().messages.push({ id: newId(), clientId: input.clientId, senderId: input.senderId, body: input.body, createdAt: now, readAt: null });
+  },
+  async writeAudit(entry) {
+    demoDb().auditLogs.push({ ...entry, createdAt: getNow().toISOString() });
+  },
+};
