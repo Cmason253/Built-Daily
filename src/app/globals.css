@@ -36,6 +36,12 @@
 
 @layer base {
   html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
+  /* iOS Safari gives date/time inputs a fixed minimum width, so they overflow their row; make them
+     size like every other field. */
+  input[type="date"], input[type="datetime-local"], input[type="time"] {
+    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block;
+  }
+  input::-webkit-date-and-time-value { text-align: left; min-height: 1.25em; }
   body {
     background: var(--color-bg);
     color: var(--color-fg);

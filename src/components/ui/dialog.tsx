@@ -15,7 +15,7 @@ export function DialogContent({ className, children, side = "center", ...props }
       <D.Content
         className={cn(
           "fixed z-50 border border-line bg-surface shadow-2xl focus:outline-none",
-          side === "center" && "left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl p-6 animate-fade-up",
+          side === "center" && "left-1/2 top-1/2 max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl p-6 animate-fade-up",
           side === "right" && "inset-y-0 right-0 w-[88%] max-w-sm p-6",
           side === "left" && "inset-y-0 left-0 w-[80%] max-w-xs p-5",
           className,

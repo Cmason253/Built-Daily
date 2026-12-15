@@ -52,7 +52,7 @@ export function AddLeadDialog({ children }: { children: React.ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent>
         <DialogTitle>New lead</DialogTitle>
         <DialogDescription>Someone you met, a referral or a DM. Website and enrollment leads are added automatically.</DialogDescription>
         <form className="mt-5 space-y-3" action={(form) => run(() => createLead(formToObject(form)), { onSuccess: () => setOpen(false) })}>
