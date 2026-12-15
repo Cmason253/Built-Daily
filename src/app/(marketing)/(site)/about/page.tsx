@@ -29,6 +29,10 @@ export default function AboutPage() {
             make payroll, close the deal and still show up for the people at home, because that is his every day.
           </p>
           <p>
+            Before that, Corey competed in sports at a professional level and spent seven years as a certified personal trainer. He has
+            seen what real training, real coaching and real accountability do for people, from the inside.
+          </p>
+          <p>
             He also knows how easy it is to let your own health, habits and direction slide while you&apos;re busy building everything else.
             The fix was never more motivation. It was structure, a few non-negotiable daily commitments, and someone who held him to them.
           </p>
