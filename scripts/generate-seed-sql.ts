@@ -117,9 +117,9 @@ insert("products", [
 ]);
 insert("payment_plans", [
   { id: IDS.planDiscovery, product_id: IDS.discovery, name: "Discovery Session", kind: "one_time", total_amount_cents: 7500, installment_count: 1, installment_amount_cents: 7500, billing_interval: null, credits_discovery_fee: false },
-  { id: IDS.planFull, product_id: IDS.mentorship, name: "Paid in full", kind: "one_time", total_amount_cents: 200000, installment_count: 1, installment_amount_cents: 200000, billing_interval: null, credits_discovery_fee: true },
-  { id: IDS.planTwo, product_id: IDS.mentorship, name: "Two payments", kind: "installments", total_amount_cents: 210000, installment_count: 2, installment_amount_cents: 105000, billing_interval: "month", credits_discovery_fee: true },
-  { id: IDS.planWeekly, product_id: IDS.mentorship, name: "Eight weekly payments", kind: "installments", total_amount_cents: 220000, installment_count: 8, installment_amount_cents: 27500, billing_interval: "week", credits_discovery_fee: true },
+  { id: IDS.planFull, product_id: IDS.mentorship, name: "Paid in full", kind: "one_time", total_amount_cents: 80000, installment_count: 1, installment_amount_cents: 80000, billing_interval: null, credits_discovery_fee: true },
+  { id: IDS.planTwo, product_id: IDS.mentorship, name: "Two payments", kind: "installments", total_amount_cents: 84000, installment_count: 2, installment_amount_cents: 42000, billing_interval: "month", credits_discovery_fee: true },
+  { id: IDS.planWeekly, product_id: IDS.mentorship, name: "Eight weekly payments", kind: "installments", total_amount_cents: 88000, installment_count: 8, installment_amount_cents: 11000, billing_interval: "week", credits_discovery_fee: true },
   { id: IDS.planMembership, product_id: IDS.membership, name: "Monthly membership", kind: "subscription", total_amount_cents: 19900, installment_count: 1, installment_amount_cents: 19900, billing_interval: "month", credits_discovery_fee: false },
 ]);
 

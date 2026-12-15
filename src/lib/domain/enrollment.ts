@@ -17,7 +17,7 @@ export interface MentorshipPlan {
 export const formatUsd = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
-/** "$2,000 today" / "2 × $1,050, monthly" / "8 × $275, weekly". */
+/** "$800 today" / "2 × $420, monthly" / "8 × $110, weekly". */
 export function planHeadline(p: MentorshipPlan): string {
   if (p.kind === "one_time") return `${formatUsd(p.totalCents)} today`;
   return `${p.installmentCount} × ${formatUsd(p.installmentCents)}, ${p.interval === "week" ? "weekly" : "monthly"}`;

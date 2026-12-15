@@ -96,9 +96,9 @@ export interface DemoApplication {
 
 /** Mentorship payment options (same ids and prices as the generated SQL seed). */
 export const DEMO_MENTORSHIP_PLANS = [
-  { id: "00000000-0000-4000-9000-000000000022", name: "Paid in full", kind: "one_time" as const, totalCents: 200000, installmentCount: 1, installmentCents: 200000, interval: null, currency: "usd" },
-  { id: "00000000-0000-4000-9000-000000000023", name: "Two payments", kind: "installments" as const, totalCents: 210000, installmentCount: 2, installmentCents: 105000, interval: "month" as const, currency: "usd" },
-  { id: "00000000-0000-4000-9000-000000000024", name: "Eight weekly payments", kind: "installments" as const, totalCents: 220000, installmentCount: 8, installmentCents: 27500, interval: "week" as const, currency: "usd" },
+  { id: "00000000-0000-4000-9000-000000000022", name: "Paid in full", kind: "one_time" as const, totalCents: 80000, installmentCount: 1, installmentCents: 80000, interval: null, currency: "usd" },
+  { id: "00000000-0000-4000-9000-000000000023", name: "Two payments", kind: "installments" as const, totalCents: 84000, installmentCount: 2, installmentCents: 42000, interval: "month" as const, currency: "usd" },
+  { id: "00000000-0000-4000-9000-000000000024", name: "Eight weekly payments", kind: "installments" as const, totalCents: 88000, installmentCount: 8, installmentCents: 11000, interval: "week" as const, currency: "usd" },
 ];
 
 export interface AuditEntry {

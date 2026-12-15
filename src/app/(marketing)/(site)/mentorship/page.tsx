@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnrollCta, PageIntro, PhotoPlaceholder } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
+import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
 
 export const metadata: Metadata = {
   title: "Private Mentorship",
@@ -31,11 +32,6 @@ const NOT = [
   "Medical, physical therapy or diet prescriptions",
   "Financial, tax or legal advice",
   "A 24/7 messaging service",
-];
-const PRICES = [
-  { price: "$2,000", label: "Paid in full", note: "Best value" },
-  { price: "2 × $1,050", label: "Two monthly payments", note: "$2,100 total" },
-  { price: "8 × $275", label: "Eight weekly payments", note: "$2,200 total" },
 ];
 
 export default function MentorshipPage() {
@@ -68,9 +64,14 @@ export default function MentorshipPage() {
       <section id="pricing" className="mt-20 text-center">
         <p className="eyebrow">Pricing</p>
         <h2 className="display mt-3 text-2xl md:text-3xl">Choose how you pay. The program is the same.</h2>
+        <p className="mt-4 text-sm text-muted">
+          <span className="mr-2 inline-block rounded-full border border-gold/40 px-2.5 py-0.5 text-xs text-gold">{MENTORSHIP_PRICING.promoLabel}</span>
+          Regularly <s className="text-subtle">{MENTORSHIP_PRICING.regular}</s>, now <span className="text-fg">{MENTORSHIP_PRICING.launch}</span> for a limited time.
+        </p>
         <ul className="mx-auto mt-10 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-          {PRICES.map((p) => (
+          {MENTORSHIP_PRICING.plans.map((p) => (
             <li key={p.label} className="rounded-2xl border border-line bg-card p-6">
+              <p className="text-sm text-subtle"><s aria-label={`Regularly ${p.regular}`}>{p.regular}</s></p>
               <p className="display text-2xl">{p.price}</p>
               <p className="mt-1 text-sm text-muted">{p.label}</p>
               <p className="mt-4 text-xs text-gold">{p.note}</p>

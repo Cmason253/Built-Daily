@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] — Launch pricing
+
+### Changed
+- Eight-week mentorship: regular price $1,600 shown crossed out; launch price $800 paid in full, 2 × $420 monthly or 8 × $110 weekly (migration 20, applied live). Shown on the home, Mentorship, FAQ and enrollment pages. Existing enrollments keep their agreed amounts.
+
 ## [Unreleased] — Sales tax on top of prices
 
 ### Added

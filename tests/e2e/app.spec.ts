@@ -489,8 +489,8 @@ test.describe("public enrollment", () => {
     await pay.click();
 
     await expect(page).toHaveURL(/\/enroll\/checkout\?application=/);
-    await expect(page.getByText("8 × $275, weekly")).toBeVisible();
-    await page.getByRole("button", { name: /Pay \$275 \(simulated\)/ }).click();
+    await expect(page.getByText("8 × $110, weekly")).toBeVisible();
+    await page.getByRole("button", { name: /Pay \$110 \(simulated\)/ }).click();
     await page.getByRole("button", { name: "Continue to onboarding" }).click();
 
     // New account goes straight into onboarding; step 1 (account) is already done.
@@ -659,6 +659,17 @@ test.describe("community group chat", () => {
 });
 
 test.describe("public site pages", () => {
+  test("launch pricing shows the regular price crossed out @mobile", async ({ page }) => {
+    for (const path of ["/", "/mentorship", "/enroll"]) {
+      await page.goto(path);
+      const struck = page.locator("s", { hasText: "$1,600" }).first();
+      await expect(struck, path).toBeVisible();
+      await expect(page.getByText("$800").first(), path).toBeVisible();
+    }
+    await page.goto("/mentorship");
+    await expect(page.getByText("8 × $110")).toBeVisible();
+  });
+
   test("every public page loads with the crisis notice and legal links in the footer @mobile", async ({ page }) => {
     const pages: [string, RegExp][] = [
       ["/about", /Corey Mason/], ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],

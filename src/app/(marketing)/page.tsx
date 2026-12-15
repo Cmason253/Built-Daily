@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PhotoPlaceholder, SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_PROGRAM_WEEKS } from "@/lib/domain/program";
+import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
 
 const PILLARS = [
   { icon: Brain, name: "Mind", line: "Build discipline, resilience and healthy habits." },
@@ -77,10 +78,18 @@ export default function HomePage() {
             <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-muted">
               Fill out a short application, choose how to pay, and your program is ready the same day. Your first week starts the following Monday.
             </p>
-            <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left sm:grid-cols-3">
-              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">$2,000</p><p className="mt-1 text-xs text-muted">Paid in full</p></li>
-              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">2 × $1,050</p><p className="mt-1 text-xs text-muted">Monthly</p></li>
-              <li className="rounded-xl border border-line bg-card p-4"><p className="display text-lg">8 × $275</p><p className="mt-1 text-xs text-muted">Weekly</p></li>
+            <p className="mt-6 text-sm text-muted">
+              <span className="mr-2 inline-block rounded-full border border-gold/40 px-2.5 py-0.5 text-xs text-gold">{MENTORSHIP_PRICING.promoLabel}</span>
+              Regularly <s className="text-subtle">{MENTORSHIP_PRICING.regular}</s>, now <span className="text-fg">{MENTORSHIP_PRICING.launch}</span>
+            </p>
+            <ul className="mx-auto mt-6 grid max-w-xl gap-3 text-left sm:grid-cols-3">
+              {MENTORSHIP_PRICING.plans.map((p) => (
+                <li key={p.label} className="rounded-xl border border-line bg-card p-4">
+                  <p className="text-xs text-subtle"><s aria-label={`Regularly ${p.regular}`}>{p.regular}</s></p>
+                  <p className="display text-lg">{p.price}</p>
+                  <p className="mt-1 text-xs text-muted">{p.short}</p>
+                </li>
+              ))}
             </ul>
             <Button asChild variant="primary" size="lg" className="mt-9"><Link href="/enroll">Enroll now <ArrowRight /></Link></Button>
           </div>

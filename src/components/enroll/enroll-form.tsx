@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { planDetail, planHeadline, type MentorshipPlan } from "@/lib/domain/enrollment";
 import { ACTIVITY_LEVELS, type ActivityLevel } from "@/lib/domain/onboarding";
+import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
 import { cn } from "@/lib/utils";
 import { submitApplication } from "@/server/enrollment-actions";
 
@@ -89,6 +90,10 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate={false}>
       <Section n={1} title="Choose how to pay">
+        <p className="mb-3 text-sm text-muted">
+          <span className="mr-2 inline-block rounded-full border border-gold/40 px-2.5 py-0.5 text-xs text-gold">{MENTORSHIP_PRICING.promoLabel}</span>
+          Regularly <s className="text-subtle">{MENTORSHIP_PRICING.regular}</s>, now <span className="text-fg">{MENTORSHIP_PRICING.launch}</span>
+        </p>
         <div role="radiogroup" aria-label="Payment option" className="grid gap-3">
           {plans.map((p) => (
             <button
