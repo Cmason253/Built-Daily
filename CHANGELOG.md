@@ -11,6 +11,7 @@
 - Seven fictional demo leads (demo mode only). Unit tests for funnel/follow-up/ordering, RLS tests (owner mentor and admin only; other mentors and clients see nothing), browser tests for add/log/move/drag and access.
 
 ### Fixed
+- Login after a password reset: the new-password screen now shows the account email (marked as the username), so iPhone/Safari saves the new password to the right account instead of autofilling an old one. Sign-in email is trimmed and lowercased; rate-limit errors say so.
 - Mobile: the program photo on the home page no longer disappears on phones.
 
 

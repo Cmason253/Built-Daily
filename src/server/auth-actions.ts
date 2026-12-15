@@ -44,7 +44,7 @@ export async function demoSignIn(_: AuthState, formData: FormData): Promise<Auth
   redirect(profile.roles.includes("mentor") || profile.roles.includes("super_admin") ? "/mentor" : "/client");
 }
 
-const credentials = z.object({ email: z.email().max(320), password: z.string().min(8).max(200) });
+const credentials = z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(320)), password: z.string().min(8).max(200) });
 
 export async function signInWithPassword(_: AuthState, formData: FormData): Promise<AuthState> {
   if (dataMode() !== "supabase") return { error: "Password sign-in requires Supabase configuration." };
@@ -53,8 +53,12 @@ export async function signInWithPassword(_: AuthState, formData: FormData): Prom
   if (!parsed.success) return { error: "Enter a valid email and password." };
   const sb = await createSupabaseServerClient();
   const { error } = await sb.auth.signInWithPassword(parsed.data);
-  // Generic message: never reveal whether the email exists.
-  if (error) return { error: "Email or password is incorrect, or the email is not verified yet." };
+  // Generic message: never reveal whether the email exists. Rate limiting is safe to name.
+  if (error?.code === "over_request_rate_limit" || error?.status === 429) return { error: "Too many attempts. Try again in a few minutes." };
+  if (error) {
+    console.warn("sign-in failed", error.code ?? "unknown"); // code only, never the email
+    return { error: "Email or password is incorrect. Tip: if your phone filled the password in, it may be an old one. Use Forgot password, and save the new one when your phone offers." };
+  }
   const viewer = await getViewer();
   redirect(viewer ? homePathFor(viewer) : "/login");
 }

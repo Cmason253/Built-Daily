@@ -16,7 +16,7 @@ export function PasswordLogin({ notice }: { notice?: string }) {
   return (
     <form action={action} className="space-y-4">
       {notice && <p className="text-sm text-success">{notice}</p>}
-      <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" autoComplete="email" required /></div>
+      <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></div>
       <div className="space-y-1.5">
         <div className="flex items-center justify-between"><Label htmlFor="password">Password</Label><Link href="/auth/forgot-password" className="text-xs text-gold hover:underline">Forgot password?</Link></div>
         <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
@@ -38,11 +38,13 @@ export function ForgotPasswordForm() {
   );
 }
 
-export function UpdatePasswordForm({ welcome = false }: { welcome?: boolean }) {
+export function UpdatePasswordForm({ welcome = false, email }: { welcome?: boolean; email?: string | null }) {
   const [state, action, pending] = useActionState(updatePassword, undefined);
   return (
     <form action={action} className="space-y-4">
       {welcome && <input type="hidden" name="welcome" value="1" />}
+      {/* Tells iPhone/Safari and other password managers which account the new password belongs to. */}
+      {email && <div className="space-y-1.5"><Label htmlFor="username">Account</Label><Input id="username" name="username" type="email" autoComplete="username" value={email} readOnly className="text-muted" /></div>}
       <div className="space-y-1.5"><Label htmlFor="password">New password</Label><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} /></div>
       <div className="space-y-1.5"><Label htmlFor="confirm">Confirm password</Label><Input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} /></div>
       <Feedback state={state} />
