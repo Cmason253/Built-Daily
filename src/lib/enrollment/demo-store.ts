@@ -160,6 +160,15 @@ export const demoEnrollmentStore: EnrollmentStore = {
     // Demo payments carry no processor ids; refunds are exercised against the database in tests/rls.
   },
 
+  async flagPaymentIssue(i) {
+    const db = demoDb();
+    if (db.auditLogs.some((a) => a.action === "payment.flagged" && a.entityId === i.reference)) return;
+    const now = new Date().toISOString();
+    db.mentorTasks.push({ id: randomUUID(), mentorId: DEMO_IDS.mentor, clientId: null, title: i.title.slice(0, 200), notes: i.notes.slice(0, 2000),
+      priority: "high", showInPriorities: true, dueDate: now.slice(0, 10), completedAt: null, createdAt: now });
+    db.auditLogs.push({ actorId: "system", action: "payment.flagged", entityType: "stripe", entityId: i.reference, clientId: null, createdAt: now });
+  },
+
   async claimEvent(id) {
     const db = demoDb();
     const e = db.stripeEvents.find((x) => x.id === id);

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — Stripe review against Stripe's best practices
+
+### Added
+- Webhook handles `charge.dispute.created`, `radar.early_fraud_warning.created` and `checkout.session.async_payment_failed`: each raises one high-priority administrator task (migration 19). Failed delayed payments mark the application failed; nothing is provisioned.
+- Checkout Sessions are tagged with `integration_identifier` so enrollment flows can be compared in the Stripe Dashboard.
+- Setup docs recommend a Stripe sandbox and a restricted (`rk_`) key with only the permissions the app needs.
+
 ## [Unreleased] — Public site: legal and About pages
 
 ### Added

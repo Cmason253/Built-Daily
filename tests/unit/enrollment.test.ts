@@ -96,7 +96,7 @@ function fakeStore(overrides: Partial<EnrollmentStore> = {}): EnrollmentStore {
     ensureAccount: vi.fn(async () => ({ userId: "user-1", invited: true })),
     provision: vi.fn(async () => ({ enrollmentId: "enr-1" })),
     markFailed: vi.fn(), recordInstallment: vi.fn(async () => ({ paid: 3, total: 8 })), recordInstallmentFailure: vi.fn(),
-    completeSubscription: vi.fn(), recordRefund: vi.fn(), claimEvent: vi.fn(async () => true), finishEvent: vi.fn(),
+    completeSubscription: vi.fn(), recordRefund: vi.fn(), flagPaymentIssue: vi.fn(), claimEvent: vi.fn(async () => true), finishEvent: vi.fn(),
     ...overrides,
   };
 }
@@ -147,5 +147,19 @@ describe("payment fulfillment", () => {
 
     await handleStripeEvent(store, event("charge.refunded", { payment_intent: "pi_9", amount_refunded: 27500 }));
     expect(store.recordRefund).toHaveBeenCalledWith("pi_9", 27500);
+  });
+
+  it("disputes, fraud warnings and failed delayed payments each raise an admin alert", async () => {
+    const store = fakeStore();
+    expect(await handleStripeEvent(store, event("charge.dispute.created", { id: "dp_1", amount: 27500, currency: "usd", reason: "product_not_received", evidence_details: { due_by: 1797984000 } }))).toBe("processed");
+    expect(store.flagPaymentIssue).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "dispute", reference: "dp_1", title: "Payment disputed: $275.00" }));
+
+    expect(await handleStripeEvent(store, event("radar.early_fraud_warning.created", { id: "issfr_1", charge: "ch_1", fraud_type: "unauthorized_use_of_card" }))).toBe("processed");
+    expect(store.flagPaymentIssue).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "fraud_warning", reference: "issfr_1" }));
+
+    expect(await handleStripeEvent(store, event("checkout.session.async_payment_failed", { id: "cs_9", customer_email: "jordan@demo.builtdaily.test", metadata: { kind: "enrollment", application_id: "app-9" } }))).toBe("processed");
+    expect(store.markFailed).toHaveBeenCalledWith("app-9", "Delayed payment failed");
+    expect(store.flagPaymentIssue).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "payment_failed", reference: "cs_9" }));
+    expect(store.provision).not.toHaveBeenCalled();
   });
 });

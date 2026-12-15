@@ -52,6 +52,8 @@ export interface EnrollmentStore {
   recordInstallmentFailure(subscriptionId: string, invoiceId: string, reason: string): Promise<void>;
   completeSubscription(subscriptionId: string): Promise<void>;
   recordRefund(paymentIntentId: string, refundedCents: number): Promise<void>;
+  /** Dispute, fraud warning or failed delayed payment: one high-priority admin task per Stripe object. */
+  flagPaymentIssue(i: { kind: "dispute" | "fraud_warning" | "payment_failed"; reference: string; title: string; notes: string }): Promise<void>;
   /** Webhook idempotency: true the first time an event id is seen (or after a failed attempt). */
   claimEvent(id: string, type: string, livemode: boolean): Promise<boolean>;
   finishEvent(id: string, status: "processed" | "failed" | "ignored", error?: string): Promise<void>;

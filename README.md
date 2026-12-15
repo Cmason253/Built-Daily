@@ -98,12 +98,14 @@ In demo mode the payment step is simulated. In Supabase mode it needs, on the se
 | Variable | Value |
 |---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API keys → `service_role` (Secret) |
-| `STRIPE_SECRET_KEY` | Stripe **test mode** secret key `sk_test_…` (Secret) |
+| `STRIPE_SECRET_KEY` | Stripe **sandbox** restricted key `rk_test_…` (recommended) or secret key `sk_test_…` (Secret). Restricted-key permissions: Checkout Sessions write, Customers write, Subscriptions write, Invoices read, PaymentIntents read, Charges read |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret `whsec_…` of the webhook endpoint below (Secret) |
 | `NEXT_PUBLIC_SITE_URL` | The public site address, e.g. `https://app.builtdaily.com` |
 
 Stripe webhook endpoint: `https://<site>/api/stripe/webhook`, events `checkout.session.completed`,
-`checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`,
+`invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `radar.early_fraud_warning.created`.
+Disputes, fraud warnings and failed delayed payments create a high-priority task for the administrator.
 On a Vercel deployment with Deployment Protection, append `?x-vercel-protection-bypass=<secret>` from
 Vercel → Settings → Deployment Protection → Protection Bypass for Automation.
 

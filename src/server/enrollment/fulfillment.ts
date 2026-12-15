@@ -89,10 +89,44 @@ export async function handleStripeEvent(store: EnrollmentStore, event: Stripe.Ev
       return "processed";
     }
 
+    case "checkout.session.async_payment_failed": {
+      // A delayed payment method (e.g. bank debit) failed after checkout. Nothing was provisioned.
+      const s = event.data.object;
+      if (s.metadata?.kind !== "enrollment" || !s.metadata.application_id) return "ignored";
+      await store.markFailed(s.metadata.application_id, "Delayed payment failed");
+      await store.flagPaymentIssue({
+        kind: "payment_failed", reference: s.id, title: "Enrollment payment failed after checkout",
+        notes: `${s.customer_details?.email ?? s.customer_email ?? "Applicant"} chose a delayed payment method that failed, so no account was created. Reach out and offer to pay by card.`,
+      });
+      return "processed";
+    }
+
+    case "charge.dispute.created": {
+      const d = event.data.object;
+      await store.flagPaymentIssue({
+        kind: "dispute", reference: d.id, title: `Payment disputed: ${money(d.amount, d.currency)}`,
+        notes: `A client disputed a charge (reason: ${d.reason.replaceAll("_", " ")}). Respond in the Stripe Dashboard under Disputes before the deadline${d.evidence_details?.due_by ? ` (${new Date(d.evidence_details.due_by * 1000).toDateString()})` : ""}. Dispute ${d.id}.`,
+      });
+      return "processed";
+    }
+
+    case "radar.early_fraud_warning.created": {
+      const w = event.data.object;
+      const charge = id(w.charge);
+      await store.flagPaymentIssue({
+        kind: "fraud_warning", reference: w.id, title: "Card issuer flagged a payment as possible fraud",
+        notes: `Stripe received an early fraud warning (${w.fraud_type.replaceAll("_", " ")}) for charge ${charge ?? "unknown"}. Review it in the Stripe Dashboard; refunding before a dispute is filed usually avoids a chargeback fee.`,
+      });
+      return "processed";
+    }
+
     default:
       return "ignored";
   }
 }
+
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
 
 /** Belt and braces for fixed installments: the subscription can never bill past the agreed count. */
 async function capInstallments(subscriptionId: string, planId: string | undefined, store: EnrollmentStore) {

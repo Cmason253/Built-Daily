@@ -124,6 +124,10 @@ export function supabaseEnrollmentStore(): EnrollmentStore {
       check(await sb.rpc("record_refund", { p_payment_intent: paymentIntentId, p_refunded_cents: refundedCents }), "refund");
     },
 
+    async flagPaymentIssue(i) {
+      check(await sb.rpc("flag_payment_issue", { p_kind: i.kind, p_reference: i.reference, p_title: i.title, p_notes: i.notes }), "payment alert");
+    },
+
     async claimEvent(id, type, livemode) {
       return check(await sb.rpc("claim_stripe_event", { p_id: id, p_type: type, p_livemode: livemode }), "event claim") as boolean;
     },

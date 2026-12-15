@@ -29,6 +29,9 @@ export function getStripe(): Stripe {
   return client;
 }
 
+/** Tags Checkout Sessions so flows can be compared in the Stripe Dashboard (fixed 8-letter suffix). */
+const INTEGRATION_SUFFIX = "bdmentor";
+
 export const PROGRAM_PRODUCT_NAME = "BUILT DAILY — Eight-Week Private Mentorship";
 
 /** Hosted Checkout for one application. One-time plans use payment mode; installments a subscription. */
@@ -59,6 +62,7 @@ export async function createEnrollmentCheckout(input: {
       ...(plan.kind === "installments"
         ? { subscription_data: { metadata, description: `${PROGRAM_PRODUCT_NAME}: ${plan.installmentCount} payments` } }
         : { payment_intent_data: { metadata, description: PROGRAM_PRODUCT_NAME } }),
+      integration_identifier: `enrollment-${plan.kind === "one_time" ? "full" : "installments"}-${INTEGRATION_SUFFIX}`,
       success_url: `${origin}/enroll/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/enroll?canceled=1`,
     },

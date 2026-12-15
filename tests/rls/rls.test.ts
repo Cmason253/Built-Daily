@@ -769,4 +769,19 @@ d("Row Level Security", () => {
       });
     });
   });
+  describe("payment alerts", () => {
+    it("only the server (service role) can raise a payment alert; each Stripe object raises one task", async () => {
+      for (const uid of [null, U.client1, U.admin]) {
+        await expect(as(uid, (q) => q("select public.flag_payment_issue('dispute', 'dp_x', 'Payment disputed', 'n')"))).rejects.toThrow(/permission denied/);
+      }
+      await asService(async (q) => {
+        const first = (await q("select public.flag_payment_issue('dispute', 'dp_test_1', 'Payment disputed: $275.00', 'Respond in Stripe') ok")).rows[0].ok;
+        const again = (await q("select public.flag_payment_issue('dispute', 'dp_test_1', 'Payment disputed: $275.00', 'Respond in Stripe') ok")).rows[0].ok;
+        expect([first, again]).toEqual([true, false]);
+        await q("reset role");
+        const tasks = (await q("select mentor_id, priority from public.mentor_tasks where title = 'Payment disputed: $275.00'")).rows;
+        expect(tasks).toEqual([{ mentor_id: U.admin, priority: "high" }]);
+      });
+    });
+  });
 });
