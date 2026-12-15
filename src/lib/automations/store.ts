@@ -1,17 +1,19 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dataMode } from "@/lib/config/env";
-import { REMINDER_KEYS, parseDeliveryMode, type DeliveryMode, type ReminderKey, type RuleState } from "@/lib/domain/reminders";
+import { ALL_RULE_KEYS, EVENT_KEYS, parseDeliveryMode, type DeliveryMode, type RuleKey, type RuleState } from "@/lib/domain/reminders";
 import { DEMO_IDS } from "@/lib/demo/seed";
 import { demoDb } from "@/lib/repo/demo";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+const ENV_SECRET = { cron_token: "CRON_SECRET", resend_api_key: "RESEND_API_KEY", vapid_private_key: "VAPID_PRIVATE_KEY" } as const;
+
 export type LogStatus = "queued" | "sent" | "failed" | "skipped" | "preview";
 
 export interface AutomationLog {
   id: string;
-  ruleKey: ReminderKey;
+  ruleKey: RuleKey;
   recipientId: string | null;
   status: LogStatus;
   subject: string | null;
@@ -23,15 +25,16 @@ export interface AutomationStore {
   getDeliveryMode(): Promise<DeliveryMode>;
   setDeliveryMode(mode: DeliveryMode): Promise<void>;
   listRules(): Promise<RuleState[]>;
-  updateRule(key: ReminderKey, patch: { enabled?: boolean; time?: string }): Promise<void>;
+  updateRule(key: RuleKey, patch: { enabled?: boolean; time?: string }): Promise<void>;
   /** Claims an idempotency key. False if it was already used (the message went, or is going, already). */
-  claim(input: { ruleKey: ReminderKey; recipientId: string; idempotencyKey: string; subject: string; channel: "email" }): Promise<string | null>;
+  claim(input: { ruleKey: RuleKey; recipientId: string; idempotencyKey: string; subject: string; channel: "email" }): Promise<string | null>;
   finish(logId: string, status: LogStatus, error?: string | null): Promise<void>;
   recentLogs(limit: number): Promise<AutomationLog[]>;
   /** Email addresses of super admins — preview mail goes here. */
   adminEmails(): Promise<string[]>;
-  /** Vault/env secrets for the job: "cron_token" or "resend_api_key". */
-  secret(name: "cron_token" | "resend_api_key"): Promise<string | null>;
+  adminIds(): Promise<string[]>;
+  /** Vault/env secrets for the job. */
+  secret(name: "cron_token" | "resend_api_key" | "vapid_private_key"): Promise<string | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -40,13 +43,13 @@ export interface AutomationStore {
 
 interface DemoAutomationState {
   mode: DeliveryMode;
-  rules: Map<ReminderKey, RuleState>;
+  rules: Map<RuleKey, RuleState>;
   logs: (AutomationLog & { idempotencyKey: string })[];
 }
 const g = globalThis as unknown as { __bdAutomations?: DemoAutomationState };
 function demoState(): DemoAutomationState {
   if (!g.__bdAutomations) {
-    g.__bdAutomations = { mode: "preview", rules: new Map(REMINDER_KEYS.map((key) => [key, { key, enabled: false, config: {} }])), logs: [] };
+    g.__bdAutomations = { mode: "preview", rules: new Map(ALL_RULE_KEYS.map((key) => [key, { key, enabled: (EVENT_KEYS as string[]).includes(key), config: {} }])), logs: [] };
   }
   return g.__bdAutomations;
 }
@@ -85,8 +88,11 @@ const demoStore: AutomationStore = {
     const p = demoDb().profiles.find((x) => x.id === DEMO_IDS.mentor);
     return p ? [p.email] : [];
   },
+  async adminIds() {
+    return [DEMO_IDS.mentor];
+  },
   async secret(name) {
-    return name === "resend_api_key" ? (process.env.RESEND_API_KEY || null) : (process.env.CRON_SECRET || null);
+    return process.env[ENV_SECRET[name]] || null;
   },
 };
 
@@ -105,10 +111,10 @@ function supabaseStore(sb: SupabaseClient): AutomationStore {
       if (error) throw new Error(`delivery mode update failed: ${error.code}`);
     },
     async listRules() {
-      const { data, error } = await sb.from("automation_rules").select("key, enabled, config").in("key", REMINDER_KEYS);
+      const { data, error } = await sb.from("automation_rules").select("key, enabled, config").in("key", ALL_RULE_KEYS);
       if (error) throw new Error(`rules load failed: ${error.code}`);
-      const byKey = new Map((data ?? []).map((r) => [r.key as ReminderKey, r]));
-      return REMINDER_KEYS.map((key) => {
+      const byKey = new Map((data ?? []).map((r) => [r.key as RuleKey, r]));
+      return ALL_RULE_KEYS.map((key) => {
         const r = byKey.get(key);
         return { key, enabled: !!r?.enabled, config: (r?.config as RuleState["config"]) ?? {} };
       });
@@ -148,7 +154,7 @@ function supabaseStore(sb: SupabaseClient): AutomationStore {
       if (error) throw new Error(`logs load failed: ${error.code}`);
       return (data ?? []).map((l) => ({
         id: l.id,
-        ruleKey: ((l.automation_rules as unknown as { key: ReminderKey } | null)?.key ?? "daily_commitment_reminder") as ReminderKey,
+        ruleKey: ((l.automation_rules as unknown as { key: RuleKey } | null)?.key ?? "daily_commitment_reminder") as RuleKey,
         recipientId: l.recipient_id,
         status: l.status as LogStatus,
         subject: l.subject,
@@ -163,8 +169,12 @@ function supabaseStore(sb: SupabaseClient): AutomationStore {
       const { data } = await sb.from("profiles").select("email").in("id", ids);
       return (data ?? []).map((p) => p.email).filter(Boolean);
     },
+    async adminIds() {
+      const { data } = await sb.from("user_roles").select("user_id").eq("role", "super_admin");
+      return (data ?? []).map((r) => r.user_id as string);
+    },
     async secret(name) {
-      const fromEnv = name === "resend_api_key" ? process.env.RESEND_API_KEY : process.env.CRON_SECRET;
+      const fromEnv = process.env[ENV_SECRET[name]];
       if (fromEnv) return fromEnv;
       const { data } = await sb.rpc("automation_secret", { p_name: name });
       return (data as string | null) ?? null;

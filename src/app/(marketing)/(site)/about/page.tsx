@@ -25,7 +25,7 @@ export default function AboutPage() {
         <p className="font-serif text-2xl italic leading-snug text-gold/90 md:text-3xl">&ldquo;Better is built daily.&rdquo;</p>
         <div className="space-y-5 text-base leading-relaxed text-muted">
           <p>
-            Corey Mason owns and runs a fast-growing, locally owned company in Washington State. He knows what it takes to lead a business,
+            Corey Mason owns and runs the fastest-growing propane distribution company in Washington State. He knows what it takes to lead a business,
             make payroll, close the deal and still show up for the people at home, because that is his every day.
           </p>
           <p>

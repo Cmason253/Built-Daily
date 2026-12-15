@@ -6,6 +6,7 @@ import { AccessDeniedError } from "@/lib/dal/access";
 import { isAssessmentOpen } from "@/lib/domain/assessments";
 import { ASSESSMENT_AREAS, type AssessmentArea } from "@/lib/domain/types";
 import { failure, refreshClient, UserFacingError, viewGuard, type ActionResult } from "./shared";
+import { notifyClientActivity } from "./notify-events";
 
 const rating = z.number().int().min(1, "Rate every area from 1 to 10.").max(10, "Rate every area from 1 to 10.");
 const schema = z.object({
@@ -29,6 +30,10 @@ export async function submitAssessment(input: AssessmentInput): Promise<ActionRe
     if (!isCoach && !isAssessmentOpen(a, today)) throw new UserFacingError("This self-assessment isn't open yet.");
     await repo.submitAssessment(a.id, v.scores);
     await repo.writeAudit({ actorId: viewer.id, action: "assessment.submit", entityType: "client_assessment", entityId: a.id, clientId: v.clientId });
+    if (!isCoach) {
+      const mentorId = await repo.getMentorIdForClient(v.clientId);
+      if (mentorId) notifyClientActivity(mentorId, v.clientId, viewer.profile.fullName, "assessment");
+    }
     refreshClient(v.clientId);
     revalidatePath("/client/progress");
     return { ok: true, message: "Self-assessment saved" };

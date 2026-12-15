@@ -130,6 +130,10 @@ select cron.schedule('built-daily-automations', '5 * * * *', $$
 $$);
 ```
 
+Push notifications sign with a VAPID key pair: the public key is the `push.vapid_public_key`
+application setting (or `NEXT_PUBLIC_VAPID_PUBLIC_KEY`), the private key is Vault secret
+`built_daily_vapid_private_key` (or `VAPID_PRIVATE_KEY`).
+
 Everything starts off and in **Preview** (client reminders go to the administrator). Switch to Live under
 Automations only when you're happy with what clients will get.
 

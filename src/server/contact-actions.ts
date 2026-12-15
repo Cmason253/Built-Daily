@@ -5,6 +5,7 @@ import { ContactUserError, saveApplication, saveContactMessage } from "@/lib/con
 import { applicationSchema, type ApplicationInput } from "@/lib/domain/application";
 import { contactSchema, type ContactInput } from "@/lib/domain/contact";
 import { rateLimit } from "@/lib/security/rate-limit";
+import { notifyNewLead } from "./notify-events";
 
 export type ContactResult = { ok: true } | { ok: false; error: string };
 
@@ -23,6 +24,7 @@ export async function sendContactMessage(input: ContactInput): Promise<ContactRe
   }
   try {
     await saveContactMessage(parsed.data);
+    notifyNewLead("contact", parsed.data.name);
     return { ok: true };
   } catch (e) {
     if (e instanceof ContactUserError) return { ok: false, error: e.message };
@@ -41,6 +43,7 @@ export async function submitApplication(input: ApplicationInput): Promise<Contac
   }
   try {
     await saveApplication(parsed.data);
+    notifyNewLead("application", parsed.data.name);
     return { ok: true };
   } catch (e) {
     if (e instanceof ContactUserError) return { ok: false, error: e.message };

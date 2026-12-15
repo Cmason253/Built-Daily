@@ -82,14 +82,25 @@ export const REMINDERS: Record<ReminderKey, ReminderInfo> = {
   },
 };
 
+/** Instant notifications fired by events (see src/server/notify.ts). */
+export type EventKey = "event_new_message" | "event_portal_update" | "event_client_activity";
+export const EVENT_KEYS: EventKey[] = ["event_new_message", "event_portal_update", "event_client_activity"];
+export const EVENT_INFO: Record<EventKey, { name: string; description: string }> = {
+  event_new_message: { name: "New message", description: "When you or a client sends a direct message, the other person gets a push and a short email (at most one email per 30 minutes per conversation)." },
+  event_portal_update: { name: "Plan updated", description: "When you change a client's commitments, goals, program week or shared notes, they get a heads-up (at most one every 2 hours)." },
+  event_client_activity: { name: "Client activity", description: "You get notified when a client asks for a check-in, finishes an assessment, or someone applies on the website." },
+};
+export type RuleKey = ReminderKey | EventKey;
+export const ALL_RULE_KEYS: RuleKey[] = [...REMINDER_KEYS, ...EVENT_KEYS];
+
 export interface RuleState {
-  key: ReminderKey;
+  key: RuleKey;
   enabled: boolean;
   config: { time?: string; hoursBefore?: number };
 }
 
 export interface DueMessage {
-  ruleKey: ReminderKey;
+  ruleKey: RuleKey;
   recipientId: string;
   /** Who it's for, for the admin history and preview label. */
   recipientName: string;
@@ -111,7 +122,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function ruleTime(rule: RuleState): string {
   const t = rule.config.time;
-  return t && TIME_RE.test(t) ? t : (REMINDERS[rule.key].defaultTime ?? "09:00");
+  return t && TIME_RE.test(t) ? t : ((REMINDERS as Record<string, ReminderInfo>)[rule.key]?.defaultTime ?? "09:00");
 }
 
 export function withinQuietHours(now: Date, timeZone: string): boolean {
@@ -136,7 +147,7 @@ function siteLink(base: string, path: string) {
 
 /** Client reminders due at `now`. */
 export function dueClientReminders(rules: RuleState[], clients: ClientInput[], now: Date, siteUrl: string): DueMessage[] {
-  const on = new Map(rules.filter((r) => r.enabled && REMINDERS[r.key]?.audience === "client").map((r) => [r.key, r]));
+  const on = new Map(rules.filter((r) => r.enabled && (REMINDERS as Record<string, ReminderInfo>)[r.key]?.audience === "client").map((r) => [r.key, r]));
   if (on.size === 0) return [];
   const out: DueMessage[] = [];
 
@@ -280,4 +291,26 @@ export function dueMentorBriefing(rule: RuleState | undefined, mentor: MentorInp
 export type DeliveryMode = "off" | "preview" | "live";
 export function parseDeliveryMode(v: unknown): DeliveryMode {
   return v === "live" || v === "off" ? v : "preview";
+}
+
+// ---------------------------------------------------------------------------
+// Instant notifications: who gets what, given the delivery mode
+// ---------------------------------------------------------------------------
+
+export interface Routing {
+  push: boolean;
+  /** Where the email goes: the recipient, the administrator (preview), or nowhere. */
+  email: "recipient" | "admin" | null;
+}
+
+/** Client-bound notifications wait for Live; notifications to the mentor/admin always flow (unless Paused). */
+export function routeNotification(mode: DeliveryMode, audience: "client" | "mentor"): Routing {
+  if (mode === "off") return { push: false, email: null };
+  if (audience === "mentor" || mode === "live") return { push: true, email: "recipient" };
+  return { push: false, email: "admin" };
+}
+
+/** Time bucket for throttling: the same key within `minutes` collapses to one email. */
+export function timeBucket(now: Date, minutes: number): string {
+  return String(Math.floor(now.getTime() / (minutes * 60_000)));
 }

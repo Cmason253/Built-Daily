@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] — Push and email notifications
+
+### Added
+- **Push notifications** for everyone (clients, mentors, admin): turn on per device under Settings (client gear icon; mentor "My schedule"). Works on Android, desktop, and iPhone once BUILT DAILY is added to the home screen. Includes "Send a test".
+- **Instant notifications** (push + short email, never the content): new direct message (both ways; one email per 30 min per conversation, push every time), mentor updated the client's commitments, goals, program week, shared notes or session summary (one per 2 hours), client asked for a check-in, client finished an assessment, new website application or contact message (to the admin).
+- On/off switch for each on the Automations page. Client notifications follow the delivery mode (Preview sends client emails to the admin, push held until Live).
+- "Update emails" switch for every user. App icons as PNG for the home screen and notifications.
+
+### Changed
+- About page: Corey runs the fastest-growing propane distribution company in Washington State.
+
+### Fixed
+- Flaky group chat photo test (re-picking the same file fired no change event).
+
 ## [Unreleased] — Automated reminders
 
 ### Added

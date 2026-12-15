@@ -8,6 +8,7 @@ import { AccessDeniedError } from "@/lib/dal/access";
 import { WEEK_ITEM_KINDS, type ProgramWeek, type WeekItemKind } from "@/lib/domain/types";
 import { getRepository } from "@/lib/repo";
 import { coachGuard, failure, refreshClient, UserFacingError, viewGuard, type ActionResult } from "./shared";
+import { notifyPlanUpdated } from "./notify-events";
 
 const kinds = Object.keys(WEEK_ITEM_KINDS) as [WeekItemKind, ...WeekItemKind[]];
 const nullableText = (max: number) => z.string().trim().max(max).nullable().transform((v) => (v ? v : null));
@@ -78,6 +79,7 @@ export async function saveClientWeek(input: z.input<typeof clientWeekSchema>): P
     await repo.saveEnrollmentWeek({ enrollmentId: enrollment.id, clientId, week: { ...withIds(rest), mentorNotes } });
     await repo.writeAudit({ actorId: viewer.id, action: "program.client_week.update", entityType: "enrollment_week", entityId: String(rest.weekNumber), clientId });
     refreshClient(clientId);
+    notifyPlanUpdated(clientId, viewer.profile.fullName, "program");
     return { ok: true, message: `Week ${rest.weekNumber} saved` };
   } catch (e) {
     return failure(e, "program");

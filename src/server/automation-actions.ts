@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireClient, requireStaff } from "@/lib/auth/viewer";
 import { getAutomationStore } from "@/lib/automations/store";
 import { getNow } from "@/lib/config/env";
-import { REMINDER_KEYS } from "@/lib/domain/reminders";
+import { ALL_RULE_KEYS, type RuleKey } from "@/lib/domain/reminders";
 import { getRepository } from "@/lib/repo";
 import { runAutomations } from "./automations/run";
 import { failure, UserFacingError, type ActionResult } from "./shared";
@@ -33,7 +33,7 @@ export async function setDeliveryMode(mode: "off" | "preview" | "live"): Promise
 }
 
 const ruleSchema = z.object({
-  key: z.enum(REMINDER_KEYS as [string, ...string[]]),
+  key: z.enum(ALL_RULE_KEYS as [string, ...string[]]),
   enabled: z.boolean().optional(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time").optional(),
 });
@@ -43,7 +43,7 @@ export async function updateReminderRule(input: { key: string; enabled?: boolean
     const v = ruleSchema.parse(input);
     if (v.time && (v.time < "07:00" || v.time > "20:59")) throw new UserFacingError("Reminders go out between 7:00 AM and 9:00 PM.");
     const { viewer, store, repo } = await adminContext();
-    await store.updateRule(v.key as (typeof REMINDER_KEYS)[number], { enabled: v.enabled, time: v.time });
+    await store.updateRule(v.key as RuleKey, { enabled: v.enabled, time: v.time });
     await repo.writeAudit({ actorId: viewer.id, action: "automations.rule_updated", entityType: "automation_rules", entityId: null, clientId: null });
     refresh();
     return { ok: true, message: v.enabled === undefined ? "Time saved." : v.enabled ? "Reminder on." : "Reminder off." };

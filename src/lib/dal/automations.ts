@@ -2,12 +2,13 @@ import "server-only";
 import { notFound } from "next/navigation";
 import type { Viewer } from "../auth/viewer";
 import { getAutomationJobStore, getAutomationStore, type AutomationLog } from "../automations/store";
-import { REMINDERS, ruleTime, type DeliveryMode, type ReminderInfo, type RuleState } from "../domain/reminders";
+import { EVENT_INFO, EVENT_KEYS, REMINDERS, ruleTime, type DeliveryMode, type EventKey, type ReminderInfo, type ReminderKey, type RuleState } from "../domain/reminders";
 import { getRepository } from "../repo";
 
 export interface AutomationsView {
   mode: DeliveryMode;
   rules: (RuleState & { info: ReminderInfo; name: string; time: string })[];
+  events: (RuleState & { name: string; description: string })[];
   logs: (AutomationLog & { recipientName: string })[];
   emailConfigured: boolean;
 }
@@ -19,6 +20,9 @@ const NAMES: Record<string, string> = {
   onboarding_reminder: "Finish onboarding",
   weekly_assessment_reminder: "Assessment due",
   mentor_morning_briefing: "Your morning briefing",
+  event_new_message: "New message",
+  event_portal_update: "Plan updated",
+  event_client_activity: "Client activity",
 };
 export const reminderName = (key: string) => NAMES[key] ?? key;
 
@@ -37,7 +41,8 @@ export async function loadAutomations(viewer: Viewer): Promise<AutomationsView> 
   const names = new Map((await Promise.all(ids.map((id) => repo.getProfile(id)))).filter((p) => !!p).map((p) => [p!.id, p!.fullName]));
   return {
     mode,
-    rules: rules.map((r) => ({ ...r, info: REMINDERS[r.key], name: reminderName(r.key), time: ruleTime(r) })),
+    rules: rules.filter((r) => !(EVENT_KEYS as string[]).includes(r.key)).map((r) => ({ ...r, info: REMINDERS[r.key as ReminderKey], name: reminderName(r.key), time: ruleTime(r) })),
+    events: rules.filter((r) => (EVENT_KEYS as string[]).includes(r.key)).map((r) => ({ ...r, ...EVENT_INFO[r.key as EventKey] })),
     logs: logs.map((l) => ({ ...l, recipientName: (l.recipientId && names.get(l.recipientId)) || "Unknown" })),
     emailConfigured: !!key,
   };

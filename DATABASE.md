@@ -28,6 +28,7 @@ Never edit an applied migration; add a new one.
 | `…0021_mentorship_applications` | `submit_mentorship_application` RPC (anon): validated, throttled (1 per email per 24h, 30/hour site-wide); creates a New lead worth the paid-in-full price, a note activity, a high-priority "Call {name}" task and an audit row. Contact-form activities recorded as `note` so inbound messages don't count as "contacted" |
 | `…0022_body_stats` | `client_body_stats` (birth date, height; client writes, their mentor reads). `progress_photos.is_before`. Storage policy: a mentor can download a photo object only while the client shares it. Weigh-ins use `progress_measurements` |
 | `…0023_reminders` | `client_profiles.reminder_emails`. `automation_logs`: status `preview`, `channel`, `subject`. Setting `automations.delivery_mode` (starts `preview`). Reminder channels and default times. `automation_secret()` reads job secrets from Vault, service role only |
+| `…0024_notifications` | `push_subscriptions` (own rows only, https endpoints) and `notification_preferences` (own rows only). Event rules `event_new_message`, `event_portal_update`, `event_client_activity` (on). `automation_secret()` also serves `vapid_private_key` |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

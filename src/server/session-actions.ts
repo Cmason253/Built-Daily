@@ -7,6 +7,7 @@ import { toDateKey } from "@/lib/domain/dates";
 import { draftSessionSummary } from "@/lib/domain/session";
 import { summarizeClient } from "@/lib/domain/summary";
 import { coachGuard, failure, refreshClient, UserFacingError, type ActionResult } from "./shared";
+import { notifyPlanUpdated } from "./notify-events";
 
 const ref = z.object({ clientId: z.uuid(), sessionId: z.uuid() });
 
@@ -114,6 +115,7 @@ export async function approveSummary(input: { clientId: string; sessionId: strin
     await repo.insertNote({ clientId: v.clientId, authorId: viewer.id, visibility: "client", body: `${heading}\n\n${v.draft}`, sessionId: session.id });
     await repo.updateSession(session.id, { summaryDraft: v.draft, summaryApprovedAt: now, summarySentAt: now });
     await repo.writeAudit({ actorId: viewer.id, action: "session.summary_approve", entityType: "coaching_session", entityId: session.id, clientId: v.clientId });
+    notifyPlanUpdated(v.clientId, viewer.profile.fullName, "session summary");
     refreshClient(v.clientId);
     return { ok: true, message: "Summary shared with client" };
   } catch (e) {

@@ -637,7 +637,9 @@ test.describe("community group chat", () => {
     await signIn(page, "Priya");
     await page.goto("/client/community");
     // The file input only reacts once the page has hydrated; retry the pick until the preview appears.
+    // Clear first: re-picking the same file on an input that kept it fires no change event.
     await expect(async () => {
+      await page.getByLabel("Choose photo").setInputFiles([]);
       await page.getByLabel("Choose photo").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
       await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
@@ -984,6 +986,42 @@ test.describe("automations", () => {
     await expect(cp.getByRole("checkbox", { name: "Reminder emails" })).not.toBeChecked();
     await cp.getByRole("checkbox", { name: "Reminder emails" }).click();
     await expect(cp.getByText("Reminder emails on.")).toBeVisible();
+    await other.close();
+  });
+});
+
+test.describe("notifications", () => {
+  test("everyone gets push + update-email settings; admin sees instant notification switches @mobile", async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    await signIn(page, testInfo.project.name === "mobile" ? "Priya" : "Danielle");
+    await page.goto("/client/settings");
+    await expect(page.getByText("Push notifications on this device")).toBeVisible();
+    const email = page.getByRole("checkbox", { name: "Update emails" });
+    await expect(email).toBeChecked();
+    await email.click();
+    await expect(page.getByText("Update emails off.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "Update emails" })).not.toBeChecked();
+    await page.getByRole("checkbox", { name: "Update emails" }).click();
+    await expect(page.getByText("Update emails on.")).toBeVisible();
+
+    // Sending a message still works with notifications wired in (they run after the response).
+    await page.goto("/client/mentor");
+    const box = page.getByRole("textbox").last();
+    await box.fill(`Quick question ${testInfo.project.name}`);
+    await page.getByRole("button", { name: /send/i }).last().click();
+    await expect(page.getByText(/Sent\./)).toBeVisible();
+
+    if (testInfo.project.name === "mobile") return;
+    const other = await page.context().browser()!.newContext();
+    const mp = await other.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto("/mentor/settings");
+    await expect(mp.getByText("Push notifications on this device")).toBeVisible();
+    await mp.goto("/mentor/automations");
+    await expect(mp.getByRole("checkbox", { name: "New message on" })).toBeChecked();
+    await expect(mp.getByRole("checkbox", { name: "Plan updated on" })).toBeChecked();
+    await expect(mp.getByRole("checkbox", { name: "Client activity on" })).toBeChecked();
     await other.close();
   });
 });

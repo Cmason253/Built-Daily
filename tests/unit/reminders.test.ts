@@ -139,3 +139,20 @@ describe("mentor briefing", () => {
     expect(dueMentorBriefing({ ...rule, enabled: false }, mentor, new Date("2026-12-14T15:35:00Z"), SITE)).toBeNull();
   });
 });
+
+describe("instant notification routing", () => {
+  it("client notifications wait for Live; the mentor always gets theirs unless paused", async () => {
+    const { routeNotification } = await import("@/lib/domain/reminders");
+    expect(routeNotification("off", "client")).toEqual({ push: false, email: null });
+    expect(routeNotification("off", "mentor")).toEqual({ push: false, email: null });
+    expect(routeNotification("preview", "client")).toEqual({ push: false, email: "admin" });
+    expect(routeNotification("preview", "mentor")).toEqual({ push: true, email: "recipient" });
+    expect(routeNotification("live", "client")).toEqual({ push: true, email: "recipient" });
+  });
+
+  it("throttle buckets collapse repeats inside the window", async () => {
+    const { timeBucket } = await import("@/lib/domain/reminders");
+    expect(timeBucket(new Date("2026-12-14T17:00:00Z"), 30)).toBe(timeBucket(new Date("2026-12-14T17:29:59Z"), 30));
+    expect(timeBucket(new Date("2026-12-14T17:00:00Z"), 30)).not.toBe(timeBucket(new Date("2026-12-14T17:30:00Z"), 30));
+  });
+});

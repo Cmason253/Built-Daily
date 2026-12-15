@@ -5,6 +5,7 @@ import { AccessDeniedError } from "@/lib/dal/access";
 import { startOfWeek } from "@/lib/domain/dates";
 import { GOAL_CATEGORIES, type GoalCategory } from "@/lib/domain/types";
 import { failure, refreshClient, UserFacingError, viewGuard, type ActionResult } from "./shared";
+import { notifyPlanUpdated } from "./notify-events";
 
 const text = (max: number) => z.string().trim().max(max).nullable().transform((v) => (v ? v : null));
 const categories = Object.keys(GOAL_CATEGORIES) as [GoalCategory, ...GoalCategory[]];
@@ -44,6 +45,7 @@ export async function saveGoal(input: GoalInput): Promise<ActionResult> {
     }
     await repo.writeAudit({ actorId: viewer.id, action: goalId ? "goal.update" : "goal.create", entityType: "goal", entityId: id, clientId });
     refreshClient(clientId);
+    if (viewer.id !== clientId) notifyPlanUpdated(clientId, viewer.profile.fullName, "goals");
     return { ok: true, message: goalId ? "Goal saved" : "Goal added" };
   } catch (e) {
     return failure(e, "goal");
@@ -103,6 +105,7 @@ export async function postGoalUpdate(input: { clientId: string; goalId: string; 
     await repo.addGoalUpdate({ goalId: goal.id, clientId: v.clientId, authorId: viewer.id, kind: v.kind, body: v.body, progressPct: v.kind === "progress" ? v.progressPct : null });
     await repo.writeAudit({ actorId: viewer.id, action: `goal.${v.kind}`, entityType: "goal", entityId: goal.id, clientId: v.clientId });
     refreshClient(v.clientId);
+    if (isCoach) notifyPlanUpdated(v.clientId, viewer.profile.fullName, "goals");
     return { ok: true, message: v.kind === "feedback" ? "Feedback shared" : "Progress updated" };
   } catch (e) {
     return failure(e, "goal");

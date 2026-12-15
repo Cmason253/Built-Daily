@@ -959,4 +959,54 @@ d("Row Level Security", () => {
     });
   });
 
+
+  describe("push subscriptions and notification preferences", () => {
+    const sub = (uid: string, n: number) => [uid, `https://push.example.test/${uid}/${n}`, "p".repeat(20), "a".repeat(16)];
+
+    it("people see and remove only their own devices", async () => {
+      await as(U.client1, async (q) => {
+        await q("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)", sub(U.client1, 1));
+        expect((await q("select * from public.push_subscriptions")).rows).toHaveLength(1);
+        await expect(q("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)", sub(U.client2, 1))).rejects.toThrow(/row-level security/);
+      });
+      for (const uid of [U.mentorA, U.admin, U.client2]) {
+        await as(uid, async (q) => {
+          await q("reset role");
+          await q("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)", sub(U.client1, 2));
+          await q("set local role authenticated");
+          expect((await q("select * from public.push_subscriptions where user_id = $1", [U.client1])).rows).toHaveLength(0);
+          expect((await q("delete from public.push_subscriptions where user_id = $1 returning 1", [U.client1])).rows).toHaveLength(0);
+        });
+      }
+      await as(null, async (q) => {
+        await expect(q("select * from public.push_subscriptions")).rejects.toThrow(/permission denied/);
+      });
+    });
+
+    it("only https push endpoints are accepted", async () => {
+      await as(U.client1, async (q) => {
+        await expect(q("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'http://evil.test/x', $2, $3)", [U.client1, "p".repeat(20), "a".repeat(16)])).rejects.toThrow(/check constraint/);
+      });
+    });
+
+    it("email preferences are private to each person", async () => {
+      await as(U.client1, async (q) => {
+        await q("insert into public.notification_preferences (user_id, email_updates) values ($1, false)", [U.client1]);
+        await expect(q("insert into public.notification_preferences (user_id, email_updates) values ($1, false)", [U.client2])).rejects.toThrow(/row-level security/);
+      });
+      await as(U.mentorA, async (q) => {
+        await q("reset role");
+        await q("insert into public.notification_preferences (user_id, email_updates) values ($1, false)", [U.client1]);
+        await q("set local role authenticated");
+        expect((await q("select * from public.notification_preferences where user_id = $1", [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
+    it("the push signing key is readable by the service role only", async () => {
+      await as(U.admin, async (q) => {
+        await expect(q("select public.automation_secret('vapid_private_key')")).rejects.toThrow(/permission denied/);
+      });
+    });
+  });
+
 });

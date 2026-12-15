@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   description: "Private mentorship for ambitious people. Better is built daily.",
   applicationName: "BUILT DAILY",
   appleWebApp: { capable: true, title: "BUILT DAILY", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/icon-180.png" },
   robots: { index: false, follow: false }, // flip on at public launch (Phase 3)
 };
 

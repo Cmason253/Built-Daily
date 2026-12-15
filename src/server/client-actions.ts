@@ -8,6 +8,7 @@ import { isScheduledOn } from "@/lib/domain/accountability";
 import { addDays, toDateKey } from "@/lib/domain/dates";
 import { getRepository } from "@/lib/repo";
 import type { ActionResult } from "./mentor-actions";
+import { notifyClientActivity, notifyMessageToMentor } from "./notify-events";
 
 function fail(e: unknown): ActionResult {
   if (e instanceof z.ZodError) return { ok: false, error: "Please check your entry and try again." };
@@ -95,6 +96,10 @@ export async function submitEveningCheckin(input: {
       notes: p.notes || null,
       mentorCheckinRequested: p.requestMentor,
     });
+    if (p.requestMentor) {
+      const mentorId = await repo.getMentorIdForClient(viewer.id);
+      if (mentorId) notifyClientActivity(mentorId, viewer.id, viewer.profile.fullName, "checkin_request");
+    }
     refresh();
     return { ok: true, message: p.requestMentor ? "Check-in saved. Your mentor will follow up during working hours." : "Check-in saved. Rest well." };
   } catch (e) {
@@ -110,6 +115,7 @@ export async function sendClientMessage(input: { body: string }): Promise<Action
     const mentorId = await repo.getMentorIdForClient(viewer.id);
     if (!mentorId) return { ok: false, error: "No mentor is assigned yet." };
     await repo.sendMessage({ clientId: viewer.id, mentorId, senderId: viewer.id, body: p.body });
+    notifyMessageToMentor(mentorId, viewer.id, viewer.profile.fullName);
     refresh();
     return { ok: true, message: "Sent. Your mentor replies during working hours." };
   } catch (e) {

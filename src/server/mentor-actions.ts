@@ -8,6 +8,7 @@ import { assertCanCoachClient, AccessDeniedError } from "@/lib/dal/access";
 import { toDateKey } from "@/lib/domain/dates";
 import { snoozeUntil } from "@/lib/domain/priorities";
 import { getRepository } from "@/lib/repo";
+import { notifyMessageToClient, notifyPlanUpdated } from "./notify-events";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -128,6 +129,7 @@ export async function addSessionNote(input: { clientId: string; visibility: stri
     const { viewer, repo } = await guard(p.clientId);
     await repo.insertNote({ clientId: p.clientId, authorId: viewer.id, visibility: p.visibility, body: p.body });
     await repo.writeAudit({ actorId: viewer.id, action: "note.create", entityType: "session_note", entityId: null, clientId: p.clientId });
+    if (p.visibility === "client") notifyPlanUpdated(p.clientId, viewer.profile.fullName, "notes");
     refresh(p.clientId);
     revalidatePath("/client/mentor");
     return { ok: true, message: p.visibility === "private" ? "Private note saved" : "Note shared with client" };
@@ -155,8 +157,8 @@ export async function sendMentorMessage(input: { clientId: string; body: string;
   try {
     const p = z.object({ clientId: uuid, body: z.string().trim().min(1).max(8000), priorityKey: priorityKey.optional() }).parse(input);
     const { viewer, repo } = await guard(p.clientId);
-    // In-app message only. No email/SMS is sent (outbound messaging is feature-flagged off).
     await repo.sendMessage({ clientId: p.clientId, mentorId: viewer.id, senderId: viewer.id, body: p.body });
+    notifyMessageToClient(p.clientId, viewer.profile.fullName);
     await repo.markMessagesRead(p.clientId, "client");
     if (p.priorityKey) {
       await checkKey(p.priorityKey, p.clientId, repo, viewer.id);
@@ -165,7 +167,7 @@ export async function sendMentorMessage(input: { clientId: string; body: string;
     await repo.writeAudit({ actorId: viewer.id, action: "message.send", entityType: "message", entityId: null, clientId: p.clientId });
     refresh(p.clientId);
     revalidatePath("/client/mentor");
-    return { ok: true, message: "Message sent in-app" };
+    return { ok: true, message: "Message sent" };
   } catch (e) {
     return fail(e);
   }

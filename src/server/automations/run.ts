@@ -1,7 +1,7 @@
 import "server-only";
 import { dataMode, env } from "@/lib/config/env";
 import { getAutomationJobStore, type AutomationStore } from "@/lib/automations/store";
-import { dueClientReminders, dueMentorBriefing, type DeliveryMode, type DueMessage } from "@/lib/domain/reminders";
+import { REMINDER_KEYS, dueClientReminders, dueMentorBriefing, type DeliveryMode, type DueMessage } from "@/lib/domain/reminders";
 import { summarizeClient } from "@/lib/domain/summary";
 import { sendEmail } from "@/lib/email/send";
 import { demoRepository } from "@/lib/repo/demo";
@@ -31,7 +31,7 @@ export async function runAutomations(now: Date, store: AutomationStore = getAuto
   const result: RunResult = { mode, due: 0, sent: 0, previewed: 0, skipped: 0, failed: 0, alreadySent: 0 };
   if (mode === "off") return result;
   const rules = await store.listRules();
-  if (!rules.some((r) => r.enabled)) return result;
+  if (!rules.some((r) => r.enabled && (REMINDER_KEYS as string[]).includes(r.key))) return result;
 
   const repo = await jobRepository();
   const ids = await repo.listAllClientIds();

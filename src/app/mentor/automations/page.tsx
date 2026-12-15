@@ -67,6 +67,23 @@ export default async function AutomationsPage() {
       </Card>
 
       <Card>
+        <CardHeader><CardTitle>Instant notifications</CardTitle><CardDescription>Push to their devices plus a short email, the moment something happens. Never includes the message or note itself. Client notifications follow the delivery mode above.</CardDescription></CardHeader>
+        <CardContent>
+          <ul className="divide-y divide-line">
+            {v.events.map((r) => (
+              <li key={r.key} className="flex items-start gap-3 py-3">
+                <RuleToggle ruleKey={r.key} name={r.name} enabled={r.enabled} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{r.name}</p>
+                  <p className="text-xs text-muted">{r.description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader><CardTitle>Recent deliveries</CardTitle></CardHeader>
         <CardContent>
           {v.logs.length === 0 ? (

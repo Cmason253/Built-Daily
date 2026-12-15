@@ -6,6 +6,7 @@ import { applyScheduleChange, isScheduledOn, scheduleChanged } from "@/lib/domai
 import { addDays, type DateKey } from "@/lib/domain/dates";
 import type { HabitSchedule } from "@/lib/domain/types";
 import { coachGuard, failure, refreshClient, UserFacingError, type ActionResult } from "./shared";
+import { notifyPlanUpdated } from "./notify-events";
 
 const dateKey = z.iso.date();
 const optionalText = (max: number) =>
@@ -61,6 +62,7 @@ export async function saveCommitment(input: CommitmentInput): Promise<ActionResu
       const id = await repo.createHabit({ ...fields, clientId: v.clientId, createdBy: viewer.id, startDate: start, daysOfWeek: days, oneTimeDate });
       await repo.writeAudit({ actorId: viewer.id, action: "commitment.create", entityType: "habit", entityId: id, clientId: v.clientId });
       refreshClient(v.clientId);
+      notifyPlanUpdated(v.clientId, viewer.profile.fullName, "commitments");
       return { ok: true, message: "Commitment added" };
     }
 
@@ -77,6 +79,7 @@ export async function saveCommitment(input: CommitmentInput): Promise<ActionResu
     await repo.updateHabit(habit.id, fields, schedules);
     await repo.writeAudit({ actorId: viewer.id, action: "commitment.update", entityType: "habit", entityId: habit.id, clientId: v.clientId });
     refreshClient(v.clientId);
+    notifyPlanUpdated(v.clientId, viewer.profile.fullName, "commitments");
     return { ok: true, message: schedules ? "Saved · new schedule starts today" : "Commitment saved" };
   } catch (e) {
     return failure(e, "commitment");
