@@ -8,7 +8,7 @@ Nothing in this file is done until it is checked off and Corey has given the fin
 | # | Item | Owner | Why it blocks |
 |---|---|---|---|
 | 1 | ✅ Domain: www.built-daily.app (built-daily.app redirects); site, sign-in links and sandbox webhook use it | Done | Email needs a domain you own; a stable public address for clients |
-| 2 | Resend account + domain DNS records; Supabase custom SMTP set to Resend | Corey, then Claude | Supabase's built-in email only reaches project members — a paying client would never get the "set your password" email |
+| 2 | ✅ Email: Resend sends from `BUILT DAILY <hello@built-daily.app>` via Supabase SMTP; all auth emails branded; limit 60/hour; test invite accepted | Done | Clients get their welcome and password emails |
 | 3 | Corey's real admin account (real email, two-factor); demo accounts removed from the live database | Claude, after Corey confirms | Demo data must not mix with real client data. Deletion is permanent |
 | 4 | Legal business name + mailing address added to Terms / Privacy / Health Data pages | Corey → Claude | Required on consumer contracts and the Washington health-data policy |
 | 5 | Attorney review of Terms, Privacy, Consumer Health Data policy and coaching agreement | Corey | Drafts are not legal advice |
