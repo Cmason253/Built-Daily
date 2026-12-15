@@ -1,4 +1,5 @@
 import { ArrowRight, Brain, Compass, Dumbbell } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, SitePhoto } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
@@ -17,20 +18,37 @@ export default function HomePage() {
       <SiteHeader />
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-20 pt-10 md:grid-cols-[1.1fr_0.9fr] md:px-8 md:pt-20">
-          <div className="animate-fade-up">
-            <p className="eyebrow !text-gold">Private mentorship · Founded by Corey Mason</p>
-            <h1 className="display mt-5 text-[2.6rem] leading-[1.02] md:text-[4.1rem]">BECOME THE PERSON YOU&apos;RE CAPABLE OF BEING.</h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted md:text-lg">
-              An exclusive eight-week private mentorship designed to elevate your mindset, physical fitness, discipline and professional life.
-            </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now</Link></Button>
-              <Button asChild variant="outline" size="lg"><Link href="/method">Explore the program <ArrowRight /></Link></Button>
-            </div>
-            <p className="mt-8 font-serif text-xl italic text-gold/90">Better is built daily.</p>
+        <section className="relative overflow-hidden">
+          {/* Full-bleed founder photo: no frame, edges fade into the page so the headline can sit over it. */}
+          <div
+            className="absolute inset-x-0 top-0 h-[34rem] md:inset-y-0 md:left-auto md:right-0 md:h-auto md:w-[62%]"
+            style={{
+              maskImage: "linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, #000 70%, transparent 100%)",
+              maskComposite: "intersect",
+              WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, #000 70%, transparent 100%)",
+              WebkitMaskComposite: "source-in",
+            }}
+          >
+            <Image src="/photos/founder-gym-bw.webp" alt="Corey Mason in the gym, black and white" fill priority sizes="(min-width: 768px) 62vw, 100vw" className="object-cover object-[50%_20%]" />
           </div>
-          <SitePhoto src="/photos/founder-gym-bw.webp" alt="Corey Mason in the gym, black and white" className="aspect-[4/5] w-full" position="50% 25%" priority />
+          <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-24 bg-[linear-gradient(180deg,#0d0d0d_0%,transparent_100%)] md:block" />
+          {/* Phones: darken under the text so it stays readable over the photo. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[linear-gradient(180deg,rgba(13,13,13,0.15)_0%,rgba(13,13,13,0.55)_55%,#0d0d0d_100%)] md:hidden" />
+
+          <div className="relative z-10 mx-auto max-w-6xl px-5 pb-24 pt-[19rem] md:px-8 md:pb-32 md:pt-28">
+            <div className="animate-fade-up max-w-2xl">
+              <p className="eyebrow !text-gold">Private mentorship · Founded by Corey Mason</p>
+              <h1 className="display mt-5 text-[2.6rem] leading-[1.02] drop-shadow-[0_2px_24px_rgba(0,0,0,0.6)] md:text-[4.8rem]">BECOME THE PERSON YOU&apos;RE CAPABLE OF BEING.</h1>
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-muted md:text-lg">
+                An exclusive eight-week private mentorship designed to elevate your mindset, physical fitness, discipline and professional life.
+              </p>
+              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now</Link></Button>
+                <Button asChild variant="outline" size="lg" className="bg-bg/60 backdrop-blur-sm"><Link href="/method">Explore the program <ArrowRight /></Link></Button>
+              </div>
+              <p className="mt-8 font-serif text-xl italic text-gold/90">Better is built daily.</p>
+            </div>
+          </div>
         </section>
 
         <section id="method" className="border-y border-line bg-surface/60">
