@@ -4,6 +4,7 @@
 
 ### Fixed
 - Password-reset, confirmation, sign-in and email-change emails now use one-time token links (`/auth/confirm`), so they work when opened on a different device or browser than the one that requested them.
+- Email links open a "Continue" page and only use the one-time token when tapped, so Outlook Safe Links and other email scanners can no longer use up reset and welcome links.
 - Admins with two-factor who reset their password are asked for their code, then returned to the new-password form.
 
 ## [Unreleased] — Launch pricing

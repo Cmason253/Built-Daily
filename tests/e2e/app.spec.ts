@@ -659,6 +659,13 @@ test.describe("community group chat", () => {
 });
 
 test.describe("public site pages", () => {
+  test("email links wait for a tap, so link scanners can't use them up", async ({ page }) => {
+    await page.goto("/auth/confirm?token_hash=not-a-real-token&type=recovery&next=/auth/update-password");
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page).toHaveURL(/\/login\?link=expired$/);
+  });
+
   test("launch pricing shows the regular price crossed out @mobile", async ({ page }) => {
     for (const path of ["/", "/mentorship", "/enroll"]) {
       await page.goto(path);
