@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EnrollCta, PageIntro, SitePhoto } from "@/components/marketing/site-chrome";
+import { EnrollCta, FadeHero, PageIntro } from "@/components/marketing/site-chrome";
 
 export const metadata: Metadata = {
   title: "About Corey Mason",
@@ -15,12 +15,11 @@ const BELIEFS = [
 export default function AboutPage() {
   return (
     <div>
-      <div className="grid items-center gap-10 md:grid-cols-[1.1fr_0.9fr]">
+      <FadeHero src="/photos/run-waterfront.webp" alt="Corey Mason running along the waterfront with his daughter" position="45% 25%">
         <PageIntro eyebrow="About the founder" title="Corey Mason">
-          <p>Entrepreneur. Operator. Founder of BUILT DAILY.</p>
+          <p>Entrepreneur. Operator. Father. Founder of BUILT DAILY.</p>
         </PageIntro>
-        <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training" className="aspect-[4/5] w-full" position="50% 40%" priority />
-      </div>
+      </FadeHero>
 
       <div className="mt-16 grid gap-12 md:grid-cols-[0.8fr_1.2fr]">
         <p className="font-serif text-2xl italic leading-snug text-gold/90 md:text-3xl">&ldquo;Better is built daily.&rdquo;</p>

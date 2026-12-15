@@ -3,6 +3,7 @@
 ## [Unreleased] — Founder photography
 
 ### Added
+- About page: full-width hero with the waterfront running photo, no frame, text over the image; Mentorship page now uses the training photo.
 - Corey's photos on the home page, About and Mentorship pages (metadata and location data stripped, compressed WebP).
 
 ## [Unreleased] — Email link fix

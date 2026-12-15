@@ -41,7 +41,7 @@ export default function MentorshipPage() {
         <PageIntro eyebrow="Private mentorship" title="Eight weeks. One mentor. Your whole life moving forward.">
           <p>A one-to-one program designed to elevate your mindset, physical fitness, discipline and professional life, built around the responsibilities you already carry.</p>
         </PageIntro>
-        <SitePhoto src="/photos/run-waterfront.webp" alt="Corey Mason running along the waterfront with his child" className="aspect-[4/3] w-full" position="50% 55%" priority />
+        <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="aspect-[4/3] w-full" position="50% 45%" priority />
       </div>
 
       <section className="mt-16 grid gap-6 md:grid-cols-2">

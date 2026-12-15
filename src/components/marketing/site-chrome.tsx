@@ -78,6 +78,29 @@ export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title
   );
 }
 
+/**
+ * Full-width hero with a frameless photo that fades into the page; the text sits over its left edge.
+ * Breaks out of the page container (the site layout clips horizontal overflow).
+ */
+export function FadeHero({ src, alt, position = "center", children }: { src: string; alt: string; position?: string; children: React.ReactNode }) {
+  const mask = "linear-gradient(to right, transparent 0%, #000 32%), linear-gradient(to bottom, #000 72%, transparent 100%)";
+  return (
+    <section className="relative left-1/2 -mt-8 w-screen -translate-x-1/2 overflow-hidden md:-mt-14">
+      <div
+        className="absolute inset-x-0 top-0 h-[30rem] md:inset-y-0 md:left-auto md:right-0 md:h-auto md:w-[62%]"
+        style={{ maskImage: mask, maskComposite: "intersect", WebkitMaskImage: mask, WebkitMaskComposite: "source-in" }}
+      >
+        <Image src={src} alt={alt} fill priority sizes="(min-width: 768px) 62vw, 100vw" className="object-cover" style={{ objectPosition: position }} />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-24 bg-[linear-gradient(180deg,#0d0d0d_0%,transparent_100%)] md:block" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[30rem] bg-[linear-gradient(180deg,rgba(13,13,13,0.1)_0%,rgba(13,13,13,0.5)_55%,#0d0d0d_100%)] md:hidden" />
+      <div className="relative z-10 mx-auto flex max-w-6xl items-center px-5 pb-16 pt-[17rem] md:min-h-[38rem] md:px-8 md:pb-24 md:pt-24">
+        <div className="max-w-xl drop-shadow-[0_2px_24px_rgba(0,0,0,0.6)]">{children}</div>
+      </div>
+    </section>
+  );
+}
+
 /** Real photography: rounded frame, cover crop and the same bottom fade as the placeholders. */
 export function SitePhoto({ src, alt, className, position = "center", priority = false }: { src: string; alt: string; className?: string; position?: string; priority?: boolean }) {
   return (
