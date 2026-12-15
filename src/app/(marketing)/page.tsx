@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader, SitePhoto } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_PROGRAM_WEEKS } from "@/lib/domain/program";
+import { PROGRAM_OUTCOMES } from "@/lib/content/outcomes";
 import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
 
 const PILLARS = [
@@ -71,18 +71,18 @@ export default function HomePage() {
           <div className="grid gap-10 md:grid-cols-[0.8fr_1.2fr]">
             <div>
               <p className="eyebrow">Eight-week private mentorship</p>
-              <h2 className="display mt-3 text-3xl md:text-4xl">Structure. Accountability. Results you can see.</h2>
+              <h2 className="display mt-3 text-3xl md:text-4xl">What you walk away with.</h2>
               <p className="mt-5 text-sm leading-relaxed text-muted">
-                Weekly 45-minute one-on-one sessions, daily commitments across all three pillars, and a mentor who knows exactly where you stand.
+                Weekly 45-minute one-on-one sessions, daily commitments across all three pillars, and a mentor who knows exactly where you stand. Your full eight-week plan is built around you when you enroll.
               </p>
               <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="mt-6 aspect-[4/3] md:mt-8 md:aspect-[4/5]" position="50% 35%" />
             </div>
-            <ol className="grid gap-3 sm:grid-cols-2">
-              {DEFAULT_PROGRAM_WEEKS.map((w) => (
-                <li key={w.weekNumber} className="rounded-xl border border-line bg-card p-5">
-                  <span className="eyebrow !text-gold">Week {w.weekNumber}</span>
-                  <p className="display mt-2">{w.title}</p>
-                  <p className="mt-2 text-xs leading-relaxed text-muted">{w.focusAreas.slice(0, 3).join(" · ")}</p>
+            <ol className="grid gap-3 self-center sm:grid-cols-2">
+              {PROGRAM_OUTCOMES.map((o) => (
+                <li key={o.title} className="rounded-xl border border-line bg-card p-5">
+                  <span className="eyebrow !text-gold">{o.pillar}</span>
+                  <p className="display mt-2">{o.title}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-muted">{o.body}</p>
                 </li>
               ))}
             </ol>

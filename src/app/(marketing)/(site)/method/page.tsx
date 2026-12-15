@@ -1,7 +1,7 @@
 import { Brain, Compass, Dumbbell } from "lucide-react";
 import type { Metadata } from "next";
 import { EnrollCta, PageIntro } from "@/components/marketing/site-chrome";
-import { DEFAULT_PROGRAM_WEEKS } from "@/lib/domain/program";
+import { PROGRAM_OUTCOMES } from "@/lib/content/outcomes";
 
 export const metadata: Metadata = {
   title: "The BUILT DAILY Method",
@@ -80,17 +80,17 @@ export default function MethodPage() {
 
       <section className="mt-20">
         <p className="eyebrow">Eight weeks</p>
-        <h2 className="display mt-3 text-2xl md:text-3xl">From foundation to the future.</h2>
+        <h2 className="display mt-3 text-2xl md:text-3xl">What you build in eight weeks.</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
           A short self-assessment at the start, at week four and at week eight shows you, in your own ratings, how far you&apos;ve come.
-          Every week is customized to you.
+          Every week is customized to you, and your full eight-week plan opens when you enroll.
         </p>
-        <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {DEFAULT_PROGRAM_WEEKS.map((w) => (
-            <li key={w.weekNumber} className="rounded-xl border border-line bg-card p-5">
-              <span className="eyebrow !text-gold">Week {w.weekNumber}</span>
-              <p className="display mt-2">{w.title}</p>
-              <p className="mt-2 text-xs leading-relaxed text-muted">{w.focusAreas.join(" · ")}</p>
+        <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PROGRAM_OUTCOMES.map((o) => (
+            <li key={o.title} className="rounded-xl border border-line bg-card p-5">
+              <span className="eyebrow !text-gold">{o.pillar}</span>
+              <p className="display mt-2">{o.title}</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted">{o.body}</p>
             </li>
           ))}
         </ol>

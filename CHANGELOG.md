@@ -10,6 +10,9 @@
 - Manual "Add lead" for referrals and DMs; website and enrollment leads keep arriving automatically.
 - Seven fictional demo leads (demo mode only). Unit tests for funnel/follow-up/ordering, RLS tests (owner mentor and admin only; other mentors and clients see nothing), browser tests for add/log/move/drag and access.
 
+### Changed
+- Public site shows what clients walk away with (six outcomes across Mind, Body and Purpose) instead of the week-by-week outline. The detailed eight-week plan is only visible to enrolled clients.
+
 ### Fixed
 - iPhone forms: date fields line up with the other fields, form text is 16px on phones so Safari no longer zooms in when a field is tapped, and pop-up forms only scroll up and down.
 - Login after a password reset: the new-password screen now shows the account email (marked as the username), so iPhone/Safari saves the new password to the right account instead of autofilling an old one. Sign-in email is trimmed and lowercased; rate-limit errors say so.
