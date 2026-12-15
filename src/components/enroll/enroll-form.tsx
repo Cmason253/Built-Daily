@@ -164,7 +164,7 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
       <Section n={5} title="Confirm and pay">
         <label className="flex items-start gap-3 text-sm leading-relaxed">
           <Checkbox checked={terms} onCheckedChange={(v) => setTerms(v === true)} aria-label="Accept terms" className="mt-0.5" />
-          <span>I understand BUILT DAILY is non-clinical coaching and personal development, not therapy, medical treatment or an emergency service, and I agree to the Terms of Service and Privacy Policy. In a crisis I&apos;ll call or text 988, or call 911.</span>
+          <span>I understand BUILT DAILY is non-clinical coaching and personal development, not therapy, medical treatment or an emergency service, and I agree to the <a href="/terms" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} className="text-fg underline underline-offset-4">Terms of Service</a> (including the <a href="/terms#refunds" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} className="text-fg underline underline-offset-4">refund terms</a>), the <a href="/privacy" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} className="text-fg underline underline-offset-4">Privacy Policy</a> and the <a href="/consumer-health-data" target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} className="text-fg underline underline-offset-4">Consumer Health Data Privacy Policy</a>. In a crisis I&apos;ll call or text 988, or call 911.</span>
         </label>
         {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{error}</p>}
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending || !planId || !terms}>

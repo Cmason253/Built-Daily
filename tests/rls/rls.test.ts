@@ -729,4 +729,44 @@ d("Row Level Security", () => {
       expect(await as(U.client1, async (q) => (await q("select public.community_unread_count() n")).rows[0].n)).toBeGreaterThanOrEqual(0);
     });
   });
+  describe("public contact form", () => {
+    type Q = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+    /** Run one statement that may fail without aborting the surrounding transaction. */
+    const tryQ = async (q: Q, sql: string, params?: unknown[]) => {
+      await q("savepoint t");
+      try { const r = await q(sql, params); await q("release savepoint t"); return r; }
+      catch (e) { await q("rollback to savepoint t"); throw e; }
+    };
+    const send = (q: Q, email: string, msg = "Interested in the mentorship, have a few questions.") =>
+      tryQ(q, "select public.submit_contact_message($1, $2, $3, $4, $5)", ["Visitor Example", email, "(206) 555-0100", "mentorship", msg]);
+
+    it("a signed-out visitor can send a message: it becomes a lead and an admin task, nothing else is exposed", async () => {
+      await as(null, async (q) => {
+        await send(q, "Visitor@Example.test");
+        await expect(tryQ(q, "select * from public.leads")).rejects.toThrow(/permission denied/);
+        await expect(tryQ(q, "select * from public.mentor_tasks")).rejects.toThrow(/permission denied/);
+        await q("reset role");
+        const lead = (await q("select * from public.leads where email = 'visitor@example.test'")).rows;
+        expect(lead).toHaveLength(1);
+        expect(lead[0]).toMatchObject({ stage: "new_lead", referral_source: "Website contact form" });
+        const task = (await q("select * from public.mentor_tasks where title like 'Reply to Visitor Example%'")).rows;
+        expect(task).toHaveLength(1);
+        expect(task[0].mentor_id).toBe(U.admin);
+        expect(task[0].notes).toContain("Interested in the mentorship");
+        const audit = (await q("select metadata from public.audit_logs where action = 'contact.submitted' order by id desc limit 1")).rows[0];
+        expect(JSON.stringify(audit.metadata)).not.toContain("Interested");
+      });
+    });
+
+    it("validates input and throttles repeats", async () => {
+      await as(null, async (q) => {
+        await expect(send(q, "not-an-email")).rejects.toThrow(/valid email/);
+        await expect(send(q, "ok@example.test", "short")).rejects.toThrow(/10 to 2,000/);
+        await expect(tryQ(q, "select public.submit_contact_message('A', 'a@example.test', null, 'spam', 'A long enough message here')")).rejects.toThrow(/choose a topic/);
+        await expect(tryQ(q, "select public.submit_contact_message('A', 'a@example.test', 'call me<script>', 'other', 'A long enough message here')")).rejects.toThrow(/phone/);
+        await send(q, "repeat@example.test");
+        await expect(send(q, "REPEAT@example.test")).rejects.toThrow(/already have your message/);
+      });
+    });
+  });
 });

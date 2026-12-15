@@ -1,6 +1,6 @@
 import { ArrowRight, Brain, Compass, Dumbbell } from "lucide-react";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { PhotoPlaceholder, SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_PROGRAM_WEEKS } from "@/lib/domain/program";
 
@@ -10,30 +10,10 @@ const PILLARS = [
   { icon: Compass, name: "Purpose", line: "Build your career, business and personal direction." },
 ];
 
-/** Cinematic photography placeholder — replace with the founder's own photography. */
-function PhotoPlaceholder({ label, className }: { label: string; className?: string }) {
-  return (
-    <div className={`relative overflow-hidden rounded-[20px] border border-line ${className ?? ""}`} role="img" aria-label={label} data-photo-placeholder>
-      <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_70%_20%,#3a3226_0%,#171513_45%,#0b0b0b_100%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_55%,#0d0d0d_100%)]" />
-      <div className="absolute -right-10 top-10 h-[70%] w-[55%] rounded-full bg-gold/10 blur-3xl" />
-      <span className="absolute bottom-4 left-4 text-[0.6rem] uppercase tracking-[0.3em] text-subtle">{label}</span>
-    </div>
-  );
-}
-
 export default function HomePage() {
   return (
     <div className="grain min-h-dvh">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
-        <Logo />
-        <nav className="flex items-center gap-1 text-sm md:gap-4">
-          <a href="#method" className="hidden px-2 py-1 text-muted hover:text-fg md:inline">The Method</a>
-          <a href="#program" className="hidden px-2 py-1 text-muted hover:text-fg md:inline">The Program</a>
-          <Button asChild variant="outline" size="sm"><Link href="/login">Client login</Link></Button>
-          <Button asChild variant="primary" size="sm" className="hidden sm:inline-flex"><Link href="/enroll">Enroll</Link></Button>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-20 pt-10 md:grid-cols-[1.1fr_0.9fr] md:px-8 md:pt-20">
@@ -45,7 +25,7 @@ export default function HomePage() {
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now</Link></Button>
-              <Button asChild variant="outline" size="lg"><a href="#program">Explore the program <ArrowRight /></a></Button>
+              <Button asChild variant="outline" size="lg"><Link href="/method">Explore the program <ArrowRight /></Link></Button>
             </div>
             <p className="mt-8 font-serif text-xl italic text-gold/90">Better is built daily.</p>
           </div>
@@ -107,16 +87,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-6xl px-5 py-10 text-xs leading-relaxed text-subtle md:px-8">
-        <div className="flex flex-col justify-between gap-6 md:flex-row">
-          <Logo showTagline />
-          <p className="max-w-xl md:text-right">
-            BUILT DAILY provides non-clinical coaching and personal development. It is not psychotherapy, medical treatment, or an emergency service.
-            In a crisis, call or text <strong className="text-muted">988</strong> (Suicide &amp; Crisis Lifeline, US) or call <strong className="text-muted">911</strong>.
-          </p>
-        </div>
-        <p className="mt-8">© {new Date().getFullYear()} BUILT DAILY</p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

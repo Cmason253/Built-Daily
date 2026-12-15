@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — Public site: legal and About pages
+
+### Added
+- Public pages: About Corey Mason, Our Philosophy, The BUILT DAILY Method, Private Mentorship (with pricing), FAQ, Contact.
+- Legal pages: Terms of Service (including refund terms and group chat rules), Privacy Policy, and a Consumer Health Data Privacy Policy for Washington's My Health My Data Act. DRAFT wording, pending attorney review.
+- Shared site header (with mobile menu) and footer (program, company and legal links, crisis notice) on every public page, including enrollment.
+- Contact form: validated, honeypot, rate-limited per IP and throttled in the database; each message becomes a CRM lead and a high-priority task for the administrator. Message text is never logged.
+- Enrollment terms checkbox now links to the Terms, refund terms, Privacy Policy and Consumer Health Data Privacy Policy.
+- Mentor task list shows task notes (contact messages, enrollment details).
+- Migration 18 (see DATABASE.md).
+
 ## [Unreleased] — Community group chat
 
 ### Added

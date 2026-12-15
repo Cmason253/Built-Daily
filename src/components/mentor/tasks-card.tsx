@@ -70,6 +70,7 @@ function TaskRow({ task, clientName }: { task: MentorTask; clientName?: string }
         onCheckedChange={() => run(() => setTaskCompleted({ taskId: task.id, completed: true }), { undo: () => setTaskCompleted({ taskId: task.id, completed: false }) })} />
       <div className="min-w-0 flex-1">
         <p className="text-sm">{task.title}</p>
+        {task.notes && <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-xs leading-relaxed text-muted">{task.notes}</p>}
         <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
           {clientName && <span>{clientName}</span>}
           {task.dueDate && <span>Due {formatDateKey(task.dueDate, { weekday: "short", month: "short", day: "numeric" })}</span>}

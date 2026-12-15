@@ -657,3 +657,84 @@ test.describe("community group chat", () => {
     expect(res.status()).toBe(404);
   });
 });
+
+test.describe("public site pages", () => {
+  test("every public page loads with the crisis notice and legal links in the footer @mobile", async ({ page }) => {
+    const pages: [string, RegExp][] = [
+      ["/about", /Corey Mason/], ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],
+      ["/mentorship", /Eight weeks\. One mentor/], ["/faq", /Questions, answered/], ["/contact", /Let's talk/],
+      ["/terms", /Terms of Service/], ["/privacy", /Privacy Policy/], ["/consumer-health-data", /Consumer Health Data Privacy Policy/],
+    ];
+    for (const [path, h1] of pages) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
+      const footer = page.getByRole("contentinfo");
+      await expect(footer.getByText(/call or text/)).toBeVisible();
+      await expect(footer.getByRole("link", { name: "Consumer Health Data Privacy Policy" })).toBeVisible();
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, `${path} fits the screen`).toBeLessThanOrEqual(page.viewportSize()!.width);
+    }
+  });
+
+  test("home page navigation reaches the method and the legal pages", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: /Explore the program/ }).click();
+    await expect(page).toHaveURL(/\/method$/);
+    await page.getByRole("contentinfo").getByRole("link", { name: "Terms of Service" }).click();
+    await expect(page.getByRole("heading", { name: "7. Cancellations and refunds" })).toBeVisible();
+    await page.getByRole("link", { name: "Privacy Policy" }).first().click();
+    await expect(page).toHaveURL(/\/privacy$/);
+  });
+
+  test("FAQ answers open on tap @mobile", async ({ page }) => {
+    await page.goto("/faq");
+    const answer = page.getByText(/no streaks to lose/i);
+    await expect(answer).toBeHidden();
+    await page.getByText("What if I miss a day?").click();
+    await expect(answer).toBeVisible();
+  });
+
+  test("enrollment terms link to the policies without ticking the box", async ({ page, context }) => {
+    await page.goto("/enroll");
+    const box = page.getByRole("checkbox", { name: "Accept terms" });
+    const [tab] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "refund terms" }).click()]);
+    await tab.waitForLoadState();
+    expect(tab.url()).toMatch(/\/terms#refunds$/);
+    await tab.close();
+    await expect(box).not.toBeChecked();
+  });
+
+  test("contact form: validation, then the message reaches the mentor's task list @mobile", async ({ page }) => {
+    await page.goto("/contact?topic=mentorship");
+    await expect(page.getByLabel("Topic")).toHaveValue("mentorship");
+    const email = `visitor.${Date.now()}@demo.builtdaily.test`;
+    await page.getByLabel("Name").fill("Riley Fictional");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Message").fill("Too short");
+    await page.getByRole("button", { name: "Send message" }).click();
+    // The browser blocks a too-short message before it is sent.
+    expect(await page.getByLabel("Message").evaluate((el: HTMLTextAreaElement) => el.validity.valid)).toBe(false);
+    await expect(page.getByRole("heading", { name: "Message sent." })).toHaveCount(0);
+
+    await page.getByLabel("Message").fill("Do the weekly calls work for someone on Pacific time with early site starts?");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByRole("heading", { name: "Message sent." })).toBeVisible();
+
+    // Same address again within 10 minutes is politely refused.
+    await page.getByRole("button", { name: "Send another message" }).click();
+    await page.getByLabel("Name").fill("Riley Fictional");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Topic").selectOption("other");
+    await page.getByLabel("Message").fill("Following up on my earlier message about call times.");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: /already have your message/ })).toBeVisible();
+
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await expect(mp.getByText("Reply to Riley Fictional (website, mentorship)").first()).toBeVisible();
+    await expect(mp.getByText(/Pacific time with early site starts/).first()).toBeVisible();
+    await mentor.close();
+  });
+});

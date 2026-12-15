@@ -26,7 +26,9 @@
 - [x] Public self-serve enrollment: application form, Stripe Checkout (test mode), verified webhooks, fixed installments, automatic account + program provisioning, onboarding pre-fill
 - [ ] Stripe test-mode keys + webhook configured on Vercel (needs Corey)
 - [ ] Custom SMTP (Resend) so invite emails reach clients (Supabase's built-in email only reaches project members)
-- [ ] Terms of Service, Privacy Policy and refund policy pages (attorney review before live payments)
+- [x] Terms of Service, Privacy Policy, Consumer Health Data Privacy Policy, refund terms (drafts)
+- [ ] Attorney review of the legal pages, legal entity name and mailing address (needs Corey)
+- [x] Marketing pages: About, Philosophy, Method, Mentorship, FAQ, Contact (form → CRM lead + admin task)
 
 Remaining: marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,
 discovery session workspace, Stripe Checkout (test mode) + verified webhooks + installment stop logic,
