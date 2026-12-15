@@ -57,6 +57,7 @@ export const TERMS: LegalDoc = {
       "Payments are processed by Stripe. BUILT DAILY never sees or stores your full card number. By choosing an installment plan you authorize us to charge your payment method on the schedule shown at checkout. Installment plans stop automatically after the agreed number of payments.",
       "If a payment fails we will let you know and may pause coaching until it is resolved. Promotional prices apply only as stated in the offer.",
     ] },
+    // Refund terms approved by Corey on 2026-12-15 (business decision); wording still pending attorney review.
     { id: "refunds", heading: "7. Cancellations and refunds", body: [
       [
         "Change of mind: if you cancel within 7 days of your first payment and before your first mentorship session, you get a full refund.",
