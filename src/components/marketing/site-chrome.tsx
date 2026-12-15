@@ -1,8 +1,8 @@
-import { Menu } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { MobileMenu } from "./mobile-menu";
 
 export const SITE_NAV = [
   { href: "/method", label: "The Method" },
@@ -13,26 +13,19 @@ export const SITE_NAV = [
 
 export function SiteHeader() {
   return (
-    <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
-      <Link href="/" aria-label="BUILT DAILY home"><Logo /></Link>
-      <nav aria-label="Main" className="flex items-center gap-1 text-sm md:gap-3">
-        {SITE_NAV.map((l) => (
-          <Link key={l.href} href={l.href} className="hidden px-2 py-1 text-muted hover:text-fg lg:inline">{l.label}</Link>
-        ))}
-        <Button asChild variant="outline" size="sm"><Link href="/login">Client login</Link></Button>
-        <Button asChild variant="primary" size="sm" className="hidden sm:inline-flex"><Link href="/enroll">Enroll</Link></Button>
-        <details className="group lg:hidden">
-          <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-muted hover:text-fg [&::-webkit-details-marker]:hidden" aria-label="Menu">
-            <Menu className="size-5" />
-          </summary>
-          <div className="absolute inset-x-5 top-full z-40 mt-1 rounded-2xl border border-line bg-card p-2 shadow-2xl md:inset-x-8">
-            {[...SITE_NAV, { href: "/contact", label: "Contact" }, { href: "/enroll", label: "Enroll now" }].map((l) => (
-              <Link key={l.href} href={l.href} className="block rounded-lg px-4 py-3 text-sm hover:bg-surface">{l.label}</Link>
-            ))}
-          </div>
-        </details>
-      </nav>
-    </header>
+    <div className="sticky top-0 z-50 border-b border-line/60 bg-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
+      <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-3 md:px-8 md:py-4">
+        <Link href="/" aria-label="BUILT DAILY home"><Logo /></Link>
+        <nav aria-label="Main" className="flex items-center gap-1 text-sm md:gap-3">
+          {SITE_NAV.map((l) => (
+            <Link key={l.href} href={l.href} className="hidden px-2 py-1 text-muted hover:text-fg lg:inline">{l.label}</Link>
+          ))}
+          <Button asChild variant="outline" size="sm"><Link href="/login">Client login</Link></Button>
+          <Button asChild variant="primary" size="sm" className="hidden sm:inline-flex"><Link href="/enroll">Enroll</Link></Button>
+          <MobileMenu links={[...SITE_NAV, { href: "/contact", label: "Contact" }, { href: "/enroll", label: "Enroll now" }]} />
+        </nav>
+      </header>
+    </div>
   );
 }
 

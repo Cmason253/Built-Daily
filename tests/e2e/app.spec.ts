@@ -939,3 +939,34 @@ test.describe("financial dashboard", () => {
     await other.close();
   });
 });
+
+test.describe("site header", () => {
+  test("stays at the top while scrolling; the menu closes on a tap outside, Escape or a link @mobile", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "phone menu");
+    await page.goto("/");
+    await page.mouse.wheel(0, 2500);
+    await expect(async () => {
+      const top = await page.getByRole("link", { name: "BUILT DAILY home" }).boundingBox();
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      expect(top!.y).toBeLessThan(40);
+    }).toPass({ timeout: 5_000 });
+
+    const menu = page.getByRole("button", { name: "Menu" });
+    await expect(async () => {
+      await menu.click();
+      await expect(page.getByRole("link", { name: "Contact" }).first()).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    await page.mouse.click(200, 700); // outside the menu
+    await expect(page.locator("#site-menu")).toHaveCount(0);
+
+    await menu.click();
+    await expect(page.locator("#site-menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#site-menu")).toHaveCount(0);
+
+    await menu.click();
+    await page.locator("#site-menu").getByRole("link", { name: "FAQ" }).click();
+    await expect(page).toHaveURL(/\/faq$/);
+    await expect(page.locator("#site-menu")).toHaveCount(0);
+  });
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] — Site header
+
+### Changed
+- Public site header stays pinned to the top while scrolling (translucent, blurred background).
+- Phone menu closes when you tap outside it, press Escape, choose a link or change page.
+
 ## [Unreleased] — Financial dashboard
 
 ### Added
