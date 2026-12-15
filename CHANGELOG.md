@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] — Founder photography
+
+### Added
+- Corey's photos on the home page, About and Mentorship pages (metadata and location data stripped, compressed WebP).
+
 ## [Unreleased] — Email link fix
 
 ### Fixed

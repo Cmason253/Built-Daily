@@ -1,4 +1,5 @@
 import { Menu } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,16 @@ export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title
       <p className="eyebrow !text-gold">{eyebrow}</p>
       <h1 className="display mt-4 text-[2.2rem] leading-[1.05] md:text-[3.2rem]">{title}</h1>
       {children && <div className="mt-5 text-base leading-relaxed text-muted md:text-lg">{children}</div>}
+    </div>
+  );
+}
+
+/** Real photography: rounded frame, cover crop and the same bottom fade as the placeholders. */
+export function SitePhoto({ src, alt, className, position = "center", priority = false }: { src: string; alt: string; className?: string; position?: string; priority?: boolean }) {
+  return (
+    <div className={`relative overflow-hidden rounded-[20px] border border-line bg-card ${className ?? ""}`}>
+      <Image src={src} alt={alt} fill priority={priority} sizes="(min-width: 768px) 45vw, 100vw" className="object-cover" style={{ objectPosition: position }} />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_65%,rgba(13,13,13,0.55)_100%)]" />
     </div>
   );
 }

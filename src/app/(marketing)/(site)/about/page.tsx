@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EnrollCta, PageIntro, PhotoPlaceholder } from "@/components/marketing/site-chrome";
+import { EnrollCta, PageIntro, SitePhoto } from "@/components/marketing/site-chrome";
 
 export const metadata: Metadata = {
   title: "About Corey Mason",
@@ -19,7 +19,7 @@ export default function AboutPage() {
         <PageIntro eyebrow="About the founder" title="Corey Mason">
           <p>Entrepreneur. Operator. Founder of BUILT DAILY.</p>
         </PageIntro>
-        <PhotoPlaceholder label="Portrait of Corey Mason" className="aspect-[4/5] w-full" />
+        <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training" className="aspect-[4/5] w-full" position="50% 40%" priority />
       </div>
 
       <div className="mt-16 grid gap-12 md:grid-cols-[0.8fr_1.2fr]">

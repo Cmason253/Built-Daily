@@ -1,6 +1,6 @@
 import { ArrowRight, Brain, Compass, Dumbbell } from "lucide-react";
 import Link from "next/link";
-import { PhotoPlaceholder, SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
+import { SiteFooter, SiteHeader, SitePhoto } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_PROGRAM_WEEKS } from "@/lib/domain/program";
 import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
@@ -30,7 +30,7 @@ export default function HomePage() {
             </div>
             <p className="mt-8 font-serif text-xl italic text-gold/90">Better is built daily.</p>
           </div>
-          <PhotoPlaceholder label="Founder photography" className="aspect-[4/5] w-full" />
+          <SitePhoto src="/photos/founder-gym-bw.webp" alt="Corey Mason in the gym, black and white" className="aspect-[4/5] w-full" position="50% 25%" priority />
         </section>
 
         <section id="method" className="border-y border-line bg-surface/60">
@@ -57,7 +57,7 @@ export default function HomePage() {
               <p className="mt-5 text-sm leading-relaxed text-muted">
                 Weekly 45-minute one-on-one sessions, daily commitments across all three pillars, and a mentor who knows exactly where you stand.
               </p>
-              <PhotoPlaceholder label="Training photography" className="mt-8 hidden aspect-[4/3] md:block" />
+              <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="mt-8 hidden aspect-[4/5] md:block" position="50% 40%" />
             </div>
             <ol className="grid gap-3 sm:grid-cols-2">
               {DEFAULT_PROGRAM_WEEKS.map((w) => (
