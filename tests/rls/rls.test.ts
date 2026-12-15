@@ -769,6 +769,57 @@ d("Row Level Security", () => {
       });
     });
   });
+  describe("apply for mentorship", () => {
+    type Q = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+    const tryQ = async (q: Q, sql: string, params?: unknown[]) => {
+      await q("savepoint t");
+      try { const r = await q(sql, params); await q("release savepoint t"); return r; }
+      catch (e) { await q("rollback to savepoint t"); throw e; }
+    };
+    const apply = (q: Q, email: string, over: Partial<Record<"phone" | "goal" | "time", string>> = {}) =>
+      tryQ(q, "select public.submit_mentorship_application($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        ["Applicant Example", email, over.phone ?? "(206) 555-0142", "Contractor", true, over.goal ?? "Get consistent with training and run my crew better.", "Long days", "Instagram", over.time ?? "morning"]);
+
+    it("a signed-out visitor can apply: lead valued at the paid-in-full price, follow-up today, call task; no table access", async () => {
+      await as(null, async (q) => {
+        await apply(q, "Applicant@Example.test");
+        await expect(tryQ(q, "select * from public.leads")).rejects.toThrow(/permission denied/);
+        await q("reset role");
+        const lead = (await q("select * from public.leads where email = 'applicant@example.test'")).rows;
+        expect(lead).toHaveLength(1);
+        const paidInFull = (await q("select min(pp.total_amount_cents) v from public.payment_plans pp join public.products p on p.id = pp.product_id where p.kind = 'mentorship' and pp.kind = 'one_time' and pp.is_active and not pp.is_custom")).rows[0].v;
+        expect(lead[0]).toMatchObject({ stage: "new_lead", referral_source: "Website application", occupation: "Contractor", is_business_owner: true, estimated_value_cents: paidInFull, owner_id: U.admin });
+        expect(lead[0].next_follow_up_on).not.toBeNull();
+        const act = (await q("select kind, actor_id from public.lead_activities where lead_id = $1", [lead[0].id])).rows;
+        expect(act).toEqual([{ kind: "note", actor_id: null }]);
+        const task = (await q("select mentor_id, priority from public.mentor_tasks where title = 'Call Applicant Example (mentorship application)'")).rows;
+        expect(task).toEqual([{ mentor_id: U.admin, priority: "high" }]);
+        const audit = (await q("select metadata from public.audit_logs where action = 'application.submitted' order by id desc limit 1")).rows[0];
+        expect(JSON.stringify(audit.metadata)).not.toContain("crew");
+      });
+    });
+
+    it("validates input and allows one application per email per day", async () => {
+      await as(null, async (q) => {
+        await expect(apply(q, "nope")).rejects.toThrow(/valid email/);
+        await expect(apply(q, "a@example.test", { phone: "" })).rejects.toThrow(/phone number/);
+        await expect(apply(q, "a@example.test", { goal: "hi" })).rejects.toThrow(/main goal/);
+        await expect(apply(q, "a@example.test", { time: "midnight" })).rejects.toThrow(/best time/);
+        await apply(q, "again@example.test");
+        await expect(apply(q, "AGAIN@example.test")).rejects.toThrow(/already have your application/);
+      });
+    });
+
+    it("contact messages are logged as inbound notes, not outreach", async () => {
+      await as(null, async (q) => {
+        await tryQ(q, "select public.submit_contact_message('Note Person', 'note@example.test', null, 'other', 'A long enough message here')");
+        await q("reset role");
+        const kinds = (await q("select a.kind from public.lead_activities a join public.leads l on l.id = a.lead_id where l.email = 'note@example.test'")).rows;
+        expect(kinds).toEqual([{ kind: "note" }]);
+      });
+    });
+  });
+
   describe("sales pipeline (CRM)", () => {
     const L = "30000000-0000-4000-8000-0000000000a1";
     const seedLead = (q: (sql: string, p?: unknown[]) => Promise<unknown>) =>

@@ -813,3 +813,35 @@ test.describe("sales pipeline", () => {
     await expect(page.getByRole("heading", { name: "Lead not found" })).toBeVisible();
   });
 });
+
+test.describe("apply for mentorship", () => {
+  test("visitor applies without paying; the lead lands in the pipeline with a call task @mobile", async ({ page }, testInfo) => {
+    const name = `Casey ${testInfo.project.name === "mobile" ? "Mobile" : "Desktop"} ${Date.now() % 100000}`;
+    await page.goto("/");
+    await page.getByRole("link", { name: "Talk to Corey first" }).first().click();
+    await expect(page.getByRole("heading", { name: "Talk to Corey first." })).toBeVisible();
+
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Email", { exact: true }).fill(`casey.${Date.now()}@demo.builtdaily.test`);
+    await page.getByLabel("Phone", { exact: true }).fill("(206) 555-0199");
+    await page.getByLabel("Best time to call").selectOption("afternoon");
+    await page.getByLabel(/What do you do/).fill("Restaurant owner");
+    await page.getByLabel(/main thing you want to change/).fill("Get my evenings back and train three times a week.");
+    await page.getByRole("button", { name: "Request a call" }).click();
+    // Consent is required before anything is sent.
+    await expect(page.getByRole("heading", { name: "Application received." })).toHaveCount(0);
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Request a call" }).click();
+    await expect(page.getByRole("heading", { name: "Application received." })).toBeVisible();
+
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await expect(mp.getByText(`Call ${name} (mentorship application)`).first()).toBeVisible();
+    await mp.goto("/mentor/pipeline");
+    await expect(mp.getByRole("region", { name: "Follow-ups due" }).getByText(name)).toBeVisible();
+    await mp.getByRole("region", { name: "New lead" }).getByRole("link", { name }).click();
+    await expect(mp.getByText("Restaurant owner · via Website application · $800")).toBeVisible();
+    await mentor.close();
+  });
+});

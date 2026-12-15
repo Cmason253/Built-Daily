@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — Apply for mentorship
+
+### Added
+- **Apply page** (`/apply`, "Talk to Corey first"): a one-minute form for people not ready to pay. Each application becomes a New lead worth $800 with a follow-up due today and a high-priority "Call {name}" task. Linked from the home page, every Enroll section and the footer.
+
+### Fixed
+- Conversion funnel: website contact messages no longer count as "contacted"; only outreach someone on the team logged does.
+
 ## [Unreleased] — Sales pipeline (CRM)
 
 ### Added

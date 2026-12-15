@@ -25,6 +25,7 @@ Never edit an applied migration; add a new one.
 | `…0018_contact_form` | Public contact form. `submit_contact_message(name, email, phone, topic, message)` (security definer; the only thing signed-out visitors can call): validates every field, throttles one message per address per 10 minutes and 30 per hour site-wide, creates a `leads` row (stage `new_lead`, source "Website contact form"), a `lead_activities` row, and a high-priority `mentor_tasks` row for the administrator. Audit log records the topic only, never the message |
 | `…0019_payment_alerts` | `flag_payment_issue(kind, reference, title, notes)` (service role only, called by the verified Stripe webhook): one high-priority administrator task per Stripe dispute, early fraud warning or failed delayed payment; deduplicated through the audit log |
 | `…0020_launch_pricing` | Data only: mentorship plans set to launch pricing ($800 in full, 2 × $420, 8 × $110). Existing payments unchanged |
+| `…0021_mentorship_applications` | `submit_mentorship_application` RPC (anon): validated, throttled (1 per email per 24h, 30/hour site-wide); creates a New lead worth the paid-in-full price, a note activity, a high-priority "Call {name}" task and an audit row. Contact-form activities recorded as `note` so inbound messages don't count as "contacted" |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

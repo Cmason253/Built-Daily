@@ -109,7 +109,11 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-            <Button asChild variant="primary" size="lg" className="mt-9"><Link href="/enroll">Enroll now <ArrowRight /></Link></Button>
+            <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now <ArrowRight /></Link></Button>
+              <Button asChild variant="outline" size="lg"><Link href="/apply">Talk to Corey first</Link></Button>
+            </div>
+            <p className="mt-3 text-xs text-subtle">Not ready to pay? Apply in a minute and Corey will call you.</p>
           </div>
         </section>
       </main>

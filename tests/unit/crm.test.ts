@@ -33,6 +33,10 @@ describe("CRM funnel", () => {
     expect(computeFunnel([lead("a")], [act("a", "call")]).contacted).toBe(1);
   });
 
+  it("an inbound message recorded by the system (no actor) doesn't count as contacted", () => {
+    expect(computeFunnel([lead("a")], [{ ...act("a", "email"), actorId: null }]).contacted).toBe(0);
+  });
+
   it("a converted client counts as enrolled even if the stage was changed later", () => {
     expect(computeFunnel([lead("a", { stage: "follow_up_required", convertedClientId: "c1" })], []).enrolled).toBe(1);
   });

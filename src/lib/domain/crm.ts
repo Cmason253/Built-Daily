@@ -77,7 +77,8 @@ function furthestRank(lead: Lead, activities: LeadActivity[]): number {
       const to = a.summary.split("→")[1]?.trim();
       const stage = LEAD_STAGES.find((s) => s.label === to)?.key;
       if (stage && RANK[stage] !== undefined) best = Math.max(best, RANK[stage]!);
-    } else if (a.kind === "call" || a.kind === "email" || a.kind === "sms" || a.kind === "meeting") {
+    } else if (a.actorId && (a.kind === "call" || a.kind === "email" || a.kind === "sms" || a.kind === "meeting")) {
+      // Only outreach someone on the team logged; system-recorded inbound messages don't count.
       best = Math.max(best, RANK.contacted!);
     }
   }
