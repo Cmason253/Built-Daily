@@ -9,7 +9,7 @@ Nothing in this file is done until it is checked off and Corey has given the fin
 |---|---|---|---|
 | 1 | ✅ Domain: www.built-daily.app (built-daily.app redirects); site, sign-in links and sandbox webhook use it | Done | Email needs a domain you own; a stable public address for clients |
 | 2 | ✅ Email: Resend sends from `BUILT DAILY <hello@built-daily.app>` via Supabase SMTP; all auth emails branded; limit 60/hour; test invite accepted | Done | Clients get their welcome and password emails |
-| 3 | 🟡 Admin account moved to Corey's real email (super admin + mentor, two-factor kept, demo password retired). Demo client accounts still to delete after Corey confirms he can sign in | Claude, after Corey confirms | Demo data must not mix with real client data. Deletion is permanent |
+| 3 | ✅ Admin account on Corey's real email (super admin + mentor, two-factor). All demo accounts and their data deleted from the live database (2026-12-15) | Done | Demo data must not mix with real client data |
 | 4 | Legal business name + mailing address added to Terms / Privacy / Health Data pages | Corey → Claude | Required on consumer contracts and the Washington health-data policy |
 | 5 | Attorney review of Terms, Privacy, Consumer Health Data policy and coaching agreement | Corey | Drafts are not legal advice |
 | 6 | Stripe live activation: business details, bank account, identity check, statement descriptor "BUILT DAILY" | Corey | Stripe will not pay out until activated |
