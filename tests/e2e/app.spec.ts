@@ -329,6 +329,10 @@ test.describe("onboarding", () => {
     await page.getByRole("button", { name: "Continue" }).click();
 
     await expect(page.getByRole("heading", { name: "Fitness readiness" })).toBeVisible();
+    await page.getByLabel("Date of birth").fill("1988-06-15");
+    await page.getByLabel("Height, feet").fill("5");
+    await page.getByLabel("Height, inches").fill("11");
+    await page.getByLabel("Current weight (lb)").fill("212");
     await page.getByLabel("Fitness goals").fill("Get back to three workouts a week.");
     await page.getByRole("checkbox", { name: /injury, condition or limitation/ }).click();
     await page.getByLabel(/what should your mentor know/).fill("Old shoulder injury.");
@@ -373,6 +377,8 @@ test.describe("onboarding", () => {
     await mp.goto("/mentor/clients/00000000-0000-4000-8000-000000000106");
     await expect(mp.getByText("Owner, fictional HVAC company").first()).toBeVisible();
     await expect(mp.getByText(/Reported limitations/)).toBeVisible();
+    await expect(mp.getByText("5′ 11″")).toBeVisible();
+    await expect(mp.getByText("212 lb").first()).toBeVisible();
     await expect(mp.getByText(/Accepted · 2026-12-v1/).first()).toBeVisible();
     await mentor.close();
   });
@@ -843,5 +849,53 @@ test.describe("apply for mentorship", () => {
     await mp.getByRole("region", { name: "New lead" }).getByRole("link", { name }).click();
     await expect(mp.getByText("Restaurant owner · via Website application · $800")).toBeVisible();
     await mentor.close();
+  });
+});
+
+test.describe("body stats and progress photos", () => {
+  test("client updates stats and adds a before photo; the mentor sees it only while shared @mobile", async ({ page }, testInfo) => {
+    const who = testInfo.project.name === "mobile" ? "Tom" : "James";
+    const id = who === "Tom" ? "00000000-0000-4000-8000-000000000105" : "00000000-0000-4000-8000-000000000103";
+    await signIn(page, who);
+    await page.goto("/client/progress");
+    const body = page.getByRole("region", { name: "Body stats" });
+    await expect(body.getByText("Starting weight")).toBeVisible();
+    await body.getByLabel("Today's weight (lb)").fill("150.5");
+    await body.getByRole("button", { name: "Save" }).click();
+    await expect(body.getByText("150.5 lb").first()).toBeVisible();
+
+    await body.getByLabel("Choose a progress photo").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
+    await expect(body.getByRole("checkbox", { name: "This is my before photo" })).toBeChecked();
+    const upload = body.getByRole("button", { name: "Upload photo" });
+    await expect(upload).toBeDisabled(); // photo consent first
+    await body.getByRole("checkbox", { name: /how progress photos are stored/ }).click();
+    await upload.click();
+    await expect(body.getByRole("img", { name: /^Before photo/ })).toBeVisible();
+    const src = await body.getByRole("img", { name: /^Before photo/ }).getAttribute("src");
+    expect(src).toMatch(/^\/api\/progress-photos\//);
+
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto(`/mentor/clients/${id}`);
+    await expect(mp.getByRole("img", { name: /^Before photo/ })).toBeVisible();
+    expect((await mp.request.get(src!)).status()).toBe(200);
+
+    // Another client can't load it.
+    const other = await page.context().browser()!.newContext();
+    const op = await other.newPage();
+    await signIn(op, "Priya");
+    expect((await op.request.get(src!)).status()).toBe(404);
+    await other.close();
+
+    // Unshared: the mentor loses access.
+    await body.getByRole("button", { name: "Stop sharing with mentor" }).click();
+    await expect(body.getByRole("button", { name: "Share with mentor" })).toBeVisible();
+    expect((await mp.request.get(src!)).status()).toBe(404);
+    await mentor.close();
+
+    page.once("dialog", (d) => void d.accept());
+    await body.getByRole("button", { name: "Delete photo" }).click();
+    await expect(body.getByRole("img", { name: /^Before photo/ })).toHaveCount(0);
   });
 });

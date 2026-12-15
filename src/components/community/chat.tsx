@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { ChatFeed, ChatMessageView } from "@/lib/dal/community";
 import { COMMUNITY_NAME, MAX_MESSAGE_LENGTH, REACTIONS, REACTION_KINDS, runPosition, showTimestampBefore, type ReactionKind } from "@/lib/domain/community";
 import { cn } from "@/lib/utils";
+import { preparePhoto } from "@/components/shared/prepare-photo";
 import {
   deleteCommunityMessage, getCommunityFeed, markCommunityRead, postCommunityMessage, reactToMessage, reportCommunityMessage,
 } from "@/server/community-actions";
@@ -30,20 +31,6 @@ function stamp(iso: string): string {
   return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${time}`;
 }
 
-/** Resize to ≤1600px and re-encode as JPEG in the browser (drops location metadata before upload). */
-async function preparePhoto(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
-  if (!bitmap) throw new Error("unreadable");
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.82));
-  if (!blob) throw new Error("encode");
-  return blob;
-}
 
 function Avatar({ initials, staff, className }: { initials: string; staff?: boolean; className?: string }) {
   return (

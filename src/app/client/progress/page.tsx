@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
 import { CompletionBars } from "@/components/charts/charts";
+import { BodyPanel } from "@/components/body/body-panel";
+import { getViewer } from "@/lib/auth/viewer";
+import { loadBody } from "@/lib/dal/body";
 import { getClientHome } from "@/lib/dal/client";
+import { hasConsent } from "@/lib/domain/agreements";
+import { getRepository } from "@/lib/repo";
 import { ASSESSMENT_DISCLAIMER, ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
 import { formatDateKey } from "@/lib/domain/dates";
 
@@ -10,6 +15,11 @@ export const metadata: Metadata = { title: "Progress" };
 
 export default async function ProgressPage() {
   const h = await getClientHome();
+  const viewer = (await getViewer())!;
+  const [body, consents] = await Promise.all([
+    loadBody(viewer, viewer.id, h.data.clientProfile.weightFeaturesEnabled),
+    (await getRepository()).listConsents(viewer.id),
+  ]);
   const s = h.summary;
   const open = currentAssessment(h.data.assessments, h.today);
   const upcoming = h.data.assessments.filter((a) => !a.completedAt && a.id !== open?.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -29,6 +39,11 @@ export default async function ProgressPage() {
         <h2 className="display text-sm">Consistency by week</h2>
         <p className="mt-1 text-xs text-muted">Share of scheduled commitments completed. Rest days don&apos;t count against you.</p>
         <div className="mt-4"><CompletionBars ariaLabel="Weekly completion" data={h.weeklySeries.map((w) => ({ label: w.label, pct: w.pct }))} /></div>
+      </section>
+      <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby="body-heading">
+        <h2 id="body-heading" className="display text-sm">Body stats</h2>
+        <p className="mt-1 mb-4 text-xs text-muted">Optional, self-reported and private to you and your mentor. Change or remove anything any time.</p>
+        <BodyPanel body={body} hasPhotoConsent={hasConsent(consents, "progress_photos")} />
       </section>
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="display text-sm">Self-assessment</h2>

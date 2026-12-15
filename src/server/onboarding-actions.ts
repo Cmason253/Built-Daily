@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireClient } from "@/lib/auth/viewer";
+import { getBodyStore } from "@/lib/body/store";
 import { getNow } from "@/lib/config/env";
+import { parseBodyStats } from "@/lib/domain/body";
+import { toDateKey } from "@/lib/domain/dates";
 import { AI_PROCESSING, REQUIRED_BY_STEP } from "@/lib/domain/agreements";
 import { canOpenStep, sessionSlots, type OnboardingStepKey } from "@/lib/domain/onboarding";
 import type { GoalCategory } from "@/lib/domain/types";
@@ -99,14 +102,24 @@ const fitnessSchema = z.object({
   hasLimitations: z.boolean(),
   limitationsNote: optional(1000),
   professionalReviewAcknowledged: z.boolean(),
+  body: z.object({ birthDate: z.string(), heightFt: z.string(), heightIn: z.string(), weightLb: z.string(), skipWeight: z.boolean() }),
 }).refine((f) => !f.hasLimitations || f.professionalReviewAcknowledged, { message: "Please confirm you'll check with a qualified professional." });
 export type FitnessInput = z.input<typeof fitnessSchema>;
 
 export async function saveFitness(input: FitnessInput): Promise<ActionResult> {
   try {
-    const { professionalReviewAcknowledged: _ack, ...fitness } = fitnessSchema.parse(input);
+    const { professionalReviewAcknowledged: _ack, body, ...fitness } = fitnessSchema.parse(input);
     void _ack;
     const { viewer, repo } = await stepGuard("fitness");
+    // Age and height are required here; weight unless the client chooses not to share it.
+    const today = toDateKey(getNow(), viewer.profile.timezone);
+    if (!body.birthDate) throw new UserFacingError("Enter your date of birth.");
+    if (!body.heightFt) throw new UserFacingError("Enter your height.");
+    if (!body.skipWeight && !body.weightLb) throw new UserFacingError("Enter your current weight, or tick \"I'd rather not share my weight\".");
+    const stats = parseBodyStats({ ...body, weightLb: body.skipWeight ? "" : body.weightLb }, today);
+    const store = await getBodyStore();
+    await store.saveStats(viewer.id, { birthDate: stats.birthDate, heightIn: stats.heightIn });
+    if (stats.weightLb !== null) await store.logWeight(viewer.id, today, stats.weightLb);
     await repo.saveOnboardingStep(viewer.id, "fitness", { fitness });
     await done(viewer.id, "fitness", repo);
     return { ok: true };

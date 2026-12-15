@@ -875,4 +875,43 @@ d("Row Level Security", () => {
       });
     });
   });
+  describe("body stats and progress photos", () => {
+    it("the client owns their stats and weigh-ins; their mentor reads them; others see nothing", async () => {
+      await as(U.client1, async (q) => {
+        await q("insert into public.client_body_stats (client_id, birth_date, height_in) values ($1, '1990-04-02', 70)", [U.client1]);
+        await q("insert into public.progress_measurements (client_id, measured_on, body_weight, weight_unit) values ($1, current_date, 205, 'lb')", [U.client1]);
+        await expect(q("insert into public.client_body_stats (client_id, height_in) values ($1, 66)", [U.client2])).rejects.toThrow(/row-level security/);
+        await expect(q("insert into public.client_body_stats (client_id, height_in) values ($1, 20)", [U.client1])).rejects.toThrow();
+      });
+      const seed = (q: (sql: string, p?: unknown[]) => Promise<unknown>) => q("insert into public.client_body_stats (client_id, height_in) values ($1, 70)", [U.client1]);
+      for (const [uid, n] of [[U.mentorA, 1], [U.admin, 1], [U.mentorB, 0], [U.client2, 0]] as const) {
+        await as(uid, async (q) => {
+          await q("reset role"); await seed(q); await q("set local role authenticated");
+          expect((await q("select * from public.client_body_stats where client_id = $1", [U.client1])).rows).toHaveLength(n);
+          const upd = await q("update public.client_body_stats set height_in = 60 where client_id = $1 returning 1", [U.client1]);
+          expect(upd.rows).toHaveLength(0);
+        });
+      }
+    });
+
+    it("a mentor sees only photos the client shared; other clients and mentors see none", async () => {
+      const seed = (q: (sql: string, p?: unknown[]) => Promise<unknown>) => q(
+        `insert into public.progress_photos (client_id, storage_path, taken_on, shared_with_mentor, is_before) values
+         ($1::uuid, $1::text || '/shared.jpg', current_date, true, true), ($1::uuid, $1::text || '/private.jpg', current_date, false, false)`, [U.client1]);
+      await as(U.client1, async (q) => {
+        await seed(q);
+        expect((await q("select * from public.progress_photos where client_id = $1", [U.client1])).rows).toHaveLength(2);
+        await expect(q("insert into public.progress_photos (client_id, storage_path, taken_on) values ($1, $2, current_date)", [U.client1, U.client2 + "/x.jpg"])).rejects.toThrow();
+      });
+      for (const [uid, n] of [[U.mentorA, 1], [U.mentorB, 0], [U.client2, 0]] as const) {
+        await as(uid, async (q) => {
+          await q("reset role"); await seed(q); await q("set local role authenticated");
+          expect((await q("select * from public.progress_photos where client_id = $1", [U.client1])).rows).toHaveLength(n);
+          const del = await q("delete from public.progress_photos where client_id = $1 returning 1", [U.client1]);
+          expect(del.rows).toHaveLength(0);
+        });
+      }
+    });
+  });
+
 });

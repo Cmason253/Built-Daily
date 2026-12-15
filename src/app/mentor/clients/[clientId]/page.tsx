@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
 import { CompletionBars } from "@/components/charts/charts";
 import { CheckinList, MarkReadButton, NotesPanel, StatusSelect } from "@/components/mentor/client-controls";
+import { BeforeCurrent, BodyStatsRow } from "@/components/body/body-panel";
 import { IntakeCard } from "@/components/mentor/intake-card";
 import { MessageComposer } from "@/components/mentor/message-composer";
 import { PriorityQueue } from "@/components/mentor/priority-queue";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
+import { loadBody } from "@/lib/dal/body";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { ASSESSMENT_KINDS } from "@/lib/domain/assessments";
@@ -27,6 +29,7 @@ export const metadata: Metadata = { title: "Client profile" };
 export default async function ClientProfilePage({ params }: { params: Promise<{ clientId: string }> }) {
   const { clientId } = await params;
   const d = await getClientDetail(clientId);
+  const body = await loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled);
   const { data, summary: s } = d;
   const now = new Date(d.now);
   const tz = d.mentorTimezone;
@@ -171,6 +174,15 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           </Card>
 
           <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
+
+          <Card>
+            <CardHeader><CardTitle>Body &amp; progress photos</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <BodyStatsRow body={body} />
+              <BeforeCurrent body={body} emptyText="No shared photos yet. Clients add before and current photos from their Progress tab and choose what to share with you." />
+              <p className="text-xs text-muted">Self-reported by the client, for coaching only. You see only photos they choose to share.</p>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>

@@ -26,6 +26,7 @@ Never edit an applied migration; add a new one.
 | `…0019_payment_alerts` | `flag_payment_issue(kind, reference, title, notes)` (service role only, called by the verified Stripe webhook): one high-priority administrator task per Stripe dispute, early fraud warning or failed delayed payment; deduplicated through the audit log |
 | `…0020_launch_pricing` | Data only: mentorship plans set to launch pricing ($800 in full, 2 × $420, 8 × $110). Existing payments unchanged |
 | `…0021_mentorship_applications` | `submit_mentorship_application` RPC (anon): validated, throttled (1 per email per 24h, 30/hour site-wide); creates a New lead worth the paid-in-full price, a note activity, a high-priority "Call {name}" task and an audit row. Contact-form activities recorded as `note` so inbound messages don't count as "contacted" |
+| `…0022_body_stats` | `client_body_stats` (birth date, height; client writes, their mentor reads). `progress_photos.is_before`. Storage policy: a mentor can download a photo object only while the client shares it. Weigh-ins use `progress_measurements` |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

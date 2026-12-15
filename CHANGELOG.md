@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — Body stats and progress photos
+
+### Added
+- Onboarding "Fitness readiness" now asks for date of birth, height and current weight (weight can be skipped with "I'd rather not share my weight").
+- Client Progress tab: **Body stats** section with age, height, starting and current weight, weigh-in history, and **before & current photos** side by side. Clients upload photos (location data stripped), mark the before photo, share or unshare each with their mentor, and delete any photo. Photo storage consent is recorded on first upload.
+- Mentor client file: **Body & progress photos** card with the same stats and the shared before/current photos.
+- Photos are served only through `/api/progress-photos/[id]`, to the owner or, while shared, to their mentor/admin; everyone else gets 404. Weight stays hidden when the client turns weight tracking off.
+
 ## [Unreleased] — Apply for mentorship
 
 ### Added

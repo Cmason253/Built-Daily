@@ -142,6 +142,7 @@ export function FitnessStep({ saved }: { saved?: FitnessAnswers }) {
   const { pending, submit } = useStep();
   const [limits, setLimits] = useState(saved?.hasLimitations ?? false);
   const [ack, setAck] = useState(false);
+  const [skipWeight, setSkipWeight] = useState(false);
   return (
     <form
       action={(f) => {
@@ -150,12 +151,36 @@ export function FitnessStep({ saved }: { saved?: FitnessAnswers }) {
           activityLevel: s("activity") as ActivityLevel, trainingExperience: s("experience"), fitnessGoals: s("fitnessGoals"), equipment: s("equipment"),
           sleepHours: s("sleep") ? Number(s("sleep")) : null, nutritionHabits: s("nutrition"), hasLimitations: limits, limitationsNote: s("limitsNote"),
           professionalReviewAcknowledged: ack,
+          body: { birthDate: s("birthDate"), heightFt: s("heightFt"), heightIn: s("heightIn"), weightLb: s("weightLb"), skipWeight },
         }));
       }}
       className="space-y-5"
     >
       {saved && <p className="rounded-lg border border-gold/30 bg-gold-soft px-4 py-3 text-xs text-gold">Filled in from your application. Review, change anything, and continue.</p>}
       <p className="text-xs text-muted">Self-reported, for coaching only. Your mentor doesn&apos;t diagnose or treat any condition.</p>
+      <fieldset className="space-y-4 rounded-xl border border-line bg-surface p-4">
+        <legend className="px-1 text-sm font-medium">Your starting point</legend>
+        <Field id="birthDate" label="Date of birth"><Input id="birthDate" name="birthDate" type="date" required className="max-w-48" /></Field>
+        <div className="space-y-1.5">
+          <Label htmlFor="heightFt">Height</Label>
+          <div className="flex items-center gap-2">
+            <Input id="heightFt" name="heightFt" type="number" inputMode="numeric" min={3} max={7} required aria-label="Height, feet" className="w-16" />
+            <span className="text-xs text-muted">ft</span>
+            <Input id="heightIn" name="heightIn" type="number" inputMode="decimal" min={0} max={11.5} step={0.5} aria-label="Height, inches" className="w-16" />
+            <span className="text-xs text-muted">in</span>
+          </div>
+        </div>
+        {!skipWeight && (
+          <Field id="weightLb" label="Current weight (lb)">
+            <Input id="weightLb" name="weightLb" type="number" inputMode="decimal" min={60} max={700} step={0.1} required className="w-32" />
+          </Field>
+        )}
+        <label className="flex cursor-pointer items-start gap-3 text-sm text-muted">
+          <Checkbox checked={skipWeight} onCheckedChange={(v) => setSkipWeight(v === true)} aria-label="I'd rather not share my weight" className="mt-0.5" />
+          <span>I&apos;d rather not share my weight</span>
+        </label>
+        <p className="text-xs text-muted">Private to you and your mentor. After onboarding you can add before and current photos from your Progress tab.</p>
+      </fieldset>
       <Field id="activity" label="Current activity level">
         <NativeSelect id="activity" name="activity" defaultValue={saved?.activityLevel ?? "light"}>
           {Object.entries(ACTIVITY_LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
