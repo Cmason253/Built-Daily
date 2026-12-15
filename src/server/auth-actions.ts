@@ -80,6 +80,8 @@ export async function updatePassword(_: AuthState, formData: FormData): Promise<
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Invalid password." };
   const sb = await createSupabaseServerClient();
   const { error } = await sb.auth.updateUser({ password: p.data.password });
+  // Accounts with two-factor must confirm their code before changing the password.
+  if (error?.code === "insufficient_aal") redirect("/auth/mfa?next=/auth/update-password");
   if (error) return { error: "Could not update password. The reset link may have expired." };
   // New clients arriving from their invite keep their session and go straight to onboarding.
   if (formData.get("welcome") === "1") redirect("/client");

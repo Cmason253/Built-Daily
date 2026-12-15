@@ -6,7 +6,10 @@ import { Input, Label } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 /** TOTP enrollment (first time) and verification (every sign-in) for administrators. */
-export function MfaForm() {
+/** Only same-site paths we expect after a code: back to the password reset, otherwise the dashboard. */
+const ALLOWED_NEXT = new Set(["/auth/update-password"]);
+
+export function MfaForm({ next }: { next?: string }) {
   const router = useRouter();
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export function MfaForm() {
     const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
     setBusy(false);
     if (error) return setError("That code didn't work. Try the current code.");
-    router.replace("/mentor");
+    router.replace(next && ALLOWED_NEXT.has(next) ? next : "/mentor");
     router.refresh();
   }
 
