@@ -769,6 +769,46 @@ d("Row Level Security", () => {
       });
     });
   });
+  describe("sales pipeline (CRM)", () => {
+    const L = "30000000-0000-4000-8000-0000000000a1";
+    const seedLead = (q: (sql: string, p?: unknown[]) => Promise<unknown>) =>
+      q("insert into public.leads (id, owner_id, full_name, stage) values ($1, $2, 'Pipeline Prospect', 'contacted')", [L, U.mentorA]);
+
+    it("the owning mentor and the admin can work a lead; another mentor and clients see nothing", async () => {
+      await as(U.mentorA, async (q) => {
+        await seedLead(q);
+        await q("update public.leads set stage = 'mentorship_offered', stage_position = 3 where id = $1", [L]);
+        await q("insert into public.lead_activities (lead_id, actor_id, kind, summary) values ($1, $2, 'call', 'Intro call')", [L, U.mentorA]);
+        expect((await q("select stage from public.leads where id = $1", [L])).rows).toEqual([{ stage: "mentorship_offered" }]);
+      });
+      await as(U.admin, async (q) => {
+        await q("reset role"); await seedLead(q); await q("set local role authenticated");
+        expect((await q("select count(*)::int n from public.leads where id = $1", [L])).rows[0].n).toBe(1);
+        await q("delete from public.leads where id = $1", [L]);
+        expect((await q("select count(*)::int n from public.leads where id = $1", [L])).rows[0].n).toBe(0);
+      });
+      for (const uid of [U.mentorB, U.client1]) {
+        await as(uid, async (q) => {
+          await q("reset role");
+          await seedLead(q);
+          await q("insert into public.lead_activities (lead_id, kind, summary) values ($1, 'note', 'private sales note')", [L]);
+          await q("set local role authenticated");
+          expect((await q("select * from public.leads where id = $1", [L])).rows).toHaveLength(0);
+          expect((await q("select * from public.lead_activities where lead_id = $1", [L])).rows).toHaveLength(0);
+          const upd = await q("update public.leads set stage = 'enrolled' where id = $1 returning id", [L]);
+          expect(upd.rows).toHaveLength(0);
+          await expect(q("insert into public.lead_activities (lead_id, kind, summary) values ($1, 'note', 'x')", [L])).rejects.toThrow(/row-level security/);
+        });
+      }
+    });
+
+    it("a mentor can't create a lead owned by someone else", async () => {
+      await as(U.mentorA, async (q) => {
+        await expect(q("insert into public.leads (owner_id, full_name) values ($1, 'Sneaky')", [U.mentorB])).rejects.toThrow(/row-level security/);
+      });
+    });
+  });
+
   describe("payment alerts", () => {
     it("only the server (service role) can raise a payment alert; each Stripe object raises one task", async () => {
       for (const uid of [null, U.client1, U.admin]) {

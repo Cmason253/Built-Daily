@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Moon } from "lucide-react";
+import { CalendarClock, Moon } from "lucide-react";
+import Link from "next/link";
 import { ClientOverview } from "@/components/mentor/client-overview";
 import { OnboardingCard } from "@/components/mentor/onboarding-card";
 import { PriorityQueue } from "@/components/mentor/priority-queue";
@@ -7,12 +8,14 @@ import { ReviewWorkflow } from "@/components/mentor/review-workflow";
 import { ScheduleCard } from "@/components/mentor/schedule-card";
 import { StatTiles } from "@/components/mentor/stat-tiles";
 import { TasksCard } from "@/components/mentor/tasks-card";
+import { countLeadFollowUpsDue } from "@/lib/dal/crm";
 import { getMentorDashboard } from "@/lib/dal/mentor";
 
 export const metadata: Metadata = { title: "Command Center" };
 
 export default async function MentorCommandCenter() {
   const d = await getMentorDashboard();
+  const leadFollowUps = await countLeadFollowUpsDue(d.viewer);
   const firstName = d.viewer.profile.preferredName ?? d.viewer.profile.fullName.split(" ")[0];
   const firstNames = Object.fromEntries(d.clients.map((c) => [c.id, c.firstName]));
   const clientOptions = d.clients.map((c) => ({ id: c.id, name: c.name }));
@@ -33,6 +36,13 @@ export default async function MentorCommandCenter() {
           <Moon className="size-4 shrink-0" />
           Today is a scheduled unavailable day. Clients see that responses resume on your next working day.
         </div>
+      )}
+
+      {leadFollowUps > 0 && (
+        <Link href="/mentor/pipeline" className="flex items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning hover:border-warning/60">
+          <CalendarClock className="size-4 shrink-0" />
+          {leadFollowUps} lead{leadFollowUps === 1 ? "" : "s"} to follow up with today. Open the pipeline →
+        </Link>
       )}
 
       <StatTiles d={d} />

@@ -7,6 +7,10 @@ import { addDays, dateRange, startOfWeek, toDateKey, weekdayOf, zonedTimeToUtc, 
 import { COACHING_AGREEMENT, COACHING_SCOPE, COMMUNICATION_BOUNDARIES, PRIVACY_NOTICE, type ConsentRecord } from "../domain/agreements";
 import { ONBOARDING_STEP_KEYS, type ClientOnboarding } from "../domain/onboarding";
 import { DEFAULT_PROGRAM_WEEKS } from "../domain/program";
+import { stageChangeSummary, type Lead, type LeadActivity } from "../domain/crm";
+
+/** A CRM lead in demo mode. Leads written by the contact and enrollment flows only set the basics. */
+export type DemoLead = Pick<Lead, "id" | "fullName" | "email" | "phone" | "convertedClientId" | "createdAt"> & { stage: string } & Partial<Omit<Lead, "stage">>;
 import {
   DEFAULT_MENTOR_SETTINGS,
   type Appointment,
@@ -65,7 +69,8 @@ export interface DemoDatabase {
   auditLogs: AuditEntry[];
   /** Public enrollment (demo mode): applications, CRM leads, installment subscriptions, webhook events. */
   applications: DemoApplication[];
-  leads: { id: string; fullName: string; email: string; phone: string | null; stage: string; convertedClientId: string | null; createdAt: string }[];
+  leads: DemoLead[];
+  leadActivities: LeadActivity[];
   subscriptions: { id: string; clientId: string; enrollmentId: string; total: number; paid: number; status: "active" | "past_due" | "completed" | "canceled" }[];
   stripeEvents: { id: string; status: "received" | "processed" | "failed" | "ignored" }[];
   /** Group chat (demo mode). */
@@ -267,6 +272,7 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     weekItemCompletions: [],
     applications: [],
     leads: [],
+    leadActivities: [],
     subscriptions: [],
     stripeEvents: [],
     community: { open: true, members: [], messages: [], reactions: [], reports: [] },
@@ -665,7 +671,40 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
   react(7, DEMO_IDS.mentor, "muscle"); react(7, DEMO_IDS.priya, "heart");
   react(9, DEMO_IDS.danielle, "emphasis"); react(9, DEMO_IDS.mentor, "fire"); react(9, DEMO_IDS.marcus, "heart"); react(9, DEMO_IDS.james, "muscle");
 
+  seedLeads(db, now, mentorToday);
   return db;
+}
+
+/** Fictional prospects across the pipeline so the CRM board isn't empty in demo mode. */
+function seedLeads(db: DemoDatabase, now: Date, today: DateKey) {
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const specs: { id: string; name: string; stage: string; occupation: string; owner: boolean; source: string; goals: string; value: number; followUp: number | null; age: number; steps: string[]; activities: [string, string, number][] }[] = [
+    { id: "a1", name: "Ryan Caldwell", stage: "new_lead", occupation: "Roofing company owner", owner: true, source: "Website contact form", goals: "Get back in shape and stop working 70-hour weeks.", value: 80000, followUp: 0, age: 1, steps: [], activities: [["note", "Asked about the 8-week program on the contact form.", 1]] },
+    { id: "a2", name: "Sofia Mendes", stage: "new_lead", occupation: "Nurse manager", owner: false, source: "Instagram", goals: "Consistency with training around shift work.", value: 80000, followUp: 1, age: 2, steps: [], activities: [] },
+    { id: "a3", name: "Derek Hale", stage: "contacted", occupation: "Commercial real estate broker", owner: false, source: "Referral: Marcus Reid", goals: "Discipline and a calmer morning routine.", value: 80000, followUp: -1, age: 6, steps: ["contacted"], activities: [["call", "Left a voicemail, then a 10-minute intro call. Interested after the holidays.", 4]] },
+    { id: "a4", name: "Hannah Brooks", stage: "mentorship_offered", occupation: "Bakery owner", owner: true, source: "Referral: Danielle", goals: "Build a business that runs without her for one day a week.", value: 84000, followUp: 2, age: 12, steps: ["contacted", "mentorship_offered"], activities: [["email", "Sent program details and the payment options.", 3]] },
+    { id: "a5", name: "Chris Navarro", stage: "payment_pending", occupation: "Software sales director", owner: false, source: "LinkedIn", goals: "Lose 20 lb and lead his team better.", value: 88000, followUp: 0, age: 9, steps: ["contacted", "mentorship_offered", "payment_pending"], activities: [["sms", "Said he'll enroll on payday (weekly plan).", 1]] },
+    { id: "a6", name: "Jordan Pike", stage: "follow_up_required", occupation: "Electrician", owner: true, source: "Website contact form", goals: "Structure while scaling from 2 to 5 employees.", value: 80000, followUp: -3, age: 20, steps: ["contacted"], activities: [["call", "Wants to start in February. Follow up mid-January.", 15]] },
+    { id: "a7", name: "Lena Ortiz", stage: "not_moving_forward", occupation: "Teacher", owner: false, source: "Instagram", goals: "Fitness routine.", value: 80000, followUp: null, age: 30, steps: ["contacted"], activities: [["note", "Budget isn't there right now. Revisit in spring.", 25]] },
+  ];
+  specs.forEach((s, i) => {
+    const id = `00000000-0000-4000-8000-0000000003${String(i + 1).padStart(2, "0")}`;
+    db.leads.push({
+      id, ownerId: DEMO_IDS.mentor, fullName: s.name, email: `${s.name.split(" ")[0]!.toLowerCase()}@${DEMO_EMAIL_DOMAIN}`, phone: null,
+      occupation: s.occupation, isBusinessOwner: s.owner, referralSource: s.source, primaryGoals: s.goals, notes: null,
+      stage: s.stage, stagePosition: i, discoverySessionAt: null, estimatedValueCents: s.value,
+      nextFollowUpOn: s.followUp === null ? null : addDays(today, s.followUp), convertedClientId: null,
+      createdAt: ago(s.age), updatedAt: ago(Math.max(0, s.age - 1)),
+    });
+    let from = "new_lead";
+    s.steps.forEach((to, k) => {
+      db.leadActivities.push({ id: `${id}-s${k}`, leadId: id, actorId: DEMO_IDS.mentor, kind: "stage_change", summary: stageChangeSummary(from, to), occurredAt: ago(s.age - k - 1) });
+      from = to;
+    });
+    s.activities.forEach(([kind, summary, days], k) => {
+      db.leadActivities.push({ id: `${id}-a${k}`, leadId: id, actorId: DEMO_IDS.mentor, kind: kind as LeadActivity["kind"], summary, occurredAt: ago(days) });
+    });
+  });
 }
 
 export const DEMO_PROGRAM_WEEKS = DEFAULT_PROGRAM_WEEKS;

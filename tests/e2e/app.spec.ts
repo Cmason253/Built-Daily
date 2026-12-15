@@ -756,3 +756,60 @@ test.describe("public site pages", () => {
     await mentor.close();
   });
 });
+
+test.describe("sales pipeline", () => {
+  test("mentor adds a lead, logs a call, moves it with the stage menu, and the funnel updates", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/pipeline");
+    await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Follow-ups due" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add lead" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill("Morgan Test");
+    await dialog.getByLabel("Email").fill("morgan@demo.builtdaily.test");
+    await dialog.getByLabel("Referral source").fill("Gym referral");
+    await dialog.getByRole("button", { name: "Add lead" }).click();
+    await expect(page.getByText("Morgan Test added to the pipeline.")).toBeVisible();
+
+    const newColumn = page.getByRole("region", { name: "New lead" });
+    await expect(newColumn.getByRole("link", { name: "Morgan Test" })).toBeVisible();
+    await newColumn.getByRole("link", { name: "Morgan Test" }).click();
+    await expect(page.getByRole("heading", { name: "Morgan Test", level: 1 })).toBeVisible();
+
+    await page.getByRole("textbox", { name: "Summary" }).fill("Intro call, wants to start in January.");
+    await page.getByRole("button", { name: "Log it" }).click();
+    await expect(page.getByText("Intro call, wants to start in January.")).toBeVisible();
+
+    await page.getByLabel("Stage").selectOption("mentorship_offered");
+    await expect(page.getByText("Morgan Test → Mentorship offered")).toBeVisible();
+    await expect(page.getByText("Stage: New lead → Mentorship offered")).toBeVisible();
+
+    await page.goto("/mentor/pipeline");
+    await expect(page.getByRole("region", { name: "Mentorship offered" }).getByRole("link", { name: "Morgan Test" })).toBeVisible();
+  });
+
+  test("drag and drop moves a card between stages", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/pipeline");
+    const card = page.getByRole("region", { name: "New lead" }).locator("[data-card]").filter({ hasText: "Sofia Mendes" });
+    await card.dragTo(page.getByRole("region", { name: "Contacted" }));
+    await expect(page.getByText("Sofia Mendes → Contacted")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Contacted" }).getByRole("link", { name: "Sofia Mendes" })).toBeVisible();
+  });
+
+  test("clients cannot open the pipeline or a lead", async ({ page }) => {
+    await signIn(page, "Marcus Reed");
+    await page.goto("/mentor/pipeline");
+    await expect(page).toHaveURL(/\/client/);
+    await page.goto("/mentor/pipeline/00000000-0000-4000-8000-000000000301");
+    await expect(page).toHaveURL(/\/client/);
+  });
+
+  test("an unknown lead is not found", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/pipeline/00000000-0000-4000-8000-000000009999");
+    await expect(page.getByRole("heading", { name: "Lead not found" })).toBeVisible();
+  });
+});

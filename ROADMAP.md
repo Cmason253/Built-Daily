@@ -28,14 +28,14 @@
 - [x] Stripe sandbox keys + webhook configured on Vercel (checkout verified live; first paid test enrollment pending)
 - [x] Sales tax on top of prices (Stripe Tax), behind `STRIPE_TAX_ENABLED`
 - [ ] Stripe Tax: tax code, head office address and Washington registration (needs Corey + accountant)
-- [ ] Custom SMTP (Resend) so invite emails reach clients (Supabase's built-in email only reaches project members)
+- [x] Custom SMTP (Resend) so invite emails reach clients: hello@built-daily.app
 - [x] Terms of Service, Privacy Policy, Consumer Health Data Privacy Policy, refund terms (drafts); refund terms approved by Corey 2026-12-15
 - [ ] Attorney review of the legal pages, legal entity name and mailing address (needs Corey)
 - [x] Marketing pages: About, Philosophy, Method, Mentorship, FAQ, Contact (form → CRM lead + admin task)
+- [x] Lead CRM: Kanban pipeline (drag-and-drop + "Move to"), lead pages, activity log, follow-ups, conversion funnel
 
-Remaining: marketing pages (About, Philosophy, Method, FAQ, Contact, Privacy, Terms, Application), lead CRM Kanban,
-discovery session workspace, Stripe Checkout (test mode) + verified webhooks + installment stop logic,
-calendar & booking with buffers, enrollment workflow, financial dashboard + CSV.
+Remaining: discovery session workspace (paid discovery calls are off: direct enrollment chosen),
+calendar & booking with buffers, financial dashboard + CSV.
 
 ## Phase 4 — Client experience
 - [x] Community group chat (BUILT DAILY Crew): opt-in, display names, photos (metadata stripped), tapbacks, reports, moderation; admin can close it

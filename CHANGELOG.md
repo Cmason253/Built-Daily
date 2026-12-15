@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] — Sales pipeline (CRM)
+
+### Added
+- **Pipeline** (`/mentor/pipeline`): Kanban board of every lead across all 11 stages, with drag-and-drop on desktop and a "Move to" menu on every card (phones, keyboard).
+- Header stats: open leads, follow-ups due, open pipeline value, lead → enrolled rate; a conversion funnel (leads → contacted → discovery → enrolled) that counts each lead by the furthest stage it reached, using stage-change history.
+- "Follow up today" strip, and a link on the Command Center when lead follow-ups are due.
+- Lead page: editable details (all spec fields), stage picker, email/call/text links, activity log (call, email, text, meeting, note) that can set the next follow-up date, full timeline including automatic stage-change entries. Admin-only permanent delete with confirmation.
+- Manual "Add lead" for referrals and DMs; website and enrollment leads keep arriving automatically.
+- Seven fictional demo leads (demo mode only). Unit tests for funnel/follow-up/ordering, RLS tests (owner mentor and admin only; other mentors and clients see nothing), browser tests for add/log/move/drag and access.
+
+### Fixed
+- Mobile: the program photo on the home page no longer disappears on phones.
+
+
 ## [Unreleased] — Founder photography
 
 ### Added
