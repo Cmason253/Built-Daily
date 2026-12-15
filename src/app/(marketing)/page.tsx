@@ -75,7 +75,7 @@ export default function HomePage() {
               <p className="mt-5 text-sm leading-relaxed text-muted">
                 Weekly 45-minute one-on-one sessions, daily commitments across all three pillars, and a mentor who knows exactly where you stand.
               </p>
-              <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="mt-8 hidden aspect-[4/5] md:block" position="50% 40%" />
+              <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="mt-6 aspect-[4/3] md:mt-8 md:aspect-[4/5]" position="50% 35%" />
             </div>
             <ol className="grid gap-3 sm:grid-cols-2">
               {DEFAULT_PROGRAM_WEEKS.map((w) => (
