@@ -7,7 +7,7 @@ Nothing in this file is done until it is checked off and Corey has given the fin
 
 | # | Item | Owner | Why it blocks |
 |---|---|---|---|
-| 1 | Domain (e.g. builtdaily.com) connected in Vercel | Corey | Email needs a domain you own; a stable public address for clients |
+| 1 | ✅ Domain: www.built-daily.app (built-daily.app redirects); site, sign-in links and sandbox webhook use it | Done | Email needs a domain you own; a stable public address for clients |
 | 2 | Resend account + domain DNS records; Supabase custom SMTP set to Resend | Corey, then Claude | Supabase's built-in email only reaches project members — a paying client would never get the "set your password" email |
 | 3 | Corey's real admin account (real email, two-factor); demo accounts removed from the live database | Claude, after Corey confirms | Demo data must not mix with real client data. Deletion is permanent |
 | 4 | Legal business name + mailing address added to Terms / Privacy / Health Data pages | Corey → Claude | Required on consumer contracts and the Washington health-data policy |
@@ -27,13 +27,12 @@ Nothing in this file is done until it is checked off and Corey has given the fin
 
 1. **Stripe (live mode):** create a restricted key `rk_live_…` with Checkout Sessions, Customers, Subscriptions = write;
    Invoices, PaymentIntents, Charges = read.
-2. **Stripe (live mode):** create a webhook to `https://<domain>/api/stripe/webhook` (no bypass needed: production is public)
+2. **Stripe (live mode):** create a webhook to `https://www.built-daily.app/api/stripe/webhook` (no bypass needed: production is public)
    with the same 8 events as the sandbox:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
    `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `radar.early_fraud_warning.created`.
-3. **Vercel (Production):** replace `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with the live values; set
-   `NEXT_PUBLIC_SITE_URL` to the domain; set `STRIPE_TAX_ENABLED` / `STRIPE_TAX_CODE` per item 7. Redeploy.
-4. **Supabase:** site URL and redirect list set to the domain.
+3. **Vercel (Production):** replace `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with the live values; (`NEXT_PUBLIC_SITE_URL` is already `https://www.built-daily.app`); set `STRIPE_TAX_ENABLED` / `STRIPE_TAX_CODE` per item 7. Redeploy.
+4. **Supabase:** site URL and redirect list already use www.built-daily.app.
 5. **Smoke test with a real card:** enroll as a fictional-name test with Corey's own email, pay $800, confirm:
    account created, welcome email received, onboarding opens, "Welcome" task in the Command Center, payment in Stripe.
    Then refund it in Stripe and confirm the refund is recorded.

@@ -24,7 +24,7 @@
 
 ## Phase 3 — Business operations
 - [x] Public self-serve enrollment: application form, Stripe Checkout (test mode), verified webhooks, fixed installments, automatic account + program provisioning, onboarding pre-fill
-- [x] Site public at https://built-daily-theta.vercel.app (payments still in Stripe test mode)
+- [x] Site public at https://www.built-daily.app (payments still in Stripe test mode)
 - [x] Stripe sandbox keys + webhook configured on Vercel (checkout verified live; first paid test enrollment pending)
 - [x] Sales tax on top of prices (Stripe Tax), behind `STRIPE_TAX_ENABLED`
 - [ ] Stripe Tax: tax code, head office address and Washington registration (needs Corey + accountant)
