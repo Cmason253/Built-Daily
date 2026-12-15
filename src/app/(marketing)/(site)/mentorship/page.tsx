@@ -78,7 +78,7 @@ export default function MentorshipPage() {
           ))}
         </ul>
         <p className="mx-auto mt-6 max-w-xl text-xs leading-relaxed text-subtle">
-          Installments stop automatically after the last payment. Full refund within 7 days if you haven&apos;t had your first session; see the{" "}
+          Prices are before any applicable sales tax, which is shown at checkout. Installments stop automatically after the last payment. Full refund within 7 days if you haven&apos;t had your first session; see the{" "}
           <Link href="/terms#refunds" className="text-muted underline underline-offset-4">refund terms</Link>.
         </p>
         <Button asChild variant="primary" size="lg" className="mt-8"><Link href="/enroll">Enroll now</Link></Button>

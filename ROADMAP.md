@@ -25,6 +25,8 @@
 ## Phase 3 — Business operations
 - [x] Public self-serve enrollment: application form, Stripe Checkout (test mode), verified webhooks, fixed installments, automatic account + program provisioning, onboarding pre-fill
 - [ ] Stripe test-mode keys + webhook configured on Vercel (needs Corey)
+- [x] Sales tax on top of prices (Stripe Tax), behind `STRIPE_TAX_ENABLED`
+- [ ] Stripe Tax: tax code, head office address and Washington registration (needs Corey + accountant)
 - [ ] Custom SMTP (Resend) so invite emails reach clients (Supabase's built-in email only reaches project members)
 - [x] Terms of Service, Privacy Policy, Consumer Health Data Privacy Policy, refund terms (drafts); refund terms approved by Corey 2026-12-15
 - [ ] Attorney review of the legal pages, legal entity name and mailing address (needs Corey)

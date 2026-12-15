@@ -12,9 +12,10 @@ process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
 
 let verifyWebhook: typeof import("@/lib/payments/stripe").verifyWebhook;
 let stripeConfigured: typeof import("@/lib/payments/stripe").stripeConfigured;
+let checkoutTaxParams: typeof import("@/lib/payments/stripe").checkoutTaxParams;
 let handleStripeEvent: typeof import("@/server/enrollment/fulfillment").handleStripeEvent;
 beforeAll(async () => {
-  ({ verifyWebhook, stripeConfigured } = await import("@/lib/payments/stripe"));
+  ({ verifyWebhook, stripeConfigured, checkoutTaxParams } = await import("@/lib/payments/stripe"));
   ({ handleStripeEvent } = await import("@/server/enrollment/fulfillment"));
 });
 
@@ -68,6 +69,17 @@ describe("application form validation", () => {
   it("rejects bots that fill the hidden honeypot and malformed phone numbers", () => {
     expect(applicationSchema.safeParse({ ...valid, website: "http://spam.example" }).success).toBe(false);
     expect(applicationSchema.safeParse({ ...valid, phone: "<script>" }).success).toBe(false);
+  });
+});
+
+describe("Stripe Tax at checkout", () => {
+  it("prices are always tax-exclusive; tax is calculated only when switched on", () => {
+    const off = checkoutTaxParams(false);
+    expect(off.priceTaxBehavior).toBe("exclusive");
+    expect(off.session).toEqual({});
+    const on = checkoutTaxParams(true, "txcd_20060045");
+    expect(on.session).toEqual({ automatic_tax: { enabled: true }, billing_address_collection: "required" });
+    expect(on.productTaxCode).toBe("txcd_20060045");
   });
 });
 

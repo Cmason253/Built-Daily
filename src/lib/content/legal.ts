@@ -54,6 +54,7 @@ export const TERMS: LegalDoc = {
     ] },
     { id: "payments", heading: "6. Prices and payments", body: [
       "Prices and payment options are shown before you pay. The eight-week Private Mentorship is currently offered paid in full, in two monthly payments, or in eight weekly payments. Installment plans cost more in total than paying in full.",
+      "Prices don't include sales tax. Where tax applies to you, it is calculated from your billing address and shown at checkout before you pay, and added to each installment.",
       "Payments are processed by Stripe. BUILT DAILY never sees or stores your full card number. By choosing an installment plan you authorize us to charge your payment method on the schedule shown at checkout. Installment plans stop automatically after the agreed number of payments.",
       "If a payment fails we will let you know and may pause coaching until it is resolved. Promotional prices apply only as stated in the offer.",
     ] },

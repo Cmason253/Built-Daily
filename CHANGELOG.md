@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] — Sales tax on top of prices
+
+### Added
+- Prices are tax-exclusive. With `STRIPE_TAX_ENABLED=true`, Stripe Tax calculates sales tax from the billing address and adds it at checkout and to each installment; `STRIPE_TAX_CODE` sets the product tax code. Off by default.
+- Enrollment form, Mentorship page and Terms say prices are before sales tax.
+
 ## [Unreleased] — Stripe review against Stripe's best practices
 
 ### Added

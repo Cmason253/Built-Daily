@@ -100,6 +100,8 @@ In demo mode the payment step is simulated. In Supabase mode it needs, on the se
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API keys → `service_role` (Secret) |
 | `STRIPE_SECRET_KEY` | Stripe **sandbox** restricted key `rk_test_…` (recommended) or secret key `sk_test_…` (Secret). Restricted-key permissions: Checkout Sessions write, Customers write, Subscriptions write, Invoices read, PaymentIntents read, Charges read |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret `whsec_…` of the webhook endpoint below (Secret) |
+| `STRIPE_TAX_ENABLED` | `true` to have Stripe Tax add sales tax on top of prices (Config). Turn on only after Stripe Tax has a head office address and an active registration (e.g. Washington); otherwise Stripe collects $0 |
+| `STRIPE_TAX_CODE` | Product tax code, e.g. `txcd_20060045` (Training Services – Live Virtual). Choose with your accountant (Config) |
 | `NEXT_PUBLIC_SITE_URL` | The public site address, e.g. `https://app.builtdaily.com` |
 
 Stripe webhook endpoint: `https://<site>/api/stripe/webhook`, events `checkout.session.completed`,

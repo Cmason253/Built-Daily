@@ -171,6 +171,7 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
           <Lock /> {pending ? "Saving…" : "Continue to secure payment"}
         </Button>
         {plan && <p className="text-center text-sm text-gold">{plan.name}: {planHeadline(plan)}</p>}
+        <p className="text-center text-xs text-muted">Prices are before sales tax. If tax applies where you live, Stripe shows it before you pay.</p>
         <p className="text-center text-xs text-muted">Payment is handled by Stripe. We never see or store your card details.</p>
       </Section>
     </form>

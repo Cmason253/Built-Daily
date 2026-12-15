@@ -29,6 +29,23 @@ export function getStripe(): Stripe {
   return client;
 }
 
+export function stripeTaxEnabled(): boolean {
+  return env.STRIPE_TAX_ENABLED === "true";
+}
+
+/**
+ * Tax settings for a Checkout Session. Prices are always tax-exclusive: any sales tax is added on top
+ * (decision by Corey, 2026-12-15). With tax on, Stripe calculates it from the buyer's billing address —
+ * but only in jurisdictions with an active registration in Stripe Tax; elsewhere it adds $0.
+ */
+export function checkoutTaxParams(enabled: boolean, taxCode?: string) {
+  return {
+    priceTaxBehavior: "exclusive" as const,
+    productTaxCode: taxCode,
+    session: enabled ? { automatic_tax: { enabled: true }, billing_address_collection: "required" as const } : {},
+  };
+}
+
 /** Tags Checkout Sessions so flows can be compared in the Stripe Dashboard (fixed 8-letter suffix). */
 const INTEGRATION_SUFFIX = "bdmentor";
 
@@ -44,6 +61,7 @@ export async function createEnrollmentCheckout(input: {
   const { applicationId, email, plan, origin } = input;
   const metadata = { kind: "enrollment", application_id: applicationId, plan_id: plan.id, origin };
   const unitAmount = plan.kind === "one_time" ? plan.totalCents : plan.installmentCents;
+  const tax = checkoutTaxParams(stripeTaxEnabled(), env.STRIPE_TAX_CODE);
   const session = await getStripe().checkout.sessions.create(
     {
       mode: plan.kind === "one_time" ? "payment" : "subscription",
@@ -55,13 +73,15 @@ export async function createEnrollmentCheckout(input: {
         price_data: {
           currency: plan.currency,
           unit_amount: unitAmount,
-          product_data: { name: PROGRAM_PRODUCT_NAME, description: planDetail(plan) },
+          tax_behavior: tax.priceTaxBehavior,
+          product_data: { name: PROGRAM_PRODUCT_NAME, description: planDetail(plan), ...(tax.productTaxCode ? { tax_code: tax.productTaxCode } : {}) },
           ...(plan.kind === "installments" ? { recurring: { interval: plan.interval ?? "month" } } : {}),
         },
       }],
       ...(plan.kind === "installments"
         ? { subscription_data: { metadata, description: `${PROGRAM_PRODUCT_NAME}: ${plan.installmentCount} payments` } }
         : { payment_intent_data: { metadata, description: PROGRAM_PRODUCT_NAME } }),
+      ...tax.session,
       integration_identifier: `enrollment-${plan.kind === "one_time" ? "full" : "installments"}-${INTEGRATION_SUFFIX}`,
       success_url: `${origin}/enroll/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/enroll?canceled=1`,
