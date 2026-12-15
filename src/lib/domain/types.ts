@@ -44,6 +44,8 @@ export interface ClientProfile {
   nutritionFeaturesEnabled: boolean;
   weightFeaturesEnabled: boolean;
   aiProcessingEnabled: boolean;
+  /** Reminder emails (daily commitments, check-ins, sessions). Missing = on. */
+  reminderEmails?: boolean;
 }
 
 export interface Enrollment {

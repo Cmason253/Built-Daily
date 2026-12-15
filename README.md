@@ -114,6 +114,25 @@ Vercel → Settings → Deployment Protection → Protection Bypass for Automati
 Live keys are refused unless `BUILT_DAILY_ALLOW_LIVE_PAYMENTS=true`. Invite emails use Supabase's built-in
 mailer until custom SMTP (Resend) is configured; the built-in mailer only delivers to project members.
 
+## Reminders (hourly job)
+
+`/api/cron/automations` runs the reminders. Supabase **pg_cron** calls it hourly with a bearer token.
+Secrets live in Supabase Vault, never in the repo: `built_daily_cron_token` (the token pg_cron sends) and
+`built_daily_resend_api_key` (Resend API key). `CRON_SECRET` / `RESEND_API_KEY` env vars override them.
+Schedule (run once in the SQL editor, with the token already in Vault):
+
+```sql
+select cron.schedule('built-daily-automations', '5 * * * *', $$
+  select net.http_post(
+    url := 'https://www.built-daily.app/api/cron/automations',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'built_daily_cron_token'), 'Content-Type', 'application/json'),
+    timeout_milliseconds := 60000)
+$$);
+```
+
+Everything starts off and in **Preview** (client reminders go to the administrator). Switch to Live under
+Automations only when you're happy with what clients will get.
+
 ## Documentation
 
 - [PRODUCT_SPEC.md](PRODUCT_SPEC.md) — what we're building and the rules that don't bend

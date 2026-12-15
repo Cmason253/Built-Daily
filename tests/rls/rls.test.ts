@@ -914,4 +914,49 @@ d("Row Level Security", () => {
     });
   });
 
+
+  describe("automated reminders", () => {
+    it("only the administrator reads or changes rules, delivery mode and history", async () => {
+      await as(U.admin, async (q) => {
+        expect((await q("select * from public.automation_rules where key = 'daily_commitment_reminder' and enabled = false")).rows).toHaveLength(1);
+        expect((await q("update public.automation_rules set enabled = true where key = 'daily_commitment_reminder' returning 1")).rows).toHaveLength(1);
+        await q(`insert into public.application_settings (key, value) values ('automations.delivery_mode', '"live"') on conflict (key) do update set value = excluded.value`);
+      });
+      for (const uid of [U.mentorA, U.client1]) {
+        await as(uid, async (q) => {
+          expect((await q("select * from public.automation_logs")).rows).toHaveLength(0);
+          expect((await q("update public.automation_rules set enabled = true returning 1")).rows).toHaveLength(0);
+          await expect(q(`insert into public.application_settings (key, value) values ('automations.delivery_mode', '"live"') on conflict (key) do update set value = excluded.value`)).rejects.toThrow(/row-level security/);
+        });
+      }
+    });
+
+    it("an idempotency key can only be claimed once", async () => {
+      await asService(async (q) => {
+        const ins = "insert into public.automation_logs (rule_id, recipient_id, idempotency_key, status, channel, subject, scheduled_for) select id, $1, 'k:1', 'queued', 'email', 's', now() from public.automation_rules where key = 'session_reminder'";
+        await q(ins, [U.client1]);
+        await expect(q(ins, [U.client1])).rejects.toThrow(/duplicate key/);
+      });
+    });
+
+    it("job secrets are readable by the service role only", async () => {
+      for (const uid of [U.admin, U.client1, null]) {
+        await as(uid, async (q) => {
+          await expect(q("select public.automation_secret('cron_token')")).rejects.toThrow(/permission denied/);
+        });
+      }
+      await asService(async (q) => {
+        const r = await q("select public.automation_secret('cron_token') as v, public.automation_secret('anything_else') as w");
+        expect(r.rows[0].w).toBeNull();
+      });
+    });
+
+    it("clients switch their own reminder emails off, not anyone else's", async () => {
+      await as(U.client1, async (q) => {
+        expect((await q("update public.client_profiles set reminder_emails = false where client_id = $1 returning 1", [U.client1])).rows).toHaveLength(1);
+        expect((await q("update public.client_profiles set reminder_emails = false where client_id = $1 returning 1", [U.client2])).rows).toHaveLength(0);
+      });
+    });
+  });
+
 });

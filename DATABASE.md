@@ -27,6 +27,7 @@ Never edit an applied migration; add a new one.
 | `…0020_launch_pricing` | Data only: mentorship plans set to launch pricing ($800 in full, 2 × $420, 8 × $110). Existing payments unchanged |
 | `…0021_mentorship_applications` | `submit_mentorship_application` RPC (anon): validated, throttled (1 per email per 24h, 30/hour site-wide); creates a New lead worth the paid-in-full price, a note activity, a high-priority "Call {name}" task and an audit row. Contact-form activities recorded as `note` so inbound messages don't count as "contacted" |
 | `…0022_body_stats` | `client_body_stats` (birth date, height; client writes, their mentor reads). `progress_photos.is_before`. Storage policy: a mentor can download a photo object only while the client shares it. Weigh-ins use `progress_measurements` |
+| `…0023_reminders` | `client_profiles.reminder_emails`. `automation_logs`: status `preview`, `channel`, `subject`. Setting `automations.delivery_mode` (starts `preview`). Reminder channels and default times. `automation_secret()` reads job secrets from Vault, service role only |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

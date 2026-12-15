@@ -46,8 +46,8 @@ Workout builder & exercise library, PRs, nutrition/lifestyle logging, real-time 
 templates, progress photos (signed URLs, consent, deletion), progress reports, resources, PWA install/offline.
 
 ## Phase 5 — Automation & AI
-Scheduled jobs with idempotency, reminders respecting quiet hours/Shabbat, Resend email (test inbox),
-AI morning briefing, weekly summaries, session prep — consent-gated, labelled drafts.
+Done: hourly job with idempotency, reminder emails respecting quiet hours/Shabbat via Resend, admin Automations page, client opt-out.
+Next: in-app notification bell, weekly client summary, week-4/week-8 reminders, AI morning briefing, weekly summaries, session prep — consent-gated, labelled drafts.
 
 ## Phase 6 — Production hardening
 Security review, CSP nonces, shared rate limiter, account deletion/export, retention jobs, accessibility

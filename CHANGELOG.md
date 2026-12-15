@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] — Automated reminders
+
+### Added
+- **Automations** (`/mentor/automations`, administrator only): delivery mode (Paused / Preview / Live), on/off and local send time per reminder, recent delivery history, and **Run now**.
+- Reminder emails: morning commitments, evening check-in (only if not done), session reminder (~24h ahead), finish onboarding, assessment due, and the mentor's morning briefing (working days only; Saturdays and unavailable days skipped).
+- Hourly job `/api/cron/automations` (bearer token from Supabase Vault), called by Supabase pg_cron. Every message is claimed once by idempotency key, so reruns never double-send.
+- Client time zone respected; nothing goes out between 9 PM and 7 AM. Messages carry no check-in text, scores or notes.
+- Clients can switch reminder emails off at **Settings** (`/client/settings`, gear icon); every reminder links there.
+- Safety: all reminders ship off, and Preview mode sends client reminders to the administrator only, labelled with who they're for.
+
 ## [Unreleased] — Site header
 
 ### Changed

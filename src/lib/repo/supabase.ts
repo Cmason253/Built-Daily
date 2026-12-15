@@ -147,8 +147,12 @@ const mapTask = (t: any): MentorTask => ({
   createdAt: t.created_at,
 });
 
-export async function createSupabaseRepository(): Promise<Repository> {
-  const sb: SupabaseClient = await createSupabaseServerClient();
+/**
+ * Runs as the signed-in user (RLS applies). The scheduled reminder runner passes the service-role client
+ * instead; it is the only caller that does, and it only reads.
+ */
+export async function createSupabaseRepository(client?: SupabaseClient): Promise<Repository> {
+  const sb: SupabaseClient = client ?? (await createSupabaseServerClient());
 
   const repo: Repository = {
     async getProfile(userId) {
@@ -269,6 +273,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
             nutritionFeaturesEnabled: cp.nutrition_features_enabled,
             weightFeaturesEnabled: cp.weight_features_enabled,
             aiProcessingEnabled: cp.ai_processing_enabled,
+            reminderEmails: cp.reminder_emails ?? true,
           },
           mentorId: (check(assigns, "assignments") as any[]).find((a) => a.client_id === id)?.mentor_id ?? null,
           enrollment: e
@@ -587,6 +592,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
       const map: Record<string, unknown> = {
         occupation: patch.occupation, is_business_owner: patch.isBusinessOwner, nutrition_features_enabled: patch.nutritionFeaturesEnabled,
         weight_features_enabled: patch.weightFeaturesEnabled, faith_commitments_enabled: patch.faithCommitmentsEnabled, ai_processing_enabled: patch.aiProcessingEnabled,
+        reminder_emails: patch.reminderEmails,
       };
       const row = Object.fromEntries(Object.entries(map).filter(([, v]) => v !== undefined));
       if (Object.keys(row).length) check(await sb.from("client_profiles").update(row).eq("client_id", clientId), "preferences");

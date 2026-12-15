@@ -107,7 +107,7 @@ export interface PriorityActionInput {
 export class RepoUserError extends Error {}
 
 export type ClientPreferencesPatch = Partial<
-  Pick<ClientProfile, "occupation" | "isBusinessOwner" | "nutritionFeaturesEnabled" | "weightFeaturesEnabled" | "faithCommitmentsEnabled" | "aiProcessingEnabled">
+  Pick<ClientProfile, "occupation" | "isBusinessOwner" | "nutritionFeaturesEnabled" | "weightFeaturesEnabled" | "faithCommitmentsEnabled" | "aiProcessingEnabled" | "reminderEmails">
 >;
 
 export interface Repository {

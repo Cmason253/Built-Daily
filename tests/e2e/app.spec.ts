@@ -940,6 +940,54 @@ test.describe("financial dashboard", () => {
   });
 });
 
+test.describe("automations", () => {
+  test("admin controls reminders; clients can opt out and can't reach the page", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo settings: run once");
+    test.setTimeout(90_000);
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/automations");
+    await expect(page.getByRole("heading", { name: "Automations" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Preview" })).toHaveAttribute("aria-checked", "true");
+
+    const morning = page.getByRole("checkbox", { name: "Morning commitments on" });
+    await expect(morning).not.toBeChecked();
+    await morning.click();
+    await expect(page.getByText("Reminder on.")).toBeVisible();
+    await page.getByLabel("Evening check-in time").fill("20:00");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Time saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "Morning commitments on" })).toBeChecked();
+    await expect(page.getByLabel("Evening check-in time")).toHaveValue("20:00");
+
+    await page.getByRole("radio", { name: "Paused" }).click();
+    await expect(page.getByRole("radio", { name: "Paused" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Run now" }).click();
+    await expect(page.getByText("Reminders are paused. Nothing sent.")).toBeVisible();
+    await page.getByRole("radio", { name: "Preview" }).click();
+    await expect(page.getByRole("radio", { name: "Preview" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("checkbox", { name: "Morning commitments on" }).click();
+    await expect(page.getByRole("checkbox", { name: "Morning commitments on" })).not.toBeChecked();
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Marcus");
+    await cp.goto("/mentor/automations");
+    await expect(cp.getByRole("heading", { name: "Automations" })).toHaveCount(0);
+    expect((await cp.request.post("/api/cron/automations")).status()).toBe(401);
+    await cp.goto("/client/settings");
+    const opt = cp.getByRole("checkbox", { name: "Reminder emails" });
+    await expect(opt).toBeChecked();
+    await opt.click();
+    await expect(cp.getByText("Reminder emails off.")).toBeVisible();
+    await cp.reload();
+    await expect(cp.getByRole("checkbox", { name: "Reminder emails" })).not.toBeChecked();
+    await cp.getByRole("checkbox", { name: "Reminder emails" }).click();
+    await expect(cp.getByText("Reminder emails on.")).toBeVisible();
+    await other.close();
+  });
+});
+
 test.describe("site header", () => {
   test("stays at the top while scrolling; the menu closes on a tap outside, Escape or a link @mobile", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "phone menu");
