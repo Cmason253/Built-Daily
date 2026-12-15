@@ -68,6 +68,14 @@ export interface DemoDatabase {
   leads: { id: string; fullName: string; email: string; phone: string | null; stage: string; convertedClientId: string | null; createdAt: string }[];
   subscriptions: { id: string; clientId: string; enrollmentId: string; total: number; paid: number; status: "active" | "past_due" | "completed" | "canceled" }[];
   stripeEvents: { id: string; status: "received" | "processed" | "failed" | "ignored" }[];
+  /** Group chat (demo mode). */
+  community: {
+    open: boolean;
+    members: { userId: string; displayName: string; guidelinesVersion: string; joinedAt: string; lastReadAt: string; mutedUntil: string | null; removedAt: string | null }[];
+    messages: { id: string; authorId: string; body: string | null; photoPath: string | null; photoWidth: number | null; photoHeight: number | null; createdAt: string }[];
+    reactions: { messageId: string; userId: string; kind: "heart" | "thumbs_up" | "haha" | "emphasis" | "fire" | "muscle" }[];
+    reports: { id: string; messageId: string; reporterId: string; reason: string | null; createdAt: string; resolvedAt: string | null }[];
+  };
 }
 
 export interface DemoApplication {
@@ -261,6 +269,7 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     leads: [],
     subscriptions: [],
     stripeEvents: [],
+    community: { open: true, members: [], messages: [], reactions: [], reports: [] },
     auditLogs: [],
   };
 
@@ -619,6 +628,42 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     { id: uid(), mentorId: DEMO_IDS.mentor, clientId: DEMO_IDS.tom, title: "Draft Tom's renewal options", notes: null, priority: "medium", showInPriorities: false, dueDate: addDays(mentorToday, 2), completedAt: null, createdAt: iso(new Date(now.getTime() - 50 * 3_600_000)) },
     { id: uid(), mentorId: DEMO_IDS.mentor, clientId: null, title: "Update week-four reflection prompts", notes: null, priority: "low", showInPriorities: false, dueDate: addDays(mentorToday, 4), completedAt: null, createdAt: iso(new Date(now.getTime() - 72 * 3_600_000)) },
   );
+
+  // ---------- group chat (fictional) ----------
+  const ago = (min: number) => iso(new Date(now.getTime() - min * 60_000));
+  const crew: [string, string][] = [
+    [DEMO_IDS.mentor, "Corey M."], [DEMO_IDS.marcus, "Marcus R."], [DEMO_IDS.danielle, "Danielle O."],
+    [DEMO_IDS.james, "James W."], [DEMO_IDS.priya, "Priya N."], [DEMO_IDS.tom, "Tom B."],
+  ];
+  for (const [userId, displayName] of crew) {
+    db.community.members.push({ userId, displayName, guidelinesVersion: "2026-12-v1", joinedAt: ago(60 * 24 * 30), lastReadAt: ago(60 * 20), mutedUntil: null, removedAt: null });
+  }
+  const chat: [string, number, string][] = [
+    [DEMO_IDS.mentor, 60 * 26, "Morning, Crew. One question for today: what's the one thing that makes tomorrow easier if you do it tonight?"],
+    [DEMO_IDS.tom, 60 * 25 + 50, "Laying out gym clothes and prepping lunch. Takes 10 minutes, saves my whole morning."],
+    [DEMO_IDS.danielle, 60 * 25 + 40, "Writing tomorrow's top 3 before I close the laptop. Game changer for me."],
+    [DEMO_IDS.priya, 60 * 25 + 38, "Stealing that one."],
+    [DEMO_IDS.marcus, 60 * 22, "Week 6 check: Luis ran the Monday schedule without me for the first time. Felt weird. Felt great."],
+    [DEMO_IDS.mentor, 60 * 21 + 55, "That's the whole point. Building the business so it doesn't need you for every call. Proud of you."],
+    [DEMO_IDS.james, 60 * 5, "Honest moment: rough week. Missed most of my call blocks."],
+    [DEMO_IDS.james, 60 * 5 - 1, "Back at it tomorrow, 8am. Saying it here so I actually do it."],
+    [DEMO_IDS.tom, 60 * 5 - 10, "We've got you. 8am, then report back 💪"],
+    [DEMO_IDS.priya, 60 * 4, "Hit 3 workouts this week for the first time since the kids were born."],
+    [DEMO_IDS.danielle, 60 * 3 + 55, "Priya!! That's huge"],
+    [DEMO_IDS.marcus, 95, "Anyone have a good audiobook for the truck? Finished Atomic Habits."],
+    [DEMO_IDS.tom, 80, "Can't Hurt Me. Not subtle, but it works on 5am drives."],
+  ];
+  const chatIds: string[] = [];
+  for (const [authorId, min, body] of chat) {
+    const id = uid();
+    chatIds.push(id);
+    db.community.messages.push({ id, authorId, body, photoPath: null, photoWidth: null, photoHeight: null, createdAt: ago(min) });
+  }
+  const react = (msgIdx: number, userId: string, kind: DemoDatabase["community"]["reactions"][number]["kind"]) => db.community.reactions.push({ messageId: chatIds[msgIdx], userId, kind });
+  react(2, DEMO_IDS.priya, "thumbs_up"); react(2, DEMO_IDS.marcus, "thumbs_up");
+  react(4, DEMO_IDS.mentor, "fire"); react(4, DEMO_IDS.danielle, "heart"); react(4, DEMO_IDS.tom, "muscle");
+  react(7, DEMO_IDS.mentor, "muscle"); react(7, DEMO_IDS.priya, "heart");
+  react(9, DEMO_IDS.danielle, "emphasis"); react(9, DEMO_IDS.mentor, "fire"); react(9, DEMO_IDS.marcus, "heart"); react(9, DEMO_IDS.james, "muscle");
 
   return db;
 }

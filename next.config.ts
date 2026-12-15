@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Never echo server-action arguments (check-ins, messages, notes) to the terminal, even in dev.
   logging: { serverFunctions: false },
+  // Group chat photos are resized in the browser (~200-600 KB) and capped at 3 MB on the server.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     rules: {
       "*.css": {

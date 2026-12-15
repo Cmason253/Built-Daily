@@ -535,3 +535,125 @@ test.describe("public enrollment", () => {
     expect(res?.status()).toBe(404);
   });
 });
+
+test.describe("community group chat", () => {
+  test("client posts, reacts to and deletes a message; badge and safety notice show @mobile", async ({ page }) => {
+    await signIn(page, "Marcus Reed");
+    await page.getByRole("link", { name: /Crew/ }).click();
+    await expect(page).toHaveURL(/\/client\/community$/);
+    await expect(page.getByText(/call or text 988/).first()).toBeAttached();
+
+    const text = `Leg day done ${Date.now()}`;
+    const composer = page.getByRole("textbox", { name: "Message" });
+    await composer.fill(text);
+    await page.getByRole("button", { name: "Send" }).click();
+    const mine = page.getByRole("button", { name: new RegExp(`^You: ${text}`) });
+    await expect(mine).toBeVisible();
+    await expect(page.getByText("Delivered")).toBeVisible();
+    await expect(composer).toHaveValue("");
+
+    // Tapback on someone else's message.
+    await page.getByRole("button", { name: /^Tom B\.: Can't Hurt Me/ }).click();
+    const menu = page.getByRole("dialog", { name: "Message options" });
+    await expect(menu.getByRole("button", { name: "Report" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: /Delete|Remove message/ })).toHaveCount(0); // not mine
+    await menu.getByRole("button", { name: "React muscle" }).click();
+    await expect(menu).toBeHidden();
+    await expect(page.getByLabel(/💪 1/).first()).toBeVisible();
+
+    // Delete my own message.
+    await mine.click();
+    await page.getByRole("dialog", { name: "Message options" }).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("button", { name: new RegExp(`^You: ${text}`) })).toHaveCount(0);
+  });
+
+  test("a client who hasn't joined sees the guidelines and joins with a display name", async ({ page }) => {
+    // Alex finished onboarding in the onboarding test above and has never joined.
+    await signIn(page, "Alex Morgan");
+    await page.goto("/client/community");
+    const join = page.getByRole("button", { name: "Join the chat" });
+    await expect(join).toBeDisabled();
+    await expect(page.getByLabel("Your name in the chat")).toHaveValue("Alex M.");
+    await page.getByRole("checkbox", { name: "I agree to the Crew guidelines" }).click();
+    await join.click();
+    await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Message" }).fill("Hi all, Alex here. Week one.");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByRole("button", { name: /^You: Hi all, Alex here/ })).toBeVisible();
+  });
+
+  test("a report reaches the mentor, who removes the message and mutes the author", async ({ page }) => {
+    // Danielle posts; James reports it.
+    const text = `Spam link ${Date.now()}`;
+    const dc = await page.context().browser()!.newContext();
+    const dp = await dc.newPage();
+    await signIn(dp, "Danielle");
+    await dp.goto("/client/community");
+    await dp.getByRole("textbox", { name: "Message" }).fill(text);
+    await dp.getByRole("button", { name: "Send" }).click();
+    await expect(dp.getByRole("button", { name: new RegExp(`^You: ${text}`) })).toBeVisible();
+
+    const jc = await page.context().browser()!.newContext();
+    const jp = await jc.newPage();
+    await signIn(jp, "James");
+    await jp.goto("/client/community");
+    await jp.getByRole("button", { name: new RegExp(`: ${text}`) }).click();
+    const menu = jp.getByRole("dialog", { name: "Message options" });
+    await menu.getByRole("button", { name: "Report" }).click();
+    await menu.getByLabel(/Why are you reporting/).fill("Off topic");
+    await menu.getByRole("button", { name: "Report" }).click();
+    await expect(jp.getByText("Thanks. Your mentor will take a look.")).toBeVisible();
+    await jc.close();
+
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/community");
+    const report = page.getByRole("listitem").filter({ hasText: text });
+    await expect(report.getByText("Reason: Off topic")).toBeVisible();
+    await report.getByRole("button", { name: "Remove message" }).click();
+    await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);
+
+    const danielle = page.getByRole("listitem").filter({ hasText: "Danielle O." }).last();
+    await danielle.getByRole("button", { name: "Mute 24h" }).click();
+    await expect(danielle.getByText("Muted")).toBeVisible();
+
+    // Danielle can still read but can't post.
+    await dp.reload();
+    await expect(dp.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+    await expect(dp.getByText(/You're muted until|can't post right now/)).toBeVisible();
+
+    await danielle.getByRole("button", { name: "Unmute" }).click();
+    await expect(danielle.getByText("Muted")).toHaveCount(0);
+    await dc.close();
+  });
+
+  test("client posts a photo; location data is stripped and only members can load it @mobile", async ({ page }) => {
+    await signIn(page, "Priya");
+    await page.goto("/client/community");
+    await page.getByLabel("Choose photo").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
+    await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Message" }).fill("Home gym finally set up");
+    await page.getByRole("button", { name: "Send" }).click();
+    const bubble = page.getByRole("button", { name: /^You: Home gym finally set up/ });
+    await expect(bubble).toBeVisible();
+
+    const img = page.locator('img[src^="/api/community/photos/"]').last();
+    await expect(img).toBeVisible();
+    const src = (await img.getAttribute("src"))!;
+    const res = await page.request.get(src);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/jpeg");
+    const bytes = await res.body();
+    expect(bytes.includes("FictionalCam")).toBe(false);
+    expect(bytes.includes("Exif")).toBe(false);
+
+    // Signed-out visitors get nothing.
+    const anon = await page.context().browser()!.newContext();
+    expect((await anon.request.get(new URL(src, page.url()).toString())).status()).toBe(404);
+    await anon.close();
+  });
+
+  test("photos are only served to chat members", async ({ page }) => {
+    const res = await page.request.get("/api/community/photos/00000000-0000-4000-8000-000000000001");
+    expect(res.status()).toBe(404);
+  });
+});

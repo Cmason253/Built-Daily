@@ -71,6 +71,27 @@
   }
 }
 
+/* Group chat: iMessage-style bubbles (dark mode). The tail is drawn with two pseudo-elements and
+   needs a solid background behind it (--imsg-bg). */
+.imsg {
+  --imsg-bg: #000000;
+  --imsg-blue: #0a84ff;
+  --imsg-gray: #26252a;
+  background: var(--imsg-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-sans), system-ui, sans-serif;
+}
+.imsg-bubble { position: relative; border-radius: 18px; padding: 7px 12px 8px; line-height: 1.3; font-size: 16px; word-wrap: break-word; overflow-wrap: anywhere; white-space: pre-wrap; }
+.imsg-mine { background: var(--imsg-blue); color: #fff; }
+.imsg-theirs { background: var(--imsg-gray); color: #fff; }
+.imsg-tail.imsg-mine::before, .imsg-tail.imsg-theirs::before { content: ""; position: absolute; bottom: 0; height: 20px; width: 20px; z-index: 0; }
+.imsg-tail.imsg-mine::after, .imsg-tail.imsg-theirs::after { content: ""; position: absolute; bottom: 0; height: 20px; width: 10px; background: var(--imsg-bg); z-index: 1; }
+.imsg-tail.imsg-mine::before { right: -7px; background: var(--imsg-blue); border-bottom-left-radius: 16px 14px; }
+.imsg-tail.imsg-mine::after { right: -10px; border-bottom-left-radius: 10px; }
+.imsg-tail.imsg-theirs::before { left: -7px; background: var(--imsg-gray); border-bottom-right-radius: 16px 14px; }
+.imsg-tail.imsg-theirs::after { left: -10px; border-bottom-right-radius: 10px; }
+.imsg-bubble > .imsg-text { position: relative; z-index: 2; }
+.imsg-meta { color: #8e8e93; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

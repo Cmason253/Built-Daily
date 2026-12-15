@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] — Community group chat
+
+### Added
+- BUILT DAILY Crew, an iMessage-style group chat for clients and mentors (client "Crew" tab with unread badge; mentor "Community" page). Blue/gray bubbles with tails, grouped runs, timestamps after 15 quiet minutes, tapbacks (❤️ 👍 😂 ‼️ 🔥 💪), photo posts, copy, report, delete. Updates every few seconds while open.
+- Opt-in: clients choose a display name (e.g. "Marcus R.") and accept the Crew guidelines. Other members see only that name, never profiles, goals or check-ins. Crisis numbers (988/911) on the join card and at the top of the chat.
+- Photos: resized in the browser, then the server rejects anything that isn't a JPEG and strips EXIF/GPS, IPTC and comments before storing them privately. Served only to chat members through an authorised route.
+- Moderation (mentor/admin): remove any message, review reports (each creates a high-priority task), mute 24h, remove/restore members; admin can close the room. Staff removals and moderation are audit-logged; message text is never logged.
+- Migration 17 (see DATABASE.md), demo + seed chat history.
+
 ## [Unreleased] — Phase 3: Public self-serve enrollment
 
 ### Added

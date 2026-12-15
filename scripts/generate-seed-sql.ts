@@ -316,6 +316,26 @@ insert(
   })),
 );
 
+// ---------- community group chat ----------
+insert(
+  "community_members",
+  db.community.members.map((m) => ({
+    user_id: m.userId, display_name: m.displayName, guidelines_version: m.guidelinesVersion,
+    joined_at: ts(m.joinedAt), last_read_at: ts(m.lastReadAt), muted_until: ts(m.mutedUntil), removed_at: ts(m.removedAt),
+  })),
+);
+insert(
+  "community_messages",
+  db.community.messages.map((m) => ({
+    id: m.id, author_id: m.authorId, body: m.body, photo_path: m.photoPath, photo_width: m.photoWidth, photo_height: m.photoHeight,
+    created_at: ts(m.createdAt),
+  })),
+);
+insert(
+  "community_reactions",
+  db.community.reactions.map((r) => ({ message_id: r.messageId, user_id: r.userId, kind: r.kind })),
+);
+
 out.push("commit;\n");
 const target = join(process.cwd(), "supabase", "seed.sql");
 writeFileSync(target, out.join("\n"));

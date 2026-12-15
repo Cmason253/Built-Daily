@@ -6,6 +6,7 @@ import { DemoBanner } from "@/components/shared/demo-banner";
 import { SignOutButton } from "@/components/shared/sign-out";
 import { requireClient } from "@/lib/auth/viewer";
 import { getRepository } from "@/lib/repo";
+import { communityAccess } from "@/lib/dal/community";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireClient();
@@ -14,6 +15,8 @@ export default async function ClientLayout({ children }: { children: React.React
   // Paid but not yet onboarded → finish onboarding first.
   if (data?.onboarding && !data.onboarding.completedAt) redirect("/onboarding");
   const unreadFromMentor = data?.messages.filter((m) => m.senderId !== viewer.id && !m.readAt).length ?? 0;
+  const crew = await communityAccess(viewer);
+  const crewUnread = crew.canRead && crew.member ? await crew.store.unreadCount(viewer.id) : 0;
   return (
     <div className="min-h-dvh pb-24">
       {viewer.mode === "demo" && <DemoBanner />}
@@ -24,7 +27,7 @@ export default async function ClientLayout({ children }: { children: React.React
         </div>
       </header>
       <main className="mx-auto max-w-lg px-5 py-6">{children}</main>
-      <BottomNav unread={unreadFromMentor} />
+      <BottomNav unread={unreadFromMentor} crewUnread={crewUnread} />
     </div>
   );
 }

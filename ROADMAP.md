@@ -33,6 +33,7 @@ discovery session workspace, Stripe Checkout (test mode) + verified webhooks + i
 calendar & booking with buffers, enrollment workflow, financial dashboard + CSV.
 
 ## Phase 4 — Client experience
+- [x] Community group chat (BUILT DAILY Crew): opt-in, display names, photos (metadata stripped), tapbacks, reports, moderation; admin can close it
 Workout builder & exercise library, PRs, nutrition/lifestyle logging, real-time messaging + attachments +
 templates, progress photos (signed URLs, consent, deletion), progress reports, resources, PWA install/offline.
 

@@ -608,4 +608,125 @@ d("Row Level Security", () => {
       expect(r.full.status).toBe("refunded");
     });
   });
+
+  describe("community group chat", () => {
+    // Joins persist (outside the rolled-back helper) so later tests see members.
+    beforeAll(async () => {
+      for (const [uid, name] of [[U.client1, "Client One"], [U.client2, "Client Two"], [U.mentorA, "Coach A"]] as const) {
+        await db.query("begin");
+        await db.query("set local role authenticated");
+        await db.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+        await db.query("select public.join_community($1, 'v1')", [name]);
+        await db.query("commit");
+      }
+    });
+    const post = async (uid: string, body: string) => {
+      await db.query("begin");
+      await db.query("set local role authenticated");
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+      const r = await db.query("insert into public.community_messages (author_id, body) values ($1, $2) returning id", [uid, body]);
+      await db.query("commit");
+      return r.rows[0].id as string;
+    };
+
+    it("non-members and signed-out visitors can't read the room; members only see display names", async () => {
+      const id = await post(U.client1, "Hit my third workout this week");
+      expect(await count(U.client2, "select * from public.community_messages where id = $1", [id])).toBe(1);
+      expect(await count(U.mentorB, "select * from public.community_messages where id = $1", [id])).toBe(1); // staff may moderate
+      await expect(count(null, "select * from public.community_messages")).rejects.toThrow(/permission denied/);
+      // A client who hasn't joined sees nothing (simulate by removing client2's membership in this transaction).
+      const hidden = await as(U.client2, async (q) => {
+        await q("set local role postgres");
+        await q("delete from public.community_members where user_id = $1", [U.client2]);
+        await q("set local role authenticated");
+        return (await q("select * from public.community_messages")).rows.length;
+      });
+      expect(hidden).toBe(0);
+      // Joining exposes a display name, never the other client's private data.
+      const cols = await as(U.client2, async (q) => Object.keys((await q("select * from public.community_members where user_id = $1", [U.client1])).rows[0] ?? {}));
+      expect(cols).toContain("display_name");
+      expect(await count(U.client2, "select * from public.client_profiles where client_id = $1", [U.client1])).toBe(0);
+      expect(await count(U.client2, "select * from public.goals where client_id = $1", [U.client1])).toBe(0);
+    });
+
+    it("members post only as themselves, can't backdate, and can't edit messages", async () => {
+      await expect(as(U.client2, (q) => q("insert into public.community_messages (author_id, body) values ($1, 'fake')", [U.client1]))).rejects.toThrow(/row-level security/);
+      const created = await as(U.client2, async (q) => (await q("insert into public.community_messages (author_id, body, created_at) values ($1, 'hi', '2020-01-01') returning created_at", [U.client2])).rows[0].created_at as Date);
+      expect(new Date(created).getFullYear()).toBeGreaterThan(2020);
+      const id = await post(U.client1, "Original");
+      const changed = await as(U.client1, async (q) => (await q("update public.community_messages set body = 'edited' where id = $1 returning id", [id])).rows.length);
+      expect(changed).toBe(0);
+      await expect(as(U.client2, (q) => q("insert into public.community_messages (author_id, photo_path) values ($1, $2)", [U.client2, `${U.client1}/00000000-0000-4000-8000-000000000abc.jpg`]))).rejects.toThrow(/check constraint/);
+    });
+
+    it("authors delete their own messages; other clients can't; staff can (and it's audited)", async () => {
+      const id = await post(U.client1, "Delete me");
+      await expect(as(U.client2, (q) => q("select public.delete_community_message($1)", [id]))).rejects.toThrow(/not permitted/);
+      expect(await as(U.client1, async (q) => { await q("select public.delete_community_message($1)", [id]); return (await q("select * from public.community_messages where id = $1", [id])).rows.length; })).toBe(0);
+      const id2 = await post(U.client2, "Off-topic");
+      const audited = await as(U.mentorA, async (q) => {
+        await q("select public.delete_community_message($1)", [id2]);
+        await q("set local role postgres");
+        return (await q("select * from public.audit_logs where action = 'community.message_removed' and entity_id = $1", [id2])).rows.length;
+      });
+      expect(audited).toBe(1);
+    });
+
+    it("reactions are one per person and only your own; reports reach the administrator", async () => {
+      const id = await post(U.client1, "PR on deadlift");
+      await as(U.client2, async (q) => {
+        await q("insert into public.community_reactions (message_id, user_id, kind) values ($1, $2, 'fire')", [id, U.client2]);
+        await q("update public.community_reactions set kind = 'muscle' where message_id = $1 and user_id = $2", [id, U.client2]);
+        await expect(q("insert into public.community_reactions (message_id, user_id, kind) values ($1, $2, 'heart')", [id, U.client2])).rejects.toThrow(/duplicate key/);
+      });
+      await expect(as(U.client2, (q) => q("insert into public.community_reactions (message_id, user_id, kind) values ($1, $2, 'heart')", [id, U.client1]))).rejects.toThrow(/row-level security/);
+      const r = await as(U.client2, async (q) => {
+        await q("select public.report_community_message($1, 'Not encouraging')", [id]);
+        await q("select public.report_community_message($1, 'again')", [id]); // idempotent
+        const mine = (await q("select * from public.community_reports where message_id = $1", [id])).rows.length;
+        await q("set local role postgres");
+        const tasks = (await q("select * from public.mentor_tasks where mentor_id = $1 and title = 'Review a reported group chat message'", [U.admin])).rows.length;
+        return { mine, tasks };
+      });
+      expect(r).toEqual({ mine: 1, tasks: 1 });
+      expect(await count(U.client1, "select * from public.community_reports where message_id = $1", [id])).toBe(0); // the author can't see who reported
+    });
+
+    it("muted members can read but not post; removed members lose access and can't rejoin; clients can't moderate", async () => {
+      await expect(as(U.client1, (q) => q("select public.moderate_community_member($1, 'remove')", [U.client2]))).rejects.toThrow(/not permitted/);
+      const muted = await as(U.mentorA, async (q) => {
+        await q("select public.moderate_community_member($1, 'mute', 24)", [U.client2]);
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client2]);
+        const canRead = (await q("select * from public.community_messages limit 1")).rows.length;
+        let posted = true;
+        await q("savepoint s");
+        try { await q("insert into public.community_messages (author_id, body) values ($1, 'x')", [U.client2]); } catch { posted = false; }
+        await q("rollback to savepoint s");
+        return { canRead, posted };
+      });
+      expect(muted).toEqual({ canRead: 1, posted: false });
+      const removed = await as(U.mentorA, async (q) => {
+        await q("select public.moderate_community_member($1, 'remove')", [U.client2]);
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client2]);
+        const canRead = (await q("select * from public.community_messages")).rows.length;
+        let rejoined = true;
+        await q("savepoint s");
+        try { await q("select public.join_community('New Name', 'v1')"); } catch { rejoined = false; }
+        await q("rollback to savepoint s");
+        return { canRead, rejoined };
+      });
+      expect(removed).toEqual({ canRead: 0, rejoined: false });
+    });
+
+    it("only the administrator can close the room, and a closed room is unreadable", async () => {
+      await expect(as(U.mentorA, (q) => q("select public.set_community_open(false)"))).rejects.toThrow(/not permitted/);
+      const closed = await as(U.admin, async (q) => {
+        await q("select public.set_community_open(false)");
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client1]);
+        return (await q("select * from public.community_messages")).rows.length;
+      });
+      expect(closed).toBe(0);
+      expect(await as(U.client1, async (q) => (await q("select public.community_unread_count() n")).rows[0].n)).toBeGreaterThanOrEqual(0);
+    });
+  });
 });

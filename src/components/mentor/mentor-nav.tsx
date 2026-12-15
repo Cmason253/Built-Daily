@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, LayoutDashboard, Menu, Settings2, Users } from "lucide-react";
+import { BookOpen, LayoutDashboard, Menu, MessagesSquare, Settings2, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -11,6 +11,7 @@ const NAV = [
   { href: "/mentor", label: "Command Center", icon: LayoutDashboard, exact: true },
   { href: "/mentor/clients", label: "Clients", icon: Users, exact: false },
   { href: "/mentor/program", label: "Program", icon: BookOpen, exact: false },
+  { href: "/mentor/community", label: "Community", icon: MessagesSquare, exact: false },
   { href: "/mentor/settings", label: "My schedule", icon: Settings2, exact: false },
 ];
 
