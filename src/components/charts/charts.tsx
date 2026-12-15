@@ -21,6 +21,25 @@ export function CompletionBars({ data, height = 160, ariaLabel }: { data: { labe
   );
 }
 
+/** Net collected per month, in dollars. */
+export function RevenueBars({ data, height = 200, ariaLabel }: { data: { label: string; cents: number }[]; height?: number; ariaLabel: string }) {
+  const rows = data.map((d) => ({ label: d.label, dollars: Math.round(d.cents / 100) }));
+  const fmt = (v: number) => (v >= 1000 ? `$${Math.round(v / 100) / 10}k` : `$${v}`);
+  return (
+    <div role="img" aria-label={ariaLabel} style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={rows} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap="24%">
+          <CartesianGrid vertical={false} stroke="#2c2c2c" />
+          <XAxis dataKey="label" {...AXIS} interval={0} />
+          <YAxis {...AXIS} tickFormatter={fmt} width={48} allowDecimals={false} />
+          <Tooltip cursor={{ fill: "#ffffff08" }} contentStyle={tooltipStyle} formatter={(v) => [`$${Number(v).toLocaleString("en-US")}`, "Collected"]} labelStyle={{ color: "#9b9b9b" }} />
+          <Bar dataKey="dollars" name="Collected" fill="#c5a76d" radius={[4, 4, 0, 0]} maxBarSize={32} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 /** Self-reported assessment comparison (non-clinical). */
 export function AssessmentBars({ data, series, height = 260 }: { data: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; height?: number }) {
   return (

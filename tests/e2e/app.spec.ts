@@ -632,17 +632,21 @@ test.describe("community group chat", () => {
     await dc.close();
   });
 
-  test("client posts a photo; location data is stripped and only members can load it @mobile", async ({ page }) => {
+  test("client posts a photo; location data is stripped and only members can load it @mobile", async ({ page }, testInfo) => {
+    const text = `Home gym finally set up (${testInfo.project.name} ${Date.now() % 100000})`;
     await signIn(page, "Priya");
     await page.goto("/client/community");
-    await page.getByLabel("Choose photo").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
-    await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
-    await page.getByRole("textbox", { name: "Message" }).fill("Home gym finally set up");
+    // The file input only reacts once the page has hydrated; retry the pick until the preview appears.
+    await expect(async () => {
+      await page.getByLabel("Choose photo").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
+      await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await page.getByRole("textbox", { name: "Message" }).fill(text);
     await page.getByRole("button", { name: "Send" }).click();
-    const bubble = page.getByRole("button", { name: /^You: Home gym finally set up/ });
-    await expect(bubble).toBeVisible();
+    const bubble = page.getByRole("button", { name: `You: ${text}` }).first();
+    await expect(bubble).toBeVisible({ timeout: 15_000 });
 
-    const img = page.locator('img[src^="/api/community/photos/"]').last();
+    const img = bubble.locator('img[src^="/api/community/photos/"]').or(page.locator('img[src^="/api/community/photos/"]').last()).first();
     await expect(img).toBeVisible();
     const src = (await img.getAttribute("src"))!;
     const res = await page.request.get(src);
@@ -897,5 +901,41 @@ test.describe("body stats and progress photos", () => {
     page.once("dialog", (d) => void d.accept());
     await body.getByRole("button", { name: "Delete photo" }).click();
     await expect(body.getByRole("img", { name: /^Before photo/ })).toHaveCount(0);
+  });
+});
+
+test.describe("financial dashboard", () => {
+  test("admin sees collected vs contracted, filters by date and exports CSV; clients can't get in @mobile", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/finance?range=all");
+    await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
+    for (const label of ["Collected", "Contracted, not yet paid", "Failed payments", "Refunded"]) {
+      await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    }
+    await expect(page.getByRole("img", { name: "Collected by month" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Revenue by client" }).getByRole("link", { name: "Thomas Becker" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "All time" })).toHaveAttribute("aria-current", "page");
+
+    await page.getByRole("link", { name: "This month" }).click();
+    await expect(page.getByRole("link", { name: "This month" })).toHaveAttribute("aria-current", "page");
+
+    const href = await page.getByRole("link", { name: "Export CSV" }).getAttribute("href");
+    const res = await page.request.get(href!);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/csv");
+    const csv = await res.text();
+    expect(csv.split("\r\n")[0]).toBe('"Paid on","Due date","Client","Program","Description","Installment","Status","Amount","Refunded","Net collected"');
+    expect(csv).toContain('"failed"');
+
+    await page.getByLabel("Active clients").fill("10");
+    await expect(page.getByTestId("workload-hours")).not.toHaveText("0.0");
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Marcus");
+    expect((await cp.request.get(href!)).status()).toBe(404);
+    await cp.goto("/mentor/finance");
+    await expect(cp.getByRole("heading", { name: "Finance" })).toHaveCount(0);
+    await other.close();
   });
 });

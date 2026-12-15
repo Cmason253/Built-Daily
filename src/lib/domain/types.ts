@@ -291,6 +291,8 @@ export interface Payment {
   installmentNumber: number | null;
   installmentsTotal: number | null;
   productKind: "discovery_session" | "mentorship" | "membership" | "custom";
+  /** Refunded so far (cents). Missing = 0. */
+  refundedAmountCents?: number;
 }
 
 export interface WorkoutSession {

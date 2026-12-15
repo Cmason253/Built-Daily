@@ -33,11 +33,14 @@
 - [ ] Attorney review of the legal pages, legal entity name and mailing address (needs Corey)
 - [x] Marketing pages: About, Philosophy, Method, Mentorship, FAQ, Contact (form → CRM lead + admin task)
 - [x] Lead CRM: Kanban pipeline (drag-and-drop + "Move to"), lead pages, activity log, follow-ups, conversion funnel
+- [x] Apply-for-mentorship form → New lead + call task
+- [x] Financial dashboard (collected vs contracted, failed, refunds, by month/program/client, conversion, workload) + CSV export
 
 Remaining: discovery session workspace (paid discovery calls are off: direct enrollment chosen),
-calendar & booking with buffers, financial dashboard + CSV.
+calendar & booking with buffers.
 
 ## Phase 4 — Client experience
+- [x] Body stats (age, height, weigh-ins) and before/current progress photos (private, shareable, consent, deletion)
 - [x] Community group chat (BUILT DAILY Crew): opt-in, display names, photos (metadata stripped), tapbacks, reports, moderation; admin can close it
 Workout builder & exercise library, PRs, nutrition/lifestyle logging, real-time messaging + attachments +
 templates, progress photos (signed URLs, consent, deletion), progress reports, resources, PWA install/offline.

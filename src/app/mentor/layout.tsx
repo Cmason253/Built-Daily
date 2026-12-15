@@ -21,9 +21,9 @@ export default async function MentorLayout({ children }: { children: React.React
     <div className="min-h-dvh">
       {viewer.mode === "demo" && <DemoBanner />}
       <div className="flex">
-        <MentorSidebar footer={footer} />
+        <MentorSidebar footer={footer} isAdmin={viewer.isAdmin} />
         <div className="min-w-0 flex-1">
-          <MentorMobileNav footer={footer} />
+          <MentorMobileNav footer={footer} isAdmin={viewer.isAdmin} />
           <main className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8">{children}</main>
         </div>
       </div>

@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, KanbanSquare, LayoutDashboard, Menu, MessagesSquare, Settings2, Users } from "lucide-react";
+import { BookOpen, CircleDollarSign, KanbanSquare, LayoutDashboard, Menu, MessagesSquare, Settings2, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -11,16 +11,17 @@ const NAV = [
   { href: "/mentor", label: "Command Center", icon: LayoutDashboard, exact: true },
   { href: "/mentor/clients", label: "Clients", icon: Users, exact: false },
   { href: "/mentor/pipeline", label: "Pipeline", icon: KanbanSquare, exact: false },
+  { href: "/mentor/finance", label: "Finance", icon: CircleDollarSign, exact: false, adminOnly: true },
   { href: "/mentor/program", label: "Program", icon: BookOpen, exact: false },
   { href: "/mentor/community", label: "Community", icon: MessagesSquare, exact: false },
   { href: "/mentor/settings", label: "My schedule", icon: Settings2, exact: false },
 ];
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: boolean }) {
   const path = usePathname();
   return (
     <nav className="space-y-1" aria-label="Mentor">
-      {NAV.map(({ href, label, icon: Icon, exact }) => {
+      {NAV.filter((n) => isAdmin || !("adminOnly" in n && n.adminOnly)).map(({ href, label, icon: Icon, exact }) => {
         const active = exact ? path === href : path.startsWith(href);
         return (
           <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
@@ -34,17 +35,17 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function MentorSidebar({ footer }: { footer: React.ReactNode }) {
+export function MentorSidebar({ footer, isAdmin }: { footer: React.ReactNode; isAdmin: boolean }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
       <Link href="/mentor" className="px-2"><Logo /></Link>
-      <div className="mt-10 flex-1"><NavLinks /></div>
+      <div className="mt-10 flex-1"><NavLinks isAdmin={isAdmin} /></div>
       {footer}
     </aside>
   );
 }
 
-export function MentorMobileNav({ footer }: { footer: React.ReactNode }) {
+export function MentorMobileNav({ footer, isAdmin }: { footer: React.ReactNode; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
@@ -54,7 +55,7 @@ export function MentorMobileNav({ footer }: { footer: React.ReactNode }) {
         <DialogContent side="left" className="flex flex-col">
           <DialogTitle className="sr-only">Navigation</DialogTitle>
           <Logo />
-          <div className="mt-8 flex-1"><NavLinks onNavigate={() => setOpen(false)} /></div>
+          <div className="mt-8 flex-1"><NavLinks isAdmin={isAdmin} onNavigate={() => setOpen(false)} /></div>
           {footer}
         </DialogContent>
       </Dialog>

@@ -328,7 +328,7 @@ export async function createSupabaseRepository(): Promise<Repository> {
           payments: opts.includePayments
             ? of(check(payments, "payments")).map((x) => ({
                 id: x.id, clientId: id, description: x.products?.name ?? "Payment", amountCents: x.amount_cents, status: x.status, dueDate: x.due_date,
-                paidAt: x.paid_at, installmentNumber: x.installment_number, installmentsTotal: x.payment_plans?.installment_count ?? null, productKind: x.products?.kind ?? "custom",
+                paidAt: x.paid_at, installmentNumber: x.installment_number, installmentsTotal: x.payment_plans?.installment_count ?? null, productKind: x.products?.kind ?? "custom", refundedAmountCents: x.refunded_amount_cents ?? 0,
               }))
             : undefined,
           onboarding: (() => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased] — Financial dashboard
+
+### Added
+- **Finance** (`/mentor/finance`, administrator only; hidden from mentors' menu): collected (net of refunds, dated by payment) vs contracted-but-unpaid installments, failed payments, refunds; collected by month (12 months); revenue by program and by client; monthly recurring (0 until Brotherhood launches); lead → enrolled conversion and average client value; coaching workload from logged session minutes with a client-count calculator.
+- Date filters: this month, last month, last 90 days, year to date, all time, or a custom range (business time zone).
+- **Export CSV** (`/api/finance/export`): payments paid in the range plus everything still scheduled, pending or failed. Admin only, never cached, spreadsheet-formula safe.
+
+### Fixed
+- Flaky group chat photo test: it picked the file before the page hydrated.
+
 ## [Unreleased] — Body stats and progress photos
 
 ### Added
