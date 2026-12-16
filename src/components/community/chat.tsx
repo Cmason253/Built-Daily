@@ -148,7 +148,7 @@ export function CommunityChat({ initial, viewerId, canPost, mutedUntil, compactH
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
         <p className="imsg-meta mx-auto max-w-xs py-4 text-center text-[11px] leading-snug">
-          Everyone in the Crew and your mentor can see this chat. It isn&apos;t monitored around the clock and isn&apos;t for emergencies.
+          Every member and your mentor can see this chat. It isn&apos;t monitored around the clock and isn&apos;t for emergencies.
           In a crisis, call or text 988, or call 911.
         </p>
         {olderHasMore && (
@@ -159,7 +159,7 @@ export function CommunityChat({ initial, viewerId, canPost, mutedUntil, compactH
           </div>
         )}
         {messages.length === 0 && pending.length === 0 && (
-          <p className="imsg-meta py-10 text-center text-sm">No messages yet. Say hello to the Crew.</p>
+          <p className="imsg-meta py-10 text-center text-sm">No messages yet. Say hello to everyone.</p>
         )}
         {messages.map((m, i) => {
           const { first, last } = runPosition(messages, i);
@@ -187,7 +187,7 @@ export function CommunityChat({ initial, viewerId, canPost, mutedUntil, compactH
       {selected && <MessageMenu m={selected} viewerId={viewerId} onClose={() => setSelected(null)} onChanged={refresh} />}
       {showMembers && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onClick={() => setShowMembers(false)}>
-          <div role="dialog" aria-label="Crew members" className="w-full max-w-sm rounded-t-2xl bg-[#1c1c1e] p-4 text-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label="Chat members" className="w-full max-w-sm rounded-t-2xl bg-[#1c1c1e] p-4 text-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between pb-2">
               <p className="font-semibold">{COMMUNITY_NAME}</p>
               <button type="button" onClick={() => setShowMembers(false)} aria-label="Close" className="text-[#8e8e93]"><X className="size-5" /></button>

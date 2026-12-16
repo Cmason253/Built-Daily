@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Renamed the group chat from "BUILT DAILY Crew" to "BUILT DAILY Chat" everywhere (client tab is now "Chat").
 - Profile photos: clients and mentors add, change or remove a photo in Settings (cropped square and stripped of location data in the browser, sanitized again on the server). Shown on client lists, priorities, the Messages inbox and threads, the client Mentor tab, the Team page and the Crew chat; initials when there's no photo. Photos stay in a private bucket and are served only to people allowed to see them (migration 0027). Mentor menu item "My schedule" is now "Settings".
 - **Messages** in the mentor menu: an iMessage-style inbox of every client conversation (unread dot, last message, time), with a red unread count on the menu. Tap a client for the thread: your messages in blue on the right, theirs in grey, Delivered/Read under your last message, and an iMessage-style reply box. Opening a thread marks it read.
 - Client **Mentor** tab uses the same iMessage-style conversation (shared `ChatView`), at the top of the tab.

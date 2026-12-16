@@ -32,15 +32,15 @@ export function JoinCommunityCard({ suggestedName }: { suggestedName: string }) 
         <p className="text-xs text-muted">This is the only thing other members see about you. Your goals, check-ins and notes stay private.</p>
       </div>
       <div className="space-y-2">
-        <p className="eyebrow">Crew guidelines</p>
+        <p className="eyebrow">chat guidelines</p>
         <ul className="space-y-2 text-sm leading-relaxed text-muted">
           {COMMUNITY_GUIDELINES.map((g) => <li key={g} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-gold" />{g}</li>)}
         </ul>
         <p className="text-xs leading-relaxed text-subtle">The chat isn&apos;t monitored around the clock and isn&apos;t for emergencies. In a crisis, call or text 988, or call 911.</p>
       </div>
       <label className="flex items-start gap-3 text-sm">
-        <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} aria-label="I agree to the Crew guidelines" className="mt-0.5" />
-        I agree to the Crew guidelines.
+        <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} aria-label="I agree to the chat guidelines" className="mt-0.5" />
+        I agree to the chat guidelines.
       </label>
       <Button type="submit" variant="primary" className="w-full" disabled={pending || !agree || name.trim().length < 2}>{pending ? "Joining…" : "Join the chat"}</Button>
     </form>

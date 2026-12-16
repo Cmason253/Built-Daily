@@ -16,7 +16,7 @@ export default async function MentorCommunityPage() {
     <div className="space-y-6">
       <div>
         <p className="eyebrow">Community</p>
-        <h1 className="display mt-1 text-2xl md:text-3xl">BUILT DAILY Crew</h1>
+        <h1 className="display mt-1 text-2xl md:text-3xl">BUILT DAILY Chat</h1>
         <p className="mt-1 text-sm text-muted">The clients&apos; group chat. Post, react, remove messages and manage members.</p>
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

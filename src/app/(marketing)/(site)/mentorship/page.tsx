@@ -25,7 +25,7 @@ const INCLUDED = [
   "Training and lifestyle tracking you control",
   "Self-assessments at the start, week four and week eight",
   "A 90-day plan to keep going after week eight",
-  "Optional access to the BUILT DAILY Crew group chat",
+  "Optional access to the BUILT DAILY Chat, the client group chat",
 ];
 const NOT = [
   "Therapy, counseling or crisis support",

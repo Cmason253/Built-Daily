@@ -45,7 +45,7 @@ export async function joinCommunity(input: { displayName: string; acceptGuidelin
     if (!access.canJoin) throw new CommunityUserError(access.removed ? "Your access to the group chat has been removed." : "The group chat isn't available right now.");
     await access.store.join(viewer.id, name, COMMUNITY_GUIDELINES_VERSION);
     refresh();
-    return { ok: true, message: "Welcome to the Crew." };
+    return { ok: true, message: "Welcome to BUILT DAILY Chat." };
   } catch (e) {
     return fail(e, "community join");
   }

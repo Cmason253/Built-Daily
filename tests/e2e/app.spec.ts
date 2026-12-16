@@ -545,7 +545,7 @@ test.describe("public enrollment", () => {
 test.describe("community group chat", () => {
   test("client posts, reacts to and deletes a message; badge and safety notice show @mobile", async ({ page }) => {
     await signIn(page, "Marcus Reed");
-    await page.getByRole("link", { name: /Crew/ }).click();
+    await page.getByRole("link", { name: /^Chat/ }).click();
     await expect(page).toHaveURL(/\/client\/community$/);
     await expect(page.getByText(/call or text 988/).first()).toBeAttached();
 
@@ -580,7 +580,7 @@ test.describe("community group chat", () => {
     const join = page.getByRole("button", { name: "Join the chat" });
     await expect(join).toBeDisabled();
     await expect(page.getByLabel("Your name in the chat")).toHaveValue("Alex M.");
-    await page.getByRole("checkbox", { name: "I agree to the Crew guidelines" }).click();
+    await page.getByRole("checkbox", { name: "I agree to the chat guidelines" }).click();
     await join.click();
     await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
     await page.getByRole("textbox", { name: "Message" }).fill("Hi all, Alex here. Week one.");
@@ -1027,7 +1027,7 @@ test.describe("notifications", () => {
 });
 
 test.describe("community unread badge", () => {
-  test("a new Crew post shows a badge in the mentor menu until Community is opened", async ({ page }, testInfo) => {
+  test("a new chat post shows a badge in the mentor menu until Community is opened", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo chat: run once");
     test.setTimeout(90_000);
     const other = await page.context().browser()!.newContext();

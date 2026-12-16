@@ -645,7 +645,7 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     db.community.members.push({ userId, displayName, guidelinesVersion: "2026-12-v1", joinedAt: ago(60 * 24 * 30), lastReadAt: ago(60 * 20), mutedUntil: null, removedAt: null });
   }
   const chat: [string, number, string][] = [
-    [DEMO_IDS.mentor, 60 * 26, "Morning, Crew. One question for today: what's the one thing that makes tomorrow easier if you do it tonight?"],
+    [DEMO_IDS.mentor, 60 * 26, "Morning, everyone. One question for today: what's the one thing that makes tomorrow easier if you do it tonight?"],
     [DEMO_IDS.tom, 60 * 25 + 50, "Laying out gym clothes and prepping lunch. Takes 10 minutes, saves my whole morning."],
     [DEMO_IDS.danielle, 60 * 25 + 40, "Writing tomorrow's top 3 before I close the laptop. Game changer for me."],
     [DEMO_IDS.priya, 60 * 25 + 38, "Stealing that one."],

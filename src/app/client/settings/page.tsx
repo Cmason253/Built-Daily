@@ -28,7 +28,7 @@ export default async function ClientSettingsPage() {
           <ProfilePhoto
             initials={initialsOf(viewer.profile.fullName)}
             src={viewer.profile.avatarUrl}
-            note="Shown to your mentor and, if you've joined, the Crew chat."
+            note="Shown to your mentor and, if you've joined, BUILT DAILY Chat."
           />
         </CardContent>
       </Card>
