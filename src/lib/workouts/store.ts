@@ -1,0 +1,224 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { dataMode } from "../config/env";
+import { DEMO_IDS } from "../demo/seed";
+import type { DateKey } from "../domain/dates";
+import type {
+  Exercise, ExerciseCategory, LoggedWorkout, PlannedWorkout, SetLog, WorkoutItem, WorkoutPlan, WorkoutTemplate,
+} from "../domain/workouts";
+import { createSupabaseServerClient } from "../supabase/server";
+
+/**
+ * Exercise library, workout templates, client plans and set-by-set logs.
+ * The Supabase implementation runs as the signed-in user, so RLS (migration 3) is the final word:
+ * the library is readable by everyone signed in; templates are staff-only; a plan is readable by the
+ * client and their coach and written by the coach; logs are written by the client and read by their
+ * coach. The demo implementation relies on the DAL and actions, which check access first.
+ */
+export interface WorkoutStore {
+  listExercises(): Promise<Exercise[]>;
+  addExercise(byUserId: string, e: Omit<Exercise, "id">): Promise<string>;
+  listTemplates(): Promise<WorkoutTemplate[]>;
+  saveTemplate(byUserId: string, t: Omit<WorkoutTemplate, "id"> & { id?: string }): Promise<string>;
+  deleteTemplate(id: string): Promise<void>;
+  /** The client's current plan (most recently saved), if any. */
+  getPlan(clientId: string): Promise<WorkoutPlan | null>;
+  savePlan(byUserId: string, plan: Omit<WorkoutPlan, "id">): Promise<string>;
+  deletePlan(clientId: string): Promise<void>;
+  /** Most recent first. */
+  listLogged(clientId: string, limit: number): Promise<LoggedWorkout[]>;
+  /** Every logged set, for personal-record checks. */
+  allSets(clientId: string): Promise<Pick<SetLog, "exerciseId" | "weightLb" | "reps">[]>;
+  logWorkout(clientId: string, w: { planId: string | null; performedOn: DateKey; title: string; durationMinutes: number | null; perceivedEffort: number | null; sets: SetLog[] }): Promise<string>;
+}
+
+export class WorkoutUserError extends Error {}
+
+export async function getWorkoutStore(): Promise<WorkoutStore> {
+  return dataMode() === "supabase" ? supabaseWorkoutStore() : demoWorkoutStore();
+}
+
+/* ---------------------------------- demo ---------------------------------- */
+
+/** Starter library (mirrors migration 25, which seeds the same list in Supabase). */
+export const STARTER_EXERCISES: [string, ExerciseCategory, string | null][] = [
+  ["Back squat", "strength", "Barbell"], ["Goblet squat", "strength", "Dumbbell"], ["Front squat", "strength", "Barbell"],
+  ["Deadlift", "strength", "Barbell"], ["Romanian deadlift", "strength", "Barbell"], ["Trap bar deadlift", "strength", "Trap bar"],
+  ["Walking lunge", "strength", "Dumbbells"], ["Bulgarian split squat", "strength", "Dumbbells"], ["Leg press", "strength", "Machine"],
+  ["Hip thrust", "strength", "Barbell"], ["Bench press", "strength", "Barbell"], ["Incline dumbbell press", "strength", "Dumbbells"],
+  ["Push-up", "strength", "Bodyweight"], ["Overhead press", "strength", "Barbell"], ["Seated dumbbell shoulder press", "strength", "Dumbbells"],
+  ["Pull-up", "strength", "Bodyweight"], ["Lat pulldown", "strength", "Cable"], ["Barbell row", "strength", "Barbell"],
+  ["One-arm dumbbell row", "strength", "Dumbbell"], ["Seated cable row", "strength", "Cable"], ["Face pull", "strength", "Cable"],
+  ["Dumbbell curl", "strength", "Dumbbells"], ["Triceps pushdown", "strength", "Cable"], ["Farmer carry", "conditioning", "Dumbbells"],
+  ["Plank", "core", "Bodyweight"], ["Dead bug", "core", "Bodyweight"], ["Pallof press", "core", "Cable"], ["Hanging knee raise", "core", "Bodyweight"],
+  ["Kettlebell swing", "conditioning", "Kettlebell"], ["Rower intervals", "conditioning", "Rower"], ["Assault bike intervals", "conditioning", "Air bike"],
+  ["Incline walk", "cardio", "Treadmill"], ["Easy run", "cardio", null], ["Zone 2 bike", "cardio", "Bike"],
+  ["Hip flexor stretch", "mobility", null], ["World's greatest stretch", "mobility", null], ["Thoracic rotation", "mobility", null],
+];
+
+interface DemoWorkouts {
+  exercises: Exercise[];
+  templates: WorkoutTemplate[];
+  plans: (WorkoutPlan & { createdAt: number })[];
+  logged: (LoggedWorkout & { clientId: string })[];
+}
+const g = globalThis as unknown as { __bdWorkouts?: DemoWorkouts };
+
+function seedDemo(): DemoWorkouts {
+  const exercises: Exercise[] = STARTER_EXERCISES.map(([name, category, equipment]) => ({ id: randomUUID(), name, category, equipment, instructions: null, videoUrl: null }));
+  const ex = (n: string) => exercises.find((e) => e.name === n)!;
+  const item = (n: string, sets: number, reps: string, restSeconds: number | null = 90): WorkoutItem => ({ exerciseId: ex(n).id, name: n, sets, reps, restSeconds, notes: null });
+  const upper: WorkoutTemplate = { id: randomUUID(), name: "Upper Body A", description: "Push/pull strength day.", items: [item("Bench press", 4, "6-8", 120), item("Barbell row", 4, "8"), item("Seated dumbbell shoulder press", 3, "10"), item("Face pull", 3, "15", 60)] };
+  const lower: WorkoutTemplate = { id: randomUUID(), name: "Lower Body A", description: "Squat-focused leg day.", items: [item("Back squat", 4, "5", 150), item("Romanian deadlift", 3, "8", 120), item("Walking lunge", 3, "10 each"), item("Plank", 3, "45s", 60)] };
+  const full: WorkoutTemplate = { id: randomUUID(), name: "Full Body Express", description: "45 minutes when the day gets away from you.", items: [item("Goblet squat", 3, "12", 60), item("Push-up", 3, "AMRAP", 60), item("One-arm dumbbell row", 3, "10", 60), item("Kettlebell swing", 3, "15", 60)] };
+  const plan: WorkoutPlan & { createdAt: number } = {
+    id: randomUUID(), clientId: DEMO_IDS.marcus, name: "Strength foundation", startsOn: "2020-01-01", endsOn: null, createdAt: 0,
+    days: { 1: { name: upper.name, templateId: upper.id, items: upper.items.map((i) => ({ ...i })) }, 3: { name: lower.name, templateId: lower.id, items: lower.items.map((i) => ({ ...i })) }, 5: { name: full.name, templateId: full.id, items: full.items.map((i) => ({ ...i })) } },
+  };
+  return { exercises, templates: [upper, lower, full], plans: [plan], logged: [] };
+}
+function demo(): DemoWorkouts {
+  g.__bdWorkouts ??= seedDemo();
+  return g.__bdWorkouts;
+}
+
+function demoWorkoutStore(): WorkoutStore {
+  const d = demo();
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  return {
+    async listExercises() { return [...d.exercises].sort(byName); },
+    async addExercise(_by, e) {
+      if (d.exercises.some((x) => x.name.toLowerCase() === e.name.toLowerCase())) throw new WorkoutUserError("That exercise is already in the library.");
+      const id = randomUUID(); d.exercises.push({ id, ...e }); return id;
+    },
+    async listTemplates() { return [...d.templates].sort(byName).map((t) => ({ ...t, items: t.items.map((i) => ({ ...i })) })); },
+    async saveTemplate(_by, t) {
+      if (t.id) {
+        const cur = d.templates.find((x) => x.id === t.id);
+        if (!cur) throw new WorkoutUserError("That workout no longer exists.");
+        Object.assign(cur, { name: t.name, description: t.description, items: t.items });
+        return cur.id;
+      }
+      const id = randomUUID(); d.templates.push({ id, name: t.name, description: t.description, items: t.items }); return id;
+    },
+    async deleteTemplate(id) { d.templates = d.templates.filter((t) => t.id !== id); },
+    async getPlan(clientId) {
+      const p = d.plans.filter((x) => x.clientId === clientId).sort((a, b) => b.createdAt - a.createdAt)[0];
+      if (!p) return null;
+      const { createdAt: _c, ...plan } = p; void _c;
+      return structuredClone(plan);
+    },
+    async savePlan(_by, plan) {
+      d.plans = d.plans.filter((x) => x.clientId !== plan.clientId);
+      const id = randomUUID(); d.plans.push({ ...structuredClone(plan), id, createdAt: Date.now() }); return id;
+    },
+    async deletePlan(clientId) { d.plans = d.plans.filter((x) => x.clientId !== clientId); },
+    async listLogged(clientId, limit) {
+      return d.logged.filter((w) => w.clientId === clientId).sort((a, b) => b.performedOn.localeCompare(a.performedOn)).slice(0, limit)
+        .map(({ clientId: _c, ...w }) => { void _c; return structuredClone(w); });
+    },
+    async allSets(clientId) { return d.logged.filter((w) => w.clientId === clientId).flatMap((w) => w.sets); },
+    async logWorkout(clientId, w) {
+      const id = randomUUID();
+      d.logged.push({ id, clientId, performedOn: w.performedOn, title: w.title, durationMinutes: w.durationMinutes, perceivedEffort: w.perceivedEffort, sets: w.sets });
+      return id;
+    },
+  };
+}
+
+/* -------------------------------- supabase -------------------------------- */
+
+type ExRow = { id: string; name: string; category: ExerciseCategory; equipment: string | null; instructions: string | null; video_url: string | null };
+type TplRow = { id: string; name: string; description: string | null; structure: unknown };
+type PlanRow = { id: string; client_id: string; name: string; starts_on: string; ends_on: string | null; schedule: unknown };
+type LogRow = { exercise_id: string | null; set_number: number; reps: number | null; weight: number | string | null; weight_unit: string | null; is_personal_record: boolean };
+
+const toLb = (w: number | string | null, unit: string | null) => (w === null ? null : unit === "kg" ? Math.round(Number(w) * 22.0462) / 10 : Number(w));
+const asItems = (v: unknown): WorkoutItem[] => (Array.isArray(v) ? (v as WorkoutItem[]) : []);
+const asDays = (v: unknown): WorkoutPlan["days"] => {
+  const days = (v && typeof v === "object" && "days" in v ? (v as { days: unknown }).days : null) as Record<string, PlannedWorkout> | null;
+  const out: WorkoutPlan["days"] = {};
+  for (const [k, w] of Object.entries(days ?? {})) if (/^[0-6]$/.test(k) && w && Array.isArray(w.items)) out[Number(k)] = w;
+  return out;
+};
+
+async function supabaseWorkoutStore(): Promise<WorkoutStore> {
+  const sb = await createSupabaseServerClient();
+  const check = <T>(r: { data: T; error: { message: string; code?: string } | null }, what: string): T => {
+    if (r.error) throw new Error(`workout store: ${what} failed`); // never include row data
+    return r.data;
+  };
+  const one = <T>(r: { data: T; error: { message: string } | null }, what: string): NonNullable<T> => {
+    const d = check(r, what);
+    if (d === null || d === undefined) throw new Error(`workout store: ${what} returned nothing`);
+    return d as NonNullable<T>;
+  };
+  return {
+    async listExercises() {
+      const rows = check(await sb.from("exercises").select("id, name, category, equipment, instructions, video_url").is("owner_client_id", null).order("name"), "list exercises") ?? [];
+      return (rows as ExRow[]).map((r) => ({ id: r.id, name: r.name, category: r.category, equipment: r.equipment, instructions: r.instructions, videoUrl: r.video_url }));
+    },
+    async addExercise(by, e) {
+      const dup = check(await sb.from("exercises").select("id").is("owner_client_id", null).ilike("name", e.name.replace(/[%_\\]/g, (c) => `\\${c}`)), "check exercise") ?? [];
+      if (dup.length) throw new WorkoutUserError("That exercise is already in the library.");
+      const r = one(await sb.from("exercises").insert({ name: e.name, category: e.category, equipment: e.equipment, instructions: e.instructions, video_url: e.videoUrl, created_by: by }).select("id").single(), "add exercise");
+      return r.id;
+    },
+    async listTemplates() {
+      const rows = check(await sb.from("workout_templates").select("id, name, description, structure").order("name"), "list templates") ?? [];
+      return (rows as TplRow[]).map((r) => ({ id: r.id, name: r.name, description: r.description, items: asItems(r.structure) }));
+    },
+    async saveTemplate(by, t) {
+      const row = { name: t.name, description: t.description, structure: t.items };
+      if (t.id) {
+        const r = check(await sb.from("workout_templates").update(row).eq("id", t.id).select("id"), "update template");
+        if (!r?.length) throw new WorkoutUserError("That workout no longer exists.");
+        return t.id;
+      }
+      return one(await sb.from("workout_templates").insert({ ...row, created_by: by }).select("id").single(), "add template").id;
+    },
+    async deleteTemplate(id) { check(await sb.from("workout_templates").delete().eq("id", id), "delete template"); },
+    async getPlan(clientId) {
+      const r = check(await sb.from("workout_plans").select("id, client_id, name, starts_on, ends_on, schedule").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(), "get plan") as PlanRow | null;
+      return r ? { id: r.id, clientId: r.client_id, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, days: asDays(r.schedule) } : null;
+    },
+    async savePlan(by, plan) {
+      const row = { client_id: plan.clientId, name: plan.name, starts_on: plan.startsOn, ends_on: plan.endsOn, schedule: { days: plan.days } };
+      const cur = check(await sb.from("workout_plans").select("id").eq("client_id", plan.clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(), "find plan");
+      if (cur) { check(await sb.from("workout_plans").update(row).eq("id", cur.id), "update plan"); return cur.id; }
+      return one(await sb.from("workout_plans").insert({ ...row, created_by: by }).select("id").single(), "add plan").id;
+    },
+    async deletePlan(clientId) { check(await sb.from("workout_plans").delete().eq("client_id", clientId), "delete plan"); },
+    async listLogged(clientId, limit) {
+      const sessions = check(await sb.from("workout_sessions").select("id, performed_on, title, kind, duration_minutes, perceived_effort")
+        .eq("client_id", clientId).order("performed_on", { ascending: false }).order("created_at", { ascending: false }).limit(limit), "list workouts") ?? [];
+      if (!sessions.length) return [];
+      const logs = check(await sb.from("workout_exercise_logs").select("workout_session_id, exercise_id, set_number, reps, weight, weight_unit, is_personal_record")
+        .in("workout_session_id", sessions.map((s) => s.id)).order("set_number"), "list sets") ?? [];
+      return sessions.map((s) => ({
+        id: s.id, performedOn: s.performed_on, title: s.title ?? (s.kind === "strength" ? "Strength training" : "Workout"),
+        durationMinutes: s.duration_minutes, perceivedEffort: s.perceived_effort,
+        sets: (logs as (LogRow & { workout_session_id: string })[]).filter((l) => l.workout_session_id === s.id && l.exercise_id)
+          .map((l) => ({ exerciseId: l.exercise_id!, setNumber: l.set_number, reps: l.reps, weightLb: toLb(l.weight, l.weight_unit), isPersonalRecord: l.is_personal_record })),
+      }));
+    },
+    async allSets(clientId) {
+      const rows = check(await sb.from("workout_exercise_logs").select("exercise_id, reps, weight, weight_unit").eq("client_id", clientId).not("exercise_id", "is", null), "all sets") ?? [];
+      return (rows as Pick<LogRow, "exercise_id" | "reps" | "weight" | "weight_unit">[]).map((r) => ({ exerciseId: r.exercise_id!, reps: r.reps, weightLb: toLb(r.weight, r.weight_unit) }));
+    },
+    async logWorkout(clientId, w) {
+      const s = one(await sb.from("workout_sessions").insert({
+        client_id: clientId, plan_id: w.planId, performed_on: w.performedOn, scheduled_date: w.performedOn, kind: "strength",
+        title: w.title, duration_minutes: w.durationMinutes, perceived_effort: w.perceivedEffort,
+      }).select("id").single(), "log workout");
+      if (w.sets.length) {
+        const ins = await sb.from("workout_exercise_logs").insert(w.sets.map((x) => ({
+          workout_session_id: s.id, client_id: clientId, exercise_id: x.exerciseId, set_number: x.setNumber,
+          reps: x.reps, weight: x.weightLb, weight_unit: x.weightLb === null ? null : "lb", is_personal_record: x.isPersonalRecord,
+        })));
+        if (ins.error) { await sb.from("workout_sessions").delete().eq("id", s.id); throw new Error("workout store: log sets failed"); }
+      }
+      return s.id;
+    },
+  };
+}

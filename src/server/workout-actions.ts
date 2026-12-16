@@ -1,0 +1,131 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireClient, requireStaff } from "@/lib/auth/viewer";
+import { getNow } from "@/lib/config/env";
+import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
+import { toDateKey } from "@/lib/domain/dates";
+import {
+  exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  type ExerciseInput, type LogWorkoutInput, type PlanInput, type TemplateInput,
+} from "@/lib/domain/workouts";
+import { getRepository } from "@/lib/repo";
+import { getWorkoutStore, WorkoutUserError } from "@/lib/workouts/store";
+import { notifyPlanUpdated } from "./notify-events";
+import { coachGuard, failure, refreshClient, UserFacingError, type ActionResult } from "./shared";
+
+/**
+ * Workout designer. Library and templates: staff. A client's plan: their coach. Logging: the client.
+ * Weights, reps and notes are never logged; audits carry ids only.
+ */
+
+const fail = (e: unknown, scope: string): ActionResult => failure(e instanceof WorkoutUserError ? new UserFacingError(e.message) : e, scope);
+const refreshLibrary = () => revalidatePath("/mentor/workouts");
+
+export async function addExercise(input: ExerciseInput): Promise<ActionResult> {
+  try {
+    const e = exerciseSchema.parse(input);
+    const viewer = await requireStaff();
+    const id = await (await getWorkoutStore()).addExercise(viewer.id, e);
+    await (await getRepository()).writeAudit({ actorId: viewer.id, action: "workout.exercise_added", entityType: "exercises", entityId: id, clientId: null });
+    refreshLibrary();
+    return { ok: true, message: "Exercise added to the library." };
+  } catch (e) {
+    return fail(e, "workout exercise");
+  }
+}
+
+export async function saveWorkoutTemplate(input: TemplateInput & { id?: string | null }): Promise<ActionResult> {
+  try {
+    const t = templateSchema.parse(input);
+    const id = input.id ? z.uuid().parse(input.id) : undefined;
+    const viewer = await requireStaff();
+    const saved = await (await getWorkoutStore()).saveTemplate(viewer.id, { ...t, id });
+    await (await getRepository()).writeAudit({ actorId: viewer.id, action: id ? "workout.template_updated" : "workout.template_created", entityType: "workout_templates", entityId: saved, clientId: null });
+    refreshLibrary();
+    return { ok: true, message: id ? "Workout saved." : "Workout created." };
+  } catch (e) {
+    return fail(e, "workout template");
+  }
+}
+
+export async function deleteWorkoutTemplate(input: { id: string }): Promise<ActionResult> {
+  try {
+    const { id } = z.object({ id: z.uuid() }).parse(input);
+    const viewer = await requireStaff();
+    await (await getWorkoutStore()).deleteTemplate(id);
+    await (await getRepository()).writeAudit({ actorId: viewer.id, action: "workout.template_deleted", entityType: "workout_templates", entityId: id, clientId: null });
+    refreshLibrary();
+    return { ok: true, message: "Workout deleted. Client plans that used it keep their copy." };
+  } catch (e) {
+    return fail(e, "workout template");
+  }
+}
+
+export async function saveWorkoutPlan(input: { clientId: string; plan: PlanInput }): Promise<ActionResult> {
+  try {
+    const clientId = z.uuid().parse(input.clientId);
+    const p = planSchema.parse(input.plan);
+    const { viewer, repo } = await coachGuard(clientId);
+    const days = Object.fromEntries(Object.entries(p.days).map(([k, v]) => [Number(k), v]));
+    const id = await (await getWorkoutStore()).savePlan(viewer.id, { clientId, name: p.name, startsOn: p.startsOn, endsOn: p.endsOn, days });
+    await repo.writeAudit({ actorId: viewer.id, action: "workout.plan_saved", entityType: "workout_plans", entityId: id, clientId });
+    refreshClient(clientId);
+    notifyPlanUpdated(clientId, viewer.profile.fullName, "workout plan");
+    return { ok: true, message: "Workout plan saved." };
+  } catch (e) {
+    return fail(e, "workout plan");
+  }
+}
+
+export async function removeWorkoutPlan(input: { clientId: string }): Promise<ActionResult> {
+  try {
+    const clientId = z.uuid().parse(input.clientId);
+    const { viewer, repo } = await coachGuard(clientId);
+    await (await getWorkoutStore()).deletePlan(clientId);
+    await repo.writeAudit({ actorId: viewer.id, action: "workout.plan_removed", entityType: "workout_plans", entityId: clientId, clientId });
+    refreshClient(clientId);
+    return { ok: true, message: "Workout plan removed." };
+  } catch (e) {
+    return fail(e, "workout plan");
+  }
+}
+
+/**
+ * Client logs today's planned workout. Flags personal records, and ticks today's scheduled workout
+ * commitment (if any) so accountability stays in step without a second tap.
+ */
+export async function logPlannedWorkout(input: LogWorkoutInput): Promise<ActionResult> {
+  try {
+    const w = logWorkoutSchema.parse(input);
+    const viewer = await requireClient();
+    const repo = await getRepository();
+    const store = await getWorkoutStore();
+    const today = toDateKey(getNow(), viewer.profile.timezone);
+    const plan = await store.getPlan(viewer.id);
+    const planned = workoutForDay(plan, today);
+    if (!planned) throw new UserFacingError("There's no planned workout for today.");
+    const allowed = new Set(planned.items.map((i) => i.exerciseId));
+    const sets = w.sets.filter((s) => allowed.has(s.exerciseId) && (s.reps !== null || s.weightLb !== null));
+    if (!sets.length) throw new UserFacingError("Enter reps or weight for at least one set.");
+
+    const marked = markPersonalRecords(sets, await store.allSets(viewer.id));
+    const id = await store.logWorkout(viewer.id, {
+      planId: plan!.id, performedOn: today, title: planned.name, durationMinutes: w.durationMinutes, perceivedEffort: w.perceivedEffort, sets: marked,
+    });
+
+    const [data] = await repo.loadClients([viewer.id], { includePrivateNotes: false, includePayments: false });
+    const due = itemsForDay(data.habits.filter((h) => h.isWorkout), indexCompletions(data.completions), data.restDays, today)
+      .find((i) => !i.isRestDay && i.completion?.status !== "completed");
+    if (due) {
+      await repo.upsertCompletion({ habitId: due.habit.id, clientId: viewer.id, date: today, status: "completed", valueNumeric: null, textResponse: null, clientNote: null, recordedBy: viewer.id });
+    }
+    await repo.writeAudit({ actorId: viewer.id, action: "workout.logged", entityType: "workout_sessions", entityId: id, clientId: viewer.id });
+    refreshClient(viewer.id);
+    const prs = marked.filter((s) => s.isPersonalRecord).length;
+    return { ok: true, message: prs ? `Workout logged. ${prs} new personal record${prs > 1 ? "s" : ""}! 🏆` : "Workout logged. Nice work." };
+  } catch (e) {
+    return fail(e, "workout log");
+  }
+}

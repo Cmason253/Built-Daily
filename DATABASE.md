@@ -29,6 +29,7 @@ Never edit an applied migration; add a new one.
 | `…0022_body_stats` | `client_body_stats` (birth date, height; client writes, their mentor reads). `progress_photos.is_before`. Storage policy: a mentor can download a photo object only while the client shares it. Weigh-ins use `progress_measurements` |
 | `…0023_reminders` | `client_profiles.reminder_emails`. `automation_logs`: status `preview`, `channel`, `subject`. Setting `automations.delivery_mode` (starts `preview`). Reminder channels and default times. `automation_secret()` reads job secrets from Vault, service role only |
 | `…0024_notifications` | `push_subscriptions` (own rows only, https endpoints) and `notification_preferences` (own rows only). Event rules `event_new_message`, `event_portal_update`, `event_client_activity` (on). `automation_secret()` also serves `vapid_private_key` |
+| `…0025_exercise_library` | Data only: 37 starter exercises in the shared library (`exercises`, `owner_client_id` null). Re-runnable. Workout designer uses existing `workout_templates` (`structure` = items), `workout_plans` (`schedule` = `{days: {weekday: {name, templateId, items}}}`, a copy per client), `workout_sessions` and `workout_exercise_logs` (set-by-set, `is_personal_record`) |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

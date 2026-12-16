@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — Workout designer
+
+### Added
+- **Workouts** page for mentors: shared exercise library (37 starters, add your own with a how-to and video link) and reusable workouts built from it (sets × reps, rest, coaching notes, reorder).
+- **Workout plan** card on each client's page: pick a workout for each weekday, then customize that client's copy. Shows their recent lifts and personal records. Saving notifies the client.
+- Client **Training** tab: today's planned workout as a set-by-set logger (weight and reps), with "last time" for each lift. Logging flags personal records and ticks today's workout commitment.
+- Migration 25 seeds the starter exercise library. RLS tests for the library, templates, plans and set logs.
+
 ## [Unreleased] — Community unread badge
 
 ### Added

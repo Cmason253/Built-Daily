@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  describeItem, formatSet, fromTemplate, lastTime, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  type WorkoutPlan,
+} from "@/lib/domain/workouts";
+
+const A = "00000000-0000-4000-8000-0000000000a1";
+const B = "00000000-0000-4000-8000-0000000000b2";
+const item = (exerciseId = A) => ({ exerciseId, name: "Bench press", sets: 3, reps: "8", restSeconds: 90, notes: null });
+
+const plan: WorkoutPlan = {
+  id: "p", clientId: "c", name: "Plan", startsOn: "2026-12-01", endsOn: "2026-12-31",
+  days: { 1: { name: "Upper", templateId: null, items: [item()] } },
+};
+
+describe("workout plan schedule", () => {
+  it("returns the workout for the weekday inside the plan dates", () => {
+    expect(workoutForDay(plan, "2026-12-14")?.name).toBe("Upper"); // Monday
+    expect(workoutForDay(plan, "2026-12-15")).toBeNull(); // Tuesday: day off
+  });
+  it("returns nothing before the start or after the end", () => {
+    expect(workoutForDay(plan, "2026-11-30")).toBeNull();
+    expect(workoutForDay(plan, "2027-01-04")).toBeNull();
+    expect(workoutForDay(null, "2026-12-14")).toBeNull();
+  });
+  it("copies a template so later template edits don't change the plan", () => {
+    const t = { id: B, name: "T", description: null, items: [item()] };
+    const copy = fromTemplate(t);
+    t.items[0].sets = 9;
+    expect(copy.items[0].sets).toBe(3);
+    expect(copy.templateId).toBe(B);
+  });
+});
+
+describe("personal records", () => {
+  const set = (weightLb: number | null, reps: number | null = 5, exerciseId = A, setNumber = 1) => ({ exerciseId, setNumber, reps, weightLb });
+  it("first-ever log is a baseline, not a PR", () => {
+    expect(markPersonalRecords([set(135)], []).map((s) => s.isPersonalRecord)).toEqual([false]);
+  });
+  it("beating the best earlier weight is a PR; tying is not", () => {
+    const hist = [{ exerciseId: A, weightLb: 185, reps: 5 }];
+    expect(markPersonalRecords([set(185), set(190, 3, A, 2)], hist).map((s) => s.isPersonalRecord)).toEqual([false, true]);
+  });
+  it("only the heaviest new set of an exercise is flagged", () => {
+    const hist = [{ exerciseId: A, weightLb: 100, reps: 5 }];
+    const out = markPersonalRecords([set(105, 5, A, 1), set(110, 5, A, 2), set(108, 5, A, 3)], hist);
+    expect(out.map((s) => s.isPersonalRecord)).toEqual([false, true, false]);
+  });
+  it("ignores sets without reps or weight, and other exercises", () => {
+    const hist = [{ exerciseId: A, weightLb: 100, reps: 5 }];
+    expect(markPersonalRecords([set(200, 0), set(null, 10), set(300, 5, B)], hist).some((s) => s.isPersonalRecord)).toBe(false);
+  });
+});
+
+describe("last time", () => {
+  it("uses the most recent workout that included the exercise", () => {
+    const s = (setNumber: number, weightLb: number) => ({ exerciseId: A, setNumber, reps: 5, weightLb, isPersonalRecord: false });
+    const map = lastTime([
+      { id: "1", performedOn: "2026-12-01", title: "x", durationMinutes: null, perceivedEffort: null, sets: [s(1, 100)] },
+      { id: "2", performedOn: "2026-12-08", title: "x", durationMinutes: null, perceivedEffort: null, sets: [s(2, 115), s(1, 110)] },
+    ]);
+    expect(map.get(A)?.on).toBe("2026-12-08");
+    expect(map.get(A)?.sets.map((x) => x.weightLb)).toEqual([110, 115]);
+  });
+});
+
+describe("validation and formatting", () => {
+  it("requires at least one exercise in a template", () => {
+    expect(templateSchema.safeParse({ name: "Upper", items: [] }).success).toBe(false);
+    expect(templateSchema.safeParse({ name: "Upper", items: [item()] }).success).toBe(true);
+  });
+  it("rejects plans with no days or an end before the start", () => {
+    const base = { name: "Plan", startsOn: "2026-12-01", days: { "1": { name: "Upper", templateId: null, items: [item()] } } };
+    expect(planSchema.safeParse(base).success).toBe(true);
+    expect(planSchema.safeParse({ ...base, days: {} }).success).toBe(false);
+    expect(planSchema.safeParse({ ...base, endsOn: "2026-11-01" }).success).toBe(false);
+  });
+  it("formats sets and prescriptions", () => {
+    expect(describeItem({ sets: 4, reps: "6-8", restSeconds: 120 })).toBe("4 × 6-8 · rest 2 min");
+    expect(describeItem({ sets: 3, reps: "10", restSeconds: 45 })).toBe("3 × 10 · rest 45s");
+    expect(formatSet({ reps: 5, weightLb: 225 })).toBe("225 lb × 5");
+    expect(formatSet({ reps: 12, weightLb: null })).toBe("12 reps");
+  });
+});

@@ -1,10 +1,13 @@
-import { Dumbbell } from "lucide-react";
+import { Dumbbell, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { CommitmentItem } from "@/components/client/commitment-item";
 import { EmptyState } from "@/components/ui/empty-state";
+import { WorkoutLogger } from "@/components/workouts/workout-logger";
 import { getClientHome } from "@/lib/dal/client";
+import { loadClientWorkouts } from "@/lib/dal/workouts";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { addDays, dateRange, formatDateKey, startOfWeek } from "@/lib/domain/dates";
+import { formatSet } from "@/lib/domain/workouts";
 
 export const metadata: Metadata = { title: "Training" };
 
@@ -14,7 +17,13 @@ export default async function TrainingPage() {
   const idx = indexCompletions(h.data.completions);
   const week = dateRange(startOfWeek(h.today), addDays(startOfWeek(h.today), 6));
   const todays = itemsForDay(workouts, idx, h.data.restDays, h.today);
-  const history = [...h.data.workouts].sort((a, b) => b.performedOn.localeCompare(a.performedOn)).slice(0, 10);
+  const wv = await loadClientWorkouts(h.viewer, h.viewer.id);
+  // Logged workouts with sets (workout designer) plus simple logs, newest first, no duplicates.
+  const logged = new Map(wv.recent.map((w) => [w.id, w]));
+  const history = [
+    ...wv.recent,
+    ...h.data.workouts.filter((w) => !logged.has(w.id)).map((w) => ({ id: w.id, performedOn: w.performedOn, title: w.title, durationMinutes: w.durationMinutes, perceivedEffort: w.perceivedEffort, sets: [] })),
+  ].sort((a, b) => b.performedOn.localeCompare(a.performedOn)).slice(0, 10);
   return (
     <div className="space-y-6 animate-fade-up">
       <header><p className="eyebrow">Body</p><h1 className="display mt-2 text-2xl">Training</h1></header>
@@ -38,8 +47,15 @@ export default async function TrainingPage() {
         <p className="mt-3 text-[0.7rem] text-subtle">• scheduled · ✓ logged · Rest = planned recovery</p>
       </section>
 
+      {wv.todays && (
+        <section aria-labelledby="todays-workout">
+          <h2 id="todays-workout" className="display mb-3 text-sm">Today&apos;s workout</h2>
+          <WorkoutLogger workout={wv.todays} last={wv.last} loggedToday={wv.loggedToday} />
+        </section>
+      )}
+
       <section>
-        <h2 className="display mb-3 text-sm">Today</h2>
+        <h2 className="display mb-3 text-sm">{wv.todays ? "Today's commitments" : "Today"}</h2>
         {todays.length ? <ul className="space-y-2">{todays.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} />)}</ul> : <p className="text-sm text-muted">No training scheduled today — recovery counts.</p>}
       </section>
 
@@ -48,14 +64,21 @@ export default async function TrainingPage() {
         {history.length === 0 ? <EmptyState icon={Dumbbell} title="No workouts logged yet" /> : (
           <ul className="divide-y divide-line rounded-2xl border border-line bg-card px-4">
             {history.map((w) => (
-              <li key={w.id} className="flex items-center justify-between py-3 text-sm">
-                <span>{w.title}</span>
-                <span className="text-xs text-muted">{formatDateKey(w.performedOn, { weekday: "short", month: "short", day: "numeric" })} · {w.durationMinutes} min</span>
+              <li key={w.id} className="py-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate">{w.title}</span>
+                  <span className="shrink-0 text-xs text-muted">{formatDateKey(w.performedOn, { weekday: "short", month: "short", day: "numeric" })}{w.durationMinutes ? ` · ${w.durationMinutes} min` : ""}</span>
+                </div>
+                {w.sets.some((x) => x.isPersonalRecord) && (
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gold">
+                    <Trophy className="size-3" aria-hidden />
+                    {w.sets.filter((x) => x.isPersonalRecord).map((x) => <span key={`${x.exerciseId}-${x.setNumber}`}>PR: {wv.names[x.exerciseId] ?? "Lift"} {formatSet(x)}</span>)}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[0.7rem] text-subtle">Exercise library, sets, reps and personal records arrive in Phase 4.</p>
       </section>
     </div>
   );

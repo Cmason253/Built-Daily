@@ -1083,3 +1083,52 @@ test.describe("site header", () => {
     await expect(page.locator("#site-menu")).toHaveCount(0);
   });
 });
+
+test.describe("workout designer", () => {
+  test("mentor builds a workout, assigns a plan, client logs sets; clients can't reach the designer", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
+    test.setTimeout(120_000);
+    const name = `Leg Day ${Date.now() % 100000}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/workouts");
+    await expect(page.getByRole("heading", { name: "Workouts", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "New workout" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Add exercise").selectOption({ label: "Goblet squat (Dumbbell)" });
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByLabel("Goblet squat sets").fill("2");
+    await page.getByLabel("Goblet squat reps").fill("12");
+    await page.getByRole("button", { name: "Save workout" }).click();
+    await expect(page.getByText("Workout created.")).toBeVisible();
+    await expect(page.getByTestId("workout-template").filter({ hasText: name })).toContainText("2 × 12");
+
+    // Assign it every day so the client sees it whatever today is.
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000102");
+    await page.getByRole("button", { name: /Create plan|Edit plan/ }).click();
+    for (const d of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) await page.getByLabel(`${d} workout`).selectOption({ label: name });
+    await page.getByRole("button", { name: "Customize" }).first().click();
+    await page.getByLabel("Goblet squat reps").fill("15");
+    await page.getByRole("button", { name: "Save plan" }).click();
+    await expect(page.getByText("Workout plan saved.")).toBeVisible();
+    await expect(page.getByTestId("plan-day").first()).toContainText("2 × 15");
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Danielle Ortiz");
+    await cp.goto("/client/training");
+    await expect(cp.getByRole("heading", { name: "Today's workout" })).toBeVisible();
+    await cp.getByLabel("Goblet squat set 1 weight").fill("50");
+    await cp.getByLabel("Goblet squat set 1 reps").fill("15");
+    await cp.getByLabel("Goblet squat set 2 weight").fill("55");
+    await cp.getByLabel("Goblet squat set 2 reps").fill("12");
+    await cp.getByRole("button", { name: "Log workout" }).click();
+    await expect(cp.getByText(/Workout logged/)).toBeVisible();
+    await expect(cp.getByText(/logged for today/)).toBeVisible();
+    await cp.goto("/mentor/workouts");
+    await expect(cp).not.toHaveURL(/\/mentor\/workouts/);
+    await other.close();
+
+    await page.reload();
+    await expect(page.getByText("55 lb × 12")).toBeVisible();
+  });
+});

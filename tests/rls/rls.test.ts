@@ -1009,4 +1009,72 @@ d("Row Level Security", () => {
     });
   });
 
+  describe("workout designer", () => {
+    const plan = (client: string) => ["insert into public.workout_plans (client_id, name, starts_on, schedule) values ($1, 'Plan', '2026-12-01', '{\"days\":{}}') returning id", [client]] as [string, unknown[]];
+
+    it("the shared exercise library is readable by everyone signed in, written by staff", async () => {
+      await as(U.mentorA, async (q) => {
+        await q("insert into public.exercises (name, category) values ('Coach lift', 'strength')");
+      });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q("insert into public.exercises (name, category) values ('Library lift', 'strength')");
+        await q("set local role authenticated");
+        expect((await q("select name from public.exercises where owner_client_id is null")).rows.map((r) => r.name)).toContain("Library lift");
+        await expect(q("insert into public.exercises (name, category) values ('Client lift', 'strength')")).rejects.toThrow(/row-level security/);
+      });
+    });
+
+    it("workout templates are staff-only", async () => {
+      await as(U.mentorA, async (q) => {
+        await q("insert into public.workout_templates (name, structure) values ('Upper A', '[]')");
+      });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q("insert into public.workout_templates (name, structure) values ('Upper A', '[]')");
+        await q("set local role authenticated");
+        expect((await q("select * from public.workout_templates")).rows).toHaveLength(0);
+        await expect(q("insert into public.workout_templates (name, structure) values ('Mine', '[]')")).rejects.toThrow(/row-level security/);
+      });
+    });
+
+    it("a plan is written by the client's coach and read by that client only", async () => {
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        await expect(q(...plan(U.client2))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q(...plan(U.client2));
+        await q("set local role authenticated");
+        expect((await q("select client_id from public.workout_plans")).rows.map((r) => r.client_id)).toEqual([U.client1]);
+        await expect(q(...plan(U.client1))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.mentorB, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q("set local role authenticated");
+        expect((await q("select * from public.workout_plans where client_id = $1", [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
+    it("clients log their own sets; their coach reads them; nobody else does", async () => {
+      await as(U.client1, async (q) => {
+        const s = (await q("insert into public.workout_sessions (client_id, performed_on, title) values ($1, '2026-12-14', 'Upper A') returning id", [U.client1])).rows[0].id;
+        await q("insert into public.workout_exercise_logs (workout_session_id, client_id, set_number, reps, weight, weight_unit) values ($1, $2, 1, 8, 135, 'lb')", [s, U.client1]);
+        await expect(q("insert into public.workout_sessions (client_id, performed_on) values ($1, '2026-12-14')", [U.client2])).rejects.toThrow(/row-level security/);
+      });
+      for (const [uid, visible] of [[U.mentorA, 1], [U.admin, 1], [U.mentorB, 0], [U.client2, 0]] as const) {
+        await as(uid, async (q) => {
+          await q("reset role");
+          const s = (await q("insert into public.workout_sessions (client_id, performed_on) values ($1, '2026-12-14') returning id", [U.client1])).rows[0].id;
+          await q("insert into public.workout_exercise_logs (workout_session_id, client_id, set_number, reps) values ($1, $2, 1, 8)", [s, U.client1]);
+          await q("set local role authenticated");
+          expect((await q("select * from public.workout_exercise_logs where client_id = $1", [U.client1])).rows).toHaveLength(visible);
+        });
+      }
+    });
+  });
+
 });

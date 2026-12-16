@@ -1,0 +1,208 @@
+import { z } from "zod";
+import { weekdayOf, type DateKey } from "./dates";
+
+/**
+ * Workout programming. Pure: no I/O. A mentor builds reusable templates from the exercise library,
+ * then assigns a weekly plan to a client. The plan stores a *copy* of each day's workout, so editing
+ * a template never silently changes a client's plan, and the plan can be tweaked for one person.
+ */
+
+export const EXERCISE_CATEGORIES = ["strength", "cardio", "mobility", "core", "conditioning", "other"] as const;
+export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
+
+export interface Exercise {
+  id: string;
+  name: string;
+  category: ExerciseCategory;
+  equipment: string | null;
+  instructions: string | null;
+  videoUrl: string | null;
+}
+
+/** One line of a workout: "Bench press — 4 × 8, rest 90s". Reps is text so "8-10" or "30s" work. */
+export interface WorkoutItem {
+  exerciseId: string;
+  name: string;
+  sets: number;
+  reps: string;
+  restSeconds: number | null;
+  notes: string | null;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  items: WorkoutItem[];
+}
+
+/** A day's workout inside a client's plan (copied from a template, then editable). */
+export interface PlannedWorkout {
+  name: string;
+  templateId: string | null;
+  items: WorkoutItem[];
+}
+
+export interface WorkoutPlan {
+  id: string;
+  clientId: string;
+  name: string;
+  startsOn: DateKey;
+  endsOn: DateKey | null;
+  /** Keyed by weekday, 0 = Sunday … 6 = Saturday. Missing day = no planned workout. */
+  days: Partial<Record<number, PlannedWorkout>>;
+}
+
+export interface SetLog {
+  exerciseId: string;
+  setNumber: number;
+  reps: number | null;
+  weightLb: number | null;
+  isPersonalRecord: boolean;
+}
+
+export interface LoggedWorkout {
+  id: string;
+  performedOn: DateKey;
+  title: string;
+  durationMinutes: number | null;
+  perceivedEffort: number | null;
+  sets: SetLog[];
+}
+
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+/** Display order: Monday first. */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/* ------------------------------- validation ------------------------------- */
+
+const text = (max: number) => z.string().trim().max(max);
+const optText = (max: number) => text(max).transform((s) => (s ? s : null)).nullable().optional().transform((v) => v ?? null);
+
+export const exerciseSchema = z.object({
+  name: text(120).min(2, "Give the exercise a name."),
+  category: z.enum(EXERCISE_CATEGORIES),
+  equipment: optText(80),
+  instructions: optText(4000),
+  videoUrl: z.union([z.literal(""), z.url({ protocol: /^https$/, message: "Video links must start with https://" })]).nullable().optional()
+    .transform((v) => (v ? v : null)),
+});
+export type ExerciseInput = z.input<typeof exerciseSchema>;
+
+export const workoutItemSchema = z.object({
+  exerciseId: z.uuid(),
+  name: text(120).min(1),
+  sets: z.coerce.number().int().min(1, "Sets must be 1 or more.").max(20, "20 sets max."),
+  reps: text(20).min(1, "Add reps, e.g. 8 or 8-10."),
+  restSeconds: z.coerce.number().int().min(0).max(900).nullable().optional().transform((v) => v ?? null),
+  notes: optText(300),
+});
+
+export const templateSchema = z.object({
+  name: text(120).min(2, "Give the workout a name."),
+  description: optText(1000),
+  items: z.array(workoutItemSchema).min(1, "Add at least one exercise.").max(30, "30 exercises max."),
+});
+export type TemplateInput = z.input<typeof templateSchema>;
+
+const plannedSchema = z.object({ name: text(120).min(1), templateId: z.uuid().nullable(), items: z.array(workoutItemSchema).min(1).max(30) });
+
+export const planSchema = z.object({
+  name: text(120).min(2, "Give the plan a name."),
+  startsOn: z.iso.date(),
+  endsOn: z.iso.date().nullable().optional().transform((v) => v ?? null),
+  days: z.record(z.string().regex(/^[0-6]$/), plannedSchema),
+}).refine((p) => !p.endsOn || p.endsOn >= p.startsOn, { message: "The end date must be after the start date." })
+  .refine((p) => Object.keys(p.days).length > 0, { message: "Assign a workout to at least one day." });
+export type PlanInput = z.input<typeof planSchema>;
+
+export const setEntrySchema = z.object({
+  exerciseId: z.uuid(),
+  setNumber: z.number().int().min(1).max(50),
+  reps: z.number().int().min(0).max(1000).nullable(),
+  weightLb: z.number().min(0).max(2000).nullable(),
+});
+
+export const logWorkoutSchema = z.object({
+  durationMinutes: z.number().int().min(1).max(600).nullable(),
+  perceivedEffort: z.number().int().min(1).max(10).nullable(),
+  sets: z.array(setEntrySchema).max(300),
+});
+export type LogWorkoutInput = z.input<typeof logWorkoutSchema>;
+
+/* --------------------------------- logic --------------------------------- */
+
+export function planIsActive(plan: Pick<WorkoutPlan, "startsOn" | "endsOn">, day: DateKey): boolean {
+  return plan.startsOn <= day && (!plan.endsOn || plan.endsOn >= day);
+}
+
+/** The planned workout for a date, or null (no plan, outside its dates, or a day off). */
+export function workoutForDay(plan: WorkoutPlan | null, day: DateKey): PlannedWorkout | null {
+  if (!plan || !planIsActive(plan, day)) return null;
+  return plan.days[weekdayOf(day)] ?? null;
+}
+
+/** Copy a template into a plan day, so later edits to the template don't touch the client. */
+export function fromTemplate(t: WorkoutTemplate): PlannedWorkout {
+  return { name: t.name, templateId: t.id, items: t.items.map((i) => ({ ...i })) };
+}
+
+/** Heaviest weight ever lifted per exercise, from past logs. */
+export function bestWeights(history: Pick<SetLog, "exerciseId" | "weightLb" | "reps">[]): Map<string, number> {
+  const best = new Map<string, number>();
+  for (const s of history) {
+    if (s.weightLb === null || !s.reps) continue;
+    if (s.weightLb > (best.get(s.exerciseId) ?? 0)) best.set(s.exerciseId, s.weightLb);
+  }
+  return best;
+}
+
+/**
+ * Mark personal records: a set is a PR when its weight beats every earlier set of that exercise
+ * (including earlier sets in this same workout). An exercise's first-ever log is a baseline, not a PR.
+ * Sets with no weight or no reps never count.
+ */
+export function markPersonalRecords<T extends Omit<SetLog, "isPersonalRecord">>(sets: T[], history: Pick<SetLog, "exerciseId" | "weightLb" | "reps">[]): (T & { isPersonalRecord: boolean })[] {
+  const best = bestWeights(history);
+  const out: (T & { isPersonalRecord: boolean })[] = [];
+  const prMarked = new Map<string, number>(); // exerciseId → index of the PR set so far (one PR per exercise)
+  for (const s of sets) {
+    const prev = best.get(s.exerciseId);
+    const counts = s.weightLb !== null && !!s.reps;
+    const isPr = counts && prev !== undefined && s.weightLb! > prev;
+    if (counts && (prev === undefined || s.weightLb! > prev)) best.set(s.exerciseId, s.weightLb!);
+    if (isPr) {
+      const earlier = prMarked.get(s.exerciseId);
+      if (earlier !== undefined) out[earlier].isPersonalRecord = false;
+      prMarked.set(s.exerciseId, out.length);
+    }
+    out.push({ ...s, isPersonalRecord: isPr });
+  }
+  return out;
+}
+
+/** "Last time" hint per exercise: the sets from the most recent workout that included it. */
+export function lastTime(history: LoggedWorkout[]): Map<string, { on: DateKey; sets: SetLog[] }> {
+  const map = new Map<string, { on: DateKey; sets: SetLog[] }>();
+  const newestFirst = [...history].sort((a, b) => b.performedOn.localeCompare(a.performedOn));
+  for (const w of newestFirst) {
+    for (const s of w.sets) {
+      const hit = map.get(s.exerciseId);
+      if (!hit) map.set(s.exerciseId, { on: w.performedOn, sets: [s] });
+      else if (hit.on === w.performedOn) hit.sets.push(s);
+    }
+  }
+  for (const v of map.values()) v.sets.sort((a, b) => a.setNumber - b.setNumber);
+  return map;
+}
+
+export function describeItem(i: Pick<WorkoutItem, "sets" | "reps" | "restSeconds">): string {
+  return `${i.sets} × ${i.reps}${i.restSeconds ? ` · rest ${i.restSeconds >= 60 && i.restSeconds % 60 === 0 ? `${i.restSeconds / 60} min` : `${i.restSeconds}s`}` : ""}`;
+}
+
+export function formatSet(s: Pick<SetLog, "reps" | "weightLb">): string {
+  if (s.weightLb !== null && s.reps !== null) return `${s.weightLb} lb × ${s.reps}`;
+  if (s.reps !== null) return `${s.reps} reps`;
+  if (s.weightLb !== null) return `${s.weightLb} lb`;
+  return "—";
+}

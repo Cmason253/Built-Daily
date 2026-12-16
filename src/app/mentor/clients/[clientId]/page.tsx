@@ -16,7 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
+import { WorkoutPlanCard } from "@/components/workouts/plan-card";
 import { loadBody } from "@/lib/dal/body";
+import { loadClientWorkouts } from "@/lib/dal/workouts";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { ASSESSMENT_KINDS } from "@/lib/domain/assessments";
@@ -29,7 +31,7 @@ export const metadata: Metadata = { title: "Client profile" };
 export default async function ClientProfilePage({ params }: { params: Promise<{ clientId: string }> }) {
   const { clientId } = await params;
   const d = await getClientDetail(clientId);
-  const body = await loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled);
+  const [body, workouts] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId)]);
   const { data, summary: s } = d;
   const now = new Date(d.now);
   const tz = d.mentorTimezone;
@@ -174,6 +176,8 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           </Card>
 
           <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
+
+          <WorkoutPlanCard clientId={clientId} view={workouts} />
 
           <Card>
             <CardHeader><CardTitle>Body &amp; progress photos</CardTitle></CardHeader>

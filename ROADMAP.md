@@ -42,7 +42,7 @@ calendar & booking with buffers.
 ## Phase 4 — Client experience
 - [x] Body stats (age, height, weigh-ins) and before/current progress photos (private, shareable, consent, deletion)
 - [x] Community group chat (BUILT DAILY Crew): opt-in, display names, photos (metadata stripped), tapbacks, reports, moderation; admin can close it
-Workout builder & exercise library, PRs, nutrition/lifestyle logging, real-time messaging + attachments +
+~~Workout builder & exercise library, PRs~~ (done: /mentor/workouts, client plan card, Training logger), nutrition/lifestyle logging, real-time messaging + attachments +
 templates, progress photos (signed URLs, consent, deletion), progress reports, resources, PWA install/offline.
 
 ## Phase 5 — Automation & AI
