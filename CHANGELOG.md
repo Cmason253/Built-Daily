@@ -3,6 +3,7 @@
 ## [Unreleased] — Community unread badge
 
 ### Added
+- Fix: client detail page no longer overflows the screen on phones.
 - Fix: Command Center Priorities card no longer overflows the screen on phones; action buttons wrap.
 - Red unread count on **Community** in the mentor menu, and a red dot on the phone menu button, when there are new Crew posts. Clears once you open Community.
 - The client Crew tab badge is now red too, so "new" looks the same everywhere.

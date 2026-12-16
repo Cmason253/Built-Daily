@@ -80,15 +80,15 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+        <div className="min-w-0 space-y-6">
           {d.priorities.length > 0 && (
             <PriorityQueue title="Open priorities" items={d.priorities} now={d.now} hidden={{ completed: 0, snoozed: 0 }} firstNames={{ [s.id]: firstName }} />
           )}
 
           <Card>
             <CardHeader><div><CardTitle>Accountability</CardTitle><CardDescription>Only scheduled commitments count. Rest days and excused items are excluded.</CardDescription></div></CardHeader>
-            <CardContent className="grid gap-6 lg:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div>
                 <p className="eyebrow mb-2">Last 14 days</p>
                 <CompletionBars ariaLabel="Daily completion, last 14 days" data={d.series14.map((p) => ({ label: formatDateKey(p.date, { day: "numeric" }), pct: p.pct }))} />
@@ -105,7 +105,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
               <CardTitle>Commitments</CardTitle>
               <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/commitments`}><ListChecks /> Manage</Link></Button>
             </CardHeader>
-            <CardContent className="grid gap-5 md:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {commitmentDays.map(({ day, items }) => (
                 <div key={day}>
                   <p className="eyebrow mb-2">{day === s.today ? "Today" : "Yesterday"}</p>
@@ -157,7 +157,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader><CardTitle>Next session</CardTitle></CardHeader>
             <CardContent>
