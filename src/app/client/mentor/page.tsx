@@ -17,7 +17,7 @@ export default async function ClientMentorPage() {
     <div className="space-y-6 animate-fade-up">
       <section aria-label="Messages">
         <MentorChat
-          mentorName={h.mentor?.fullName ?? "Your mentor"} timezone={tz} now={h.now}
+          mentorName={h.mentor?.fullName ?? "Your mentor"} mentorAvatar={h.mentor?.avatarUrl} timezone={tz} now={h.now}
           messages={thread.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderId === h.viewer.id, readAt: m.readAt }))}
           unread={thread.filter((m) => m.senderId !== h.viewer.id && !m.readAt).length}
         />

@@ -16,7 +16,7 @@ export default async function MentorLayout({ children }: { children: React.React
   ]);
   const footer = (
     <div className="flex items-center gap-3 border-t border-line pt-4">
-      <Avatar initials={initialsOf(viewer.profile.fullName)} size="sm" />
+      <Avatar initials={initialsOf(viewer.profile.fullName)} src={viewer.profile.avatarUrl} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{viewer.profile.fullName}</p>
         <p className="text-[0.65rem] uppercase tracking-[0.18em] text-gold">{viewer.isAdmin ? "Founder · Admin" : "Mentor"}</p>

@@ -50,7 +50,7 @@ export function TeamManager({ view }: { view: TeamView }) {
         <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
           {view.members.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="team-member">
-              <Avatar initials={initialsOf(m.fullName)} />
+              <Avatar initials={initialsOf(m.fullName)} src={m.avatarUrl} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{m.fullName}{m.id === view.viewerId && <span className="text-muted"> (you)</span>}</p>
                 <p className="truncate text-xs text-muted">{m.email}</p>

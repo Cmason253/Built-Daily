@@ -16,7 +16,7 @@ export function Thread({ thread, now }: { thread: ThreadView; now: string }) {
   }, [thread.unread, thread.clientId, router]);
   return (
     <ChatView
-      title={thread.name} titleHref={`/mentor/clients/${thread.clientId}`} backHref="/mentor/messages"
+      title={thread.name} avatarSrc={thread.avatarUrl} titleHref={`/mentor/clients/${thread.clientId}`} backHref="/mentor/messages"
       messages={thread.messages.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: !m.fromClient, readAt: m.readAt }))}
       timezone={thread.timezone} now={now} inputLabel={`Message ${thread.firstName}`} emptyText={`No messages yet. Say hello to ${thread.firstName}.`}
       pending={pending}

@@ -4,6 +4,7 @@ import { getNow } from "../config/env";
 import { initialsOf, tallyReactions, type ReactionKind } from "../domain/community";
 import { getCommunityStore, type CommunityMember, type CommunityStore } from "../community/store";
 import { AccessDeniedError } from "./access";
+import { avatarUrls } from "./avatar";
 
 /**
  * Group chat access, resolved for one viewer. Clients and staff may join; reading needs an active
@@ -46,6 +47,7 @@ export interface ChatMessageView {
   authorName: string;
   initials: string;
   authorIsStaff: boolean;
+  authorAvatarUrl: string | null;
   isMine: boolean;
   body: string | null;
   photo: { src: string; width: number; height: number } | null;
@@ -59,7 +61,7 @@ export interface ChatFeed {
   messages: ChatMessageView[];
   hasMore: boolean;
   memberCount: number;
-  members: { userId: string; displayName: string; initials: string; isStaff: boolean }[];
+  members: { userId: string; displayName: string; initials: string; isStaff: boolean; avatarUrl: string | null }[];
 }
 
 export const FEED_PAGE = 60;
@@ -74,10 +76,11 @@ export async function loadCommunityFeed(viewer: Viewer, before?: string): Promis
   const reactions = await store.listReactions(page.map((m) => m.id));
   const byId = new Map(members.map((m) => [m.userId, m]));
   const active = members.filter((m) => !m.removedAt);
+  const photos = await avatarUrls(active.map((m) => m.userId));
   return {
     hasMore,
     memberCount: active.length,
-    members: active.map((m) => ({ userId: m.userId, displayName: m.displayName, initials: initialsOf(m.displayName), isStaff: m.isStaff })),
+    members: active.map((m) => ({ userId: m.userId, displayName: m.displayName, initials: initialsOf(m.displayName), isStaff: m.isStaff, avatarUrl: photos.get(m.userId) ?? null })),
     messages: page.map((m) => {
       const author = byId.get(m.authorId);
       // Removed members' past messages stay (until deleted) but show a neutral name.
@@ -89,6 +92,7 @@ export async function loadCommunityFeed(viewer: Viewer, before?: string): Promis
         authorName,
         initials: initialsOf(authorName),
         authorIsStaff: !!author?.isStaff,
+        authorAvatarUrl: author && !author.removedAt ? photos.get(m.authorId) ?? null : null,
         isMine: m.authorId === viewer.id,
         body: m.body,
         photo: m.photoPath ? { src: `/api/community/photos/${m.id}`, width: m.photoWidth ?? 1, height: m.photoHeight ?? 1 } : null,

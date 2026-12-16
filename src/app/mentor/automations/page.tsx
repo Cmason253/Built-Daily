@@ -62,7 +62,7 @@ export default async function AutomationsPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>For you</CardTitle><CardDescription>Working days only. Saturdays and your unavailable days are skipped (My schedule).</CardDescription></CardHeader>
+        <CardHeader><CardTitle>For you</CardTitle><CardDescription>Working days only. Saturdays and your unavailable days are skipped (Settings).</CardDescription></CardHeader>
         <CardContent><ul className="divide-y divide-line">{mentor.map(ruleRow)}</ul></CardContent>
       </Card>
 

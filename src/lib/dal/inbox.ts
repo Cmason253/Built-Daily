@@ -8,6 +8,7 @@ import { AccessDeniedError, assertCanCoachClient, coachableClientIds } from "./a
 export interface InboxRow {
   clientId: string;
   name: string;
+  avatarUrl: string | null;
   unread: number;
   last: { body: string; fromClient: boolean; createdAt: string } | null;
 }
@@ -27,10 +28,11 @@ export async function loadInbox(): Promise<InboxRow[]> {
   const ids = await coachableClientIds(viewer, repo);
   const [summaries, profiles] = await Promise.all([repo.messageSummaries(ids), Promise.all(ids.map((id) => repo.getProfile(id)))]);
   const names = new Map(profiles.filter((p) => p).map((p) => [p!.id, p!.fullName]));
+  const photos = new Map(profiles.filter((p) => p).map((p) => [p!.id, p!.avatarUrl]));
   return summaries
     .filter((s) => names.has(s.clientId))
     .map((s) => ({
-      clientId: s.clientId, name: names.get(s.clientId)!, unread: s.unreadFromClient,
+      clientId: s.clientId, name: names.get(s.clientId)!, avatarUrl: photos.get(s.clientId) ?? null, unread: s.unreadFromClient,
       last: s.last ? { body: s.last.body, fromClient: s.last.senderId === s.clientId, createdAt: s.last.createdAt } : null,
     }))
     .sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0)
@@ -42,6 +44,7 @@ export interface ThreadView {
   clientId: string;
   name: string;
   firstName: string;
+  avatarUrl: string | null;
   timezone: string;
   messages: (Message & { fromClient: boolean })[];
   unread: number;
@@ -60,7 +63,7 @@ export async function loadThread(clientId: string): Promise<ThreadView> {
   const [data] = await repo.loadClients([clientId], { includePrivateNotes: false, includePayments: false });
   const messages = [...data.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((m) => ({ ...m, fromClient: m.senderId === clientId }));
   return {
-    clientId, name: data.profile.fullName, firstName: data.profile.preferredName ?? data.profile.fullName.split(" ")[0],
+    clientId, name: data.profile.fullName, firstName: data.profile.preferredName ?? data.profile.fullName.split(" ")[0], avatarUrl: data.profile.avatarUrl,
     timezone: viewer.profile.timezone, messages, unread: messages.filter((m) => m.fromClient && !m.readAt).length,
   };
 }

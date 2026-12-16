@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { ReminderEmailsToggle } from "@/components/automations/automation-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProfilePhoto } from "@/components/shared/profile-photo";
 import { NotificationSettings } from "@/components/notify/notification-settings";
 import { requireClient } from "@/lib/auth/viewer";
 import { getNotifyStore } from "@/lib/notify/store";
 import { getRepository } from "@/lib/repo";
+import { initialsOf } from "@/lib/domain/summary";
 
 export const metadata: Metadata = { title: "Settings · BUILT DAILY" };
 
@@ -20,6 +22,16 @@ export default async function ClientSettingsPage() {
   return (
     <div className="space-y-5 animate-fade-up">
       <h1 className="display text-2xl">Settings</h1>
+      <Card>
+        <CardHeader><CardTitle>Profile photo</CardTitle></CardHeader>
+        <CardContent>
+          <ProfilePhoto
+            initials={initialsOf(viewer.profile.fullName)}
+            src={viewer.profile.avatarUrl}
+            note="Shown to your mentor and, if you've joined, the Crew chat."
+          />
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader><CardTitle>Notifications</CardTitle></CardHeader>
         <CardContent className="space-y-5">

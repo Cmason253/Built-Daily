@@ -7,7 +7,7 @@ import { useAction } from "@/components/shared/use-action";
 import { markMentorMessagesRead, sendClientMessage } from "@/server/client-actions";
 
 /** Client side of the conversation with their mentor (iMessage style). Opening it marks their messages read. */
-export function MentorChat({ mentorName, messages, unread, timezone, now }: { mentorName: string; messages: ChatMessage[]; unread: number; timezone: string; now: string }) {
+export function MentorChat({ mentorName, mentorAvatar, messages, unread, timezone, now }: { mentorName: string; mentorAvatar?: string | null; messages: ChatMessage[]; unread: number; timezone: string; now: string }) {
   const { pending, run } = useAction();
   const router = useRouter();
   useEffect(() => {
@@ -15,7 +15,7 @@ export function MentorChat({ mentorName, messages, unread, timezone, now }: { me
   }, [unread]);
   return (
     <ChatView
-      title={mentorName} messages={messages} timezone={timezone} now={now}
+      title={mentorName} avatarSrc={mentorAvatar} messages={messages} timezone={timezone} now={now}
       inputLabel="Message your mentor" emptyText={`No messages yet. Say hi to ${mentorName.split(" ")[0]}.`}
       pending={pending}
       onSend={(body, sent) => run(() => sendClientMessage({ body }), { onSuccess: () => { sent(); router.refresh(); } })}

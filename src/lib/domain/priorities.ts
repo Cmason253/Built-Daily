@@ -29,6 +29,7 @@ export interface PriorityItem {
   clientId: string;
   clientName: string;
   clientInitials: string;
+  clientAvatarUrl?: string | null;
   trigger: PriorityTrigger;
   label: string;
   reason: string;
@@ -119,7 +120,7 @@ export function buildPriorityQueue(input: BuildQueueInput): PriorityQueue {
 
   for (const c of input.clients) {
     if (c.status === "paused" || c.status === "graduated") continue;
-    const base = { clientId: c.id, clientName: c.name, clientInitials: c.initials, dueAt: null, taskId: null };
+    const base = { clientId: c.id, clientName: c.name, clientInitials: c.initials, clientAvatarUrl: c.avatarUrl, dueAt: null, taskId: null };
     const startOfClientDay = (d: string) => zonedTimeToUtc(d, "00:00", c.timezone).toISOString();
 
     if (c.openSupportRequest) {
@@ -291,6 +292,7 @@ export function buildPriorityQueue(input: BuildQueueInput): PriorityQueue {
       clientId: c.id,
       clientName: c.name,
       clientInitials: c.initials,
+      clientAvatarUrl: c.avatarUrl,
       trigger: "manual",
       label: TRIGGER_LABELS.manual,
       reason: t.title,

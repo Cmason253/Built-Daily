@@ -24,10 +24,12 @@ const HOUR = 60 * 60_000;
  * gaps, Delivered/Read under your last message, and a rounded "iMessage" box with a blue send arrow.
  */
 export function ChatView({
-  title, titleHref, backHref, messages, timezone, now, inputLabel, emptyText, pending, onSend, className,
+  title, titleHref, backHref, avatarSrc, messages, timezone, now, inputLabel, emptyText, pending, onSend, className,
 }: {
   title: string;
   titleHref?: string;
+  /** Profile photo of the other person; initials when absent. */
+  avatarSrc?: string | null;
   backHref?: string;
   messages: ChatMessage[];
   timezone: string;
@@ -65,7 +67,7 @@ export function ChatView({
             <ChevronLeft className="size-7" strokeWidth={2.5} />
           </Link>
         )}
-        <span className="grid size-11 place-items-center rounded-full bg-gradient-to-b from-[#a4a9b6] to-[#858a96] text-sm font-semibold text-white" aria-hidden>{initialsOf(title)}</span>
+        <ChatAvatar name={title} src={avatarSrc} className="size-11 text-sm" />
         {titleHref ? (
           <Link href={titleHref} className="flex items-center gap-0.5 text-[12px] text-white/90">
             <h1 className="font-normal">{title}</h1><ChevronRight className="size-3 text-white/40" />
@@ -108,5 +110,17 @@ export function ChatView({
         </div>
       </form>
     </div>
+  );
+}
+
+/** iMessage-style round photo, falling back to initials on the grey gradient. Decorative (names are shown as text). */
+export function ChatAvatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
+  return (
+    <span aria-hidden className={cn("grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-b from-[#a4a9b6] to-[#858a96] font-semibold text-white", className)}>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- private, access-checked route
+        <img src={src} alt="" className="size-full object-cover" />
+      ) : initialsOf(name)}
+    </span>
   );
 }

@@ -1129,4 +1129,33 @@ d("Row Level Security", () => {
     });
   });
 
+  describe("profile photos", () => {
+    const canSee = (viewer: string | null, target: string) =>
+      // app_private isn't callable directly by `authenticated` (only via policies), so evaluate it as the
+      // owner with the viewer's JWT subject set: auth.uid() reads the claim, not the role.
+      as(viewer, async (q) => { await q("reset role"); return (await q("select app_private.can_view_avatar($1) as ok", [target])).rows[0].ok; });
+
+    it("people see their own photo, staff see everyone's, and everyone sees their coaches'", async () => {
+      expect(await canSee(U.client1, U.client1)).toBe(true);
+      expect(await canSee(U.mentorB, U.client1)).toBe(true);
+      expect(await canSee(U.admin, U.client2)).toBe(true);
+      expect(await canSee(U.client1, U.mentorA)).toBe(true);
+      expect(await canSee(U.client2, U.admin)).toBe(true);
+      expect(await canSee(null, U.mentorA)).toBe(false);
+    });
+
+    it("clients see each other's photos only while both are in the community chat", async () => {
+      const r = await as(U.client1, async (q) => {
+        await q("reset role");
+        await q("insert into public.feature_flags (key, enabled, description) values ('community', true, 'x') on conflict (key) do update set enabled = true");
+        await q("insert into public.community_members (user_id, display_name, guidelines_version) values ($1, 'One', 'v1'), ($2, 'Two', 'v1') on conflict (user_id) do update set removed_at = null", [U.client1, U.client2]);
+        const both = (await q("select app_private.can_view_avatar($1) as ok", [U.client2])).rows[0].ok;
+        await q("update public.community_members set removed_at = now() where user_id = $1", [U.client2]);
+        const removed = (await q("select app_private.can_view_avatar($1) as ok", [U.client2])).rows[0].ok;
+        return { both, removed };
+      });
+      expect(r).toEqual({ both: true, removed: false });
+    });
+  });
+
 });

@@ -32,11 +32,13 @@ function stamp(iso: string): string {
 }
 
 
-function Avatar({ initials, staff, className }: { initials: string; staff?: boolean; className?: string }) {
+function Avatar({ initials, staff, src, className }: { initials: string; staff?: boolean; src?: string | null; className?: string }) {
   return (
-    <span aria-hidden className={cn("grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white",
+    <span aria-hidden className={cn("grid size-7 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold text-white",
       staff ? "bg-gradient-to-b from-[#d8bd86] to-[#a8894f] text-black" : "bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73]", className)}>
-      {initials}
+      {src ? (
+        <img src={src} alt="" className="size-full object-cover" />
+      ) : initials}
     </span>
   );
 }
@@ -135,7 +137,7 @@ export function CommunityChat({ initial, viewerId, canPost, mutedUntil, compactH
         className={cn("flex shrink-0 flex-col items-center gap-1 border-b border-white/10 bg-[#1c1c1e]/90 px-4 backdrop-blur", compactHeader ? "py-2" : "py-3")}
         aria-label={`${COMMUNITY_NAME}, ${latest.memberCount} members. Show members`}>
         <span className="flex -space-x-1.5">
-          {memberPreview.map((m) => <Avatar key={m.userId} initials={m.initials} staff={m.isStaff} className="size-8 ring-2 ring-[#1c1c1e]" />)}
+          {memberPreview.map((m) => <Avatar key={m.userId} initials={m.initials} staff={m.isStaff} src={m.avatarUrl} className="size-8 ring-2 ring-[#1c1c1e]" />)}
         </span>
         <span className="flex items-center gap-0.5 text-[13px] font-medium">
           {COMMUNITY_NAME} <span className="imsg-meta text-[12px] font-normal">· {latest.memberCount}</span><ChevronRight className="size-3.5 text-[#8e8e93]" />
@@ -193,7 +195,7 @@ export function CommunityChat({ initial, viewerId, canPost, mutedUntil, compactH
             <ul className="max-h-[50dvh] divide-y divide-white/10 overflow-y-auto">
               {latest.members.map((mb) => (
                 <li key={mb.userId} className="flex items-center gap-3 py-2.5">
-                  <Avatar initials={mb.initials} staff={mb.isStaff} className="size-8" />
+                  <Avatar initials={mb.initials} staff={mb.isStaff} src={mb.avatarUrl} className="size-8" />
                   <span className="text-[15px]">{mb.displayName}{mb.userId === viewerId && <span className="imsg-meta"> (you)</span>}</span>
                   {mb.isStaff && <span className="ml-auto rounded-full bg-[#c5a76d]/20 px-2 py-0.5 text-[11px] text-[#c5a76d]">Mentor</span>}
                 </li>
@@ -216,7 +218,7 @@ function MessageRow({ m, first, last, onOpen }: { m: ChatMessageView; first: boo
   );
   return (
     <div className={cn("flex items-end gap-2", m.isMine ? "justify-end" : "justify-start", first ? "mt-2" : "mt-0.5", m.reactions.length > 0 && "mt-4")}>
-      {!m.isMine && (last ? <Avatar initials={m.initials} staff={m.authorIsStaff} /> : <span className="w-7 shrink-0" />)}
+      {!m.isMine && (last ? <Avatar initials={m.initials} staff={m.authorIsStaff} src={m.authorAvatarUrl} /> : <span className="w-7 shrink-0" />)}
       <div className={cn("flex max-w-[75%] flex-col", m.isMine ? "items-end" : "items-start")}>
         {!m.isMine && first && (
           <span className="imsg-meta mb-0.5 ml-3 text-[11px]">{m.authorName}{m.authorIsStaff && <span className="ml-1 text-[#c5a76d]">Mentor</span>}</span>

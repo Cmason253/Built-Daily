@@ -1,3 +1,4 @@
+import { ChatAvatar } from "@/components/chat/imessage";
 import { ChevronRight, MessageSquare } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,7 +7,6 @@ import { getNow } from "@/lib/config/env";
 import { requireStaff } from "@/lib/auth/viewer";
 import { loadInbox } from "@/lib/dal/inbox";
 import { formatDayLabel, formatTime } from "@/lib/domain/dates";
-import { initialsOf } from "@/lib/domain/summary";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Messages" };
@@ -34,7 +34,7 @@ export default async function MessagesPage() {
                   <span className="grid w-3 shrink-0 place-items-center">
                     {r.unread > 0 && <span className="size-2.5 rounded-full bg-[#0a84ff]" aria-label={`${r.unread} unread`} />}
                   </span>
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#a4a9b6] to-[#858a96] text-[15px] font-semibold text-white" aria-hidden>{initialsOf(r.name)}</span>
+                  <ChatAvatar name={r.name} src={r.avatarUrl} className="size-12 text-[15px]" />
                   <div className="min-w-0 flex-1 border-b border-white/10 pb-2.5 group-last:border-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="truncate text-[16px] font-semibold">{r.name}</p>

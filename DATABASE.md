@@ -31,6 +31,7 @@ Never edit an applied migration; add a new one.
 | `…0024_notifications` | `push_subscriptions` (own rows only, https endpoints) and `notification_preferences` (own rows only). Event rules `event_new_message`, `event_portal_update`, `event_client_activity` (on). `automation_secret()` also serves `vapid_private_key` |
 | `…0025_exercise_library` | Data only: 37 starter exercises in the shared library (`exercises`, `owner_client_id` null). Re-runnable. Workout designer uses existing `workout_templates` (`structure` = items), `workout_plans` (`schedule` = `{days: {weekday: {name, templateId, items}}}`, a copy per client), `workout_sessions` and `workout_exercise_logs` (set-by-set, `is_personal_record`) |
 | `…0026_team` | Partial unique index `mca_one_active_primary` (one active primary mentor per client). `assign_client_mentor(client, mentor)` and `set_staff_active(user, active)`: SECURITY INVOKER, administrator only; turning a mentor off sets `profiles.deactivated_at` (their roles stop counting in RLS) and hands their clients to the administrator |
+| `…0027_profile_photos` | `app_private.can_view_avatar(user)`: yourself, staff, anyone looking at a mentor/administrator, and community chat members looking at each other. Storage policy `avatars_read` on the private `avatars` bucket uses it. Photos are served only through `/api/avatar/<id>` after the same check in `src/lib/dal/avatar.ts` |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

@@ -72,7 +72,7 @@ export function ClientOverview({ clients, now: nowIso, timezone }: { clients: Cl
           <li key={c.id}>
             <Link href={`/mentor/clients/${c.id}`} className="block rounded-[var(--radius-card)] border border-line bg-card p-4 hover:border-line-strong" data-testid="client-card">
               <div className="flex items-center gap-3">
-                <Avatar initials={c.initials} size="sm" />
+                <Avatar initials={c.initials} src={c.avatarUrl} size="sm" />
                 <div className="min-w-0 flex-1"><p className="truncate font-medium">{c.name}</p><p className="truncate text-xs text-muted">{c.position ? `Week ${c.position.week} · ${c.position.daysRemaining}d left` : c.occupation}</p></div>
                 <StatusBadge status={c.status} />
               </div>

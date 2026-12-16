@@ -18,6 +18,7 @@ import {
 import { createSupabaseServerClient } from "../supabase/server";
 import type { ConsentRecord } from "../domain/agreements";
 import type { ClientOnboarding } from "../domain/onboarding";
+import { avatarUrlFor } from "../domain/avatar";
 import { RepoUserError, type GoalFields, type HabitFields, type MessageSummary, type Repository } from "./types";
 
 /**
@@ -45,7 +46,7 @@ const mapProfile = (p: any, roles: Role[]): Profile => ({
   fullName: p.full_name,
   preferredName: p.preferred_name,
   timezone: p.timezone,
-  avatarUrl: null, // signed URLs are created on demand (Phase 4)
+  avatarUrl: avatarUrlFor(p.id, p.avatar_path),
   roles,
   deactivatedAt: p.deactivated_at ?? null,
 });

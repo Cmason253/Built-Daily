@@ -18,7 +18,7 @@ const NAV = [
   { href: "/mentor/program", label: "Program", icon: BookOpen, exact: false },
   { href: "/mentor/workouts", label: "Workouts", icon: Dumbbell, exact: false },
   { href: "/mentor/community", label: "Community", icon: MessagesSquare, exact: false },
-  { href: "/mentor/settings", label: "My schedule", icon: Settings2, exact: false },
+  { href: "/mentor/settings", label: "Settings", icon: Settings2, exact: false },
 ];
 
 function NavLinks({ onNavigate, isAdmin, crewUnread, dmUnread }: { onNavigate?: () => void; isAdmin: boolean; crewUnread: number; dmUnread: number }) {

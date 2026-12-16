@@ -13,7 +13,7 @@ export interface ClientHome {
   greeting: string;
   data: ClientDataSet;
   summary: ClientSummary;
-  mentor: Pick<Profile, "id" | "fullName" | "preferredName"> | null;
+  mentor: Pick<Profile, "id" | "fullName" | "preferredName" | "avatarUrl"> | null;
   today: DateKey;
   todayByPillar: { pillar: Pillar; items: DayItem[] }[];
   /** Trailing 7 days (a calendar week would read 100% on Monday morning). */
@@ -48,7 +48,7 @@ export async function getClientHome(): Promise<ClientHome> {
   let mentor: ClientHome["mentor"] = null;
   if (data.mentorId) {
     const m = await repo.getProfile(data.mentorId);
-    if (m) mentor = { id: m.id, fullName: m.fullName, preferredName: m.preferredName };
+    if (m) mentor = { id: m.id, fullName: m.fullName, preferredName: m.preferredName, avatarUrl: m.avatarUrl };
   }
 
   return {

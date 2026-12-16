@@ -28,7 +28,7 @@ function PriorityRow({ item, now, firstName }: { item: PriorityItem; now: string
   return (
     <li className={cn("group grid grid-cols-1 gap-3 border-b border-line px-5 py-4 last:border-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center", pending && "opacity-50")} data-testid="priority-item" data-trigger={item.trigger}>
       <div className="flex min-w-0 gap-3">
-        <Avatar initials={item.clientInitials} size="sm" className="mt-0.5" />
+        <Avatar initials={item.clientInitials} src={item.clientAvatarUrl} size="sm" className="mt-0.5" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/mentor/clients/${item.clientId}`} className="text-sm font-medium hover:text-gold">{item.clientName}</Link>

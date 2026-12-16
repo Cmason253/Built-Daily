@@ -1211,3 +1211,35 @@ test.describe("messages inbox", () => {
     await other.close();
   });
 });
+
+test.describe("profile photos", () => {
+  test("a client adds a profile photo; their mentor sees it, signed-out visitors can't, and it can be removed", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    const id = "00000000-0000-4000-8000-000000000102"; // Danielle
+    await signIn(page, "Danielle");
+    await page.goto("/client/settings");
+    await expect(page.getByRole("button", { name: "Add photo" })).toBeVisible();
+    await page.getByLabel("Profile photo file").setInputFiles("tests/e2e/fixtures/gps-photo.jpg");
+    await expect(page.getByText("Profile photo updated")).toBeVisible();
+    const img = page.locator(`img[src^="/api/avatar/${id}"]`).first();
+    await expect(img).toBeVisible();
+    const src = await img.getAttribute("src");
+    expect((await page.request.get(src!)).headers()["content-type"]).toBe("image/jpeg");
+
+    const mentor = await page.context().browser()!.newContext();
+    const mp = await mentor.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto(`/mentor/clients/${id}`);
+    await expect(mp.locator(`img[src^="/api/avatar/${id}"]`).first()).toBeVisible();
+    expect((await mp.request.get(src!)).status()).toBe(200);
+    await mentor.close();
+
+    const anon = await page.context().browser()!.newContext();
+    expect((await (await anon.newPage()).request.get(src!)).status()).toBe(404);
+    await anon.close();
+
+    await page.getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByText("Profile photo removed")).toBeVisible();
+    await expect(page.locator(`img[src^="/api/avatar/${id}"]`)).toHaveCount(0);
+  });
+});
