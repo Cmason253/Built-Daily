@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assignPlanSchema, buildPlan, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
-  slotKey, SWAP_GROUPS, validSwaps,
+  onTarget, slotKey, SWAP_GROUPS, swapOptions, validSwaps,
 } from "@/lib/domain/nutrition";
 
 describe("nutrition planner", () => {
@@ -98,5 +98,19 @@ describe("nutrition planner", () => {
 
   it("a meat swap makes the vegetarian template non-vegetarian", () => {
     expect(buildPlan("plant-forward", 2000, { "1.0": "chicken" }).vegetarian).toBe(false);
+  });
+
+  it("lists swap options with the portion each would get and whether the day stays on target", () => {
+    const opts = swapOptions("balanced", 2400, { "3.0": "chicken" }, "3.0");
+    expect(opts.find((o) => o.food === "chicken")).toMatchObject({ current: true, original: false });
+    expect(opts.find((o) => o.food === "salmon")).toMatchObject({ current: false, original: true });
+    expect(opts.find((o) => o.food === "sirloin")?.display).toMatch(/ g \(\d/);
+    for (const o of opts.filter((x) => x.onTarget)) expect(onTarget(buildPlan("balanced", 2400, { "3.0": o.food }))).toBe(true);
+    expect(swapOptions("balanced", 2400, {}, "9.9")).toEqual([]);
+  });
+
+  it("flags a swap that pushes the day off target", () => {
+    const off = NUTRITION_TEMPLATES.flatMap((t) => t.meals.flatMap((m, mi) => m.items.flatMap((_, ii) => swapOptions(t.key, 1400, {}, slotKey(mi, ii))))).filter((o) => !o.onTarget);
+    expect(off.length).toBeGreaterThan(0); // some low-calorie swaps can't fit, and clients never see them
   });
 });

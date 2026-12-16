@@ -1392,7 +1392,7 @@ test.describe("nutrition", () => {
     await expect(page.getByText("Lower Carb", { exact: true })).toBeVisible();
     await expect(page.getByTestId("meal-plan")).toContainText("Breakfast");
     await expect(page.getByTestId("meal-plan")).toContainText("Pork tenderloin, cooked");
-    await expect(page.getByRole("button", { name: /^Swap / })).toHaveCount(0); // swapping is mentor-only
+    await expect(page.getByRole("button", { name: "Swap Pork tenderloin, cooked" })).toBeVisible(); // clients can swap too (on-target options only)
     const card = page.getByTestId("nutrition-checkin");
     await card.getByRole("radio", { name: /4: Mostly/ }).click();
     await card.getByLabel("Hit protein").click();
@@ -1401,6 +1401,32 @@ test.describe("nutrition", () => {
     await card.getByRole("button", { name: "Save check-in" }).click();
     await expect(page.getByText("Nutrition check-in saved.")).toBeVisible();
     await expect(card.getByText("Checked in.")).toBeVisible();
+  });
+
+  test("client swaps a food from on-target options and can undo it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client/nutrition");
+    const meals = page.getByTestId("meal-plan");
+    await meals.getByRole("button", { name: "Swap Salmon, cooked" }).click();
+    const dialog = page.getByTestId("swap-dialog");
+    await expect(dialog).toContainText("keeps you on your calories and macros");
+    await dialog.getByRole("option", { name: /Lean sirloin steak/ }).click();
+    await expect(page.getByText("Swapped. Portions adjusted")).toBeVisible();
+    await expect(meals).toContainText("Lean sirloin steak, cooked");
+    await expect(page.getByTestId("macro-summary")).toContainText("2,400"); // targets unchanged
+
+    await page.context().clearCookies();
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/nutrition");
+    await expect(page.getByTestId("client-swaps")).toContainText("Salmon, cooked → Lean sirloin steak, cooked");
+
+    await page.context().clearCookies();
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client/nutrition");
+    await page.getByRole("button", { name: "Undo my swaps" }).click();
+    await expect(page.getByText("Back to your mentor's plan.")).toBeVisible();
+    await expect(page.getByTestId("meal-plan")).toContainText("Salmon, cooked");
   });
 
   test("client nutrition page and workouts/nutrition tabs on a phone @mobile", async ({ page }) => {

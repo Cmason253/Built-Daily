@@ -18,6 +18,8 @@ export interface NutritionStore {
   /** Check-ins on or after `from`, newest first. */
   listCheckins(clientId: string, from: string): Promise<NutritionCheckin[]>;
   saveCheckin(clientId: string, c: NutritionCheckin): Promise<void>;
+  /** The client's own swaps plus the re-built meals; targets are untouched. */
+  saveClientSwaps(clientId: string, u: Pick<NutritionPlan, "clientSwaps" | "meals" | "allergens">): Promise<void>;
 }
 
 export async function getNutritionStore(): Promise<NutritionStore> {
@@ -33,7 +35,7 @@ function seedDemo(): DemoNutrition {
   const built = buildPlan("balanced", 2400);
   const plan: NutritionPlan = {
     clientId: DEMO_IDS.marcus, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
+    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
   };
   const today = toDateKey(getNow(), "America/Los_Angeles");
   const ratings = [4, 5, 3, 4, 2, 4];
@@ -51,6 +53,10 @@ function demoNutritionStore(): NutritionStore {
     async getPlan(clientId) { const p = d.plans.get(clientId); return p ? structuredClone(p) : null; },
     async savePlan(_by, plan) { d.plans.set(plan.clientId, { ...structuredClone(plan), updatedAt: getNow().toISOString() }); },
     async deletePlan(clientId) { d.plans.delete(clientId); },
+    async saveClientSwaps(clientId, u) {
+      const p = d.plans.get(clientId);
+      if (p) d.plans.set(clientId, { ...p, ...structuredClone(u), updatedAt: getNow().toISOString() });
+    },
     async listCheckins(clientId, from) {
       return (d.checkins.get(clientId) ?? []).filter((c) => c.date >= from).sort((a, b) => b.date.localeCompare(a.date)).map((c) => ({ ...c }));
     },
@@ -65,8 +71,9 @@ function demoNutritionStore(): NutritionStore {
 
 type PlanRow = {
   client_id: string; template_key: string; name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number;
-  water_glasses: number; meals: unknown; allergens: string[] | null; swaps: unknown; notes: string | null; updated_at: string;
+  water_glasses: number; meals: unknown; allergens: string[] | null; swaps: unknown; client_swaps: unknown; notes: string | null; updated_at: string;
 };
+const asSwaps = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
 type CheckinRow = { checkin_date: string; plan_rating: number; protein_hit: boolean; water_glasses: number; produce: boolean };
 
 async function supabaseNutritionStore(): Promise<NutritionStore> {
@@ -84,17 +91,21 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
         targets: { kcal: r.calories, protein: r.protein_g, carbs: r.carbs_g, fat: r.fat_g },
         waterGlasses: r.water_glasses, meals: Array.isArray(r.meals) ? (r.meals as PlanMeal[]) : [],
         allergens: (r.allergens ?? []) as Allergen[], notes: r.notes,
-        swaps: r.swaps && typeof r.swaps === "object" && !Array.isArray(r.swaps) ? (r.swaps as Record<string, string>) : {}, updatedAt: r.updated_at,
+        swaps: asSwaps(r.swaps), clientSwaps: asSwaps(r.client_swaps), updatedAt: r.updated_at,
       };
     },
     async savePlan(by, p) {
       check(await sb.from("nutrition_plans").upsert({
         client_id: p.clientId, template_key: p.templateKey, name: p.name, calories: p.calories,
         protein_g: p.targets.protein, carbs_g: p.targets.carbs, fat_g: p.targets.fat, water_glasses: p.waterGlasses,
-        meals: p.meals, allergens: p.allergens, swaps: p.swaps, notes: p.notes, created_by: by,
+        meals: p.meals, allergens: p.allergens, swaps: p.swaps, client_swaps: p.clientSwaps, notes: p.notes, created_by: by,
       }, { onConflict: "client_id" }), "save plan");
     },
     async deletePlan(clientId) { check(await sb.from("nutrition_plans").delete().eq("client_id", clientId), "delete plan"); },
+    async saveClientSwaps(clientId, u) {
+      const r = check(await sb.from("nutrition_plans").update({ client_swaps: u.clientSwaps, meals: u.meals, allergens: u.allergens }).eq("client_id", clientId).select("client_id"), "save swaps");
+      if (!r?.length) throw new Error("nutrition store: save swaps matched nothing");
+    },
     async listCheckins(clientId, from) {
       const rows = check(await sb.from("nutrition_checkins").select("checkin_date, plan_rating, protein_hit, water_glasses, produce")
         .eq("client_id", clientId).gte("checkin_date", from).order("checkin_date", { ascending: false }), "list check-ins") ?? [];

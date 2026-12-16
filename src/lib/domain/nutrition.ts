@@ -390,6 +390,47 @@ function roundMacro(m: Macro): Macro {
   return { kcal: Math.round(m.kcal), protein: Math.round(m.protein), carbs: Math.round(m.carbs), fat: Math.round(m.fat) };
 }
 
+/* --------------------------------- swaps --------------------------------- */
+
+/** Does a built plan still meet its goals? Calories within 4%, each macro within 10% (or 8 g). */
+export function onTarget(p: Pick<BuiltPlan, "totals" | "targets">): boolean {
+  const close = (a: number, b: number, rel: number, abs: number) => Math.abs(a - b) <= Math.max(b * rel, abs);
+  return close(p.totals.kcal, p.targets.kcal, 0.04, 0) && close(p.totals.protein, p.targets.protein, 0.1, 8)
+    && close(p.totals.carbs, p.targets.carbs, 0.1, 8) && close(p.totals.fat, p.targets.fat, 0.1, 8);
+}
+
+export interface SwapOption {
+  food: string;
+  name: string;
+  /** The portion this food would be in that slot after the day re-balances. */
+  display: string;
+  current: boolean;
+  original: boolean;
+  onTarget: boolean;
+  allergens: Allergen[];
+}
+
+/**
+ * Every food that can go in `slot`, with the portion it would get and whether the re-balanced day
+ * still meets the plan's calories and macros. Clients only get the on-target ones.
+ */
+export function swapOptions(templateKey: string, calories: number, swaps: Swaps, slot: string): SwapOption[] {
+  const t = getTemplate(templateKey);
+  const role = t ? slotRole(t, slot) : null;
+  if (!t || !role) return [];
+  const [mi, ii] = slot.split(".").map(Number);
+  const originalId = t.meals[mi].items[ii].food;
+  const currentId = validSwaps(t, swaps)[slot] ?? originalId;
+  return SWAP_GROUPS[role].map((id) => {
+    const p = buildPlan(templateKey, calories, { ...swaps, [slot]: id });
+    const item = p.meals[mi].items[ii];
+    return { food: id, name: FOODS[id].name, display: item.display, current: id === currentId, original: id === originalId, onTarget: onTarget(p), allergens: FOODS[id].allergens ?? [] };
+  });
+}
+
+/** Mentor's swaps with the client's own swaps on top. */
+export const effectiveSwaps = (p: Pick<NutritionPlan, "swaps" | "clientSwaps">): Swaps => ({ ...p.swaps, ...p.clientSwaps });
+
 /* ------------------------------ saved plans ------------------------------ */
 
 export interface NutritionPlan {
@@ -401,7 +442,10 @@ export interface NutritionPlan {
   waterGlasses: number;
   meals: PlanMeal[];
   allergens: Allergen[];
+  /** The mentor's swaps. */
   swaps: Swaps;
+  /** Swaps the client made themselves, applied on top of the mentor's. */
+  clientSwaps: Swaps;
   notes: string | null;
   updatedAt: string;
 }
@@ -463,3 +507,9 @@ export function nutritionStats(checkins: NutritionCheckin[], dates: string[], wa
     produceDays: inRange.filter((c) => c.produce).length,
   };
 }
+
+export const clientSwapSchema = z.object({
+  slot: z.string().regex(/^\d{1,2}\.\d{1,2}$/),
+  food: z.string().max(40),
+});
+export type ClientSwapInput = z.input<typeof clientSwapSchema>;

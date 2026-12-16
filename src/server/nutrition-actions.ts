@@ -5,7 +5,10 @@ import { z } from "zod";
 import { requireClient } from "@/lib/auth/viewer";
 import { getNow } from "@/lib/config/env";
 import { addDays, toDateKey } from "@/lib/domain/dates";
-import { assignPlanSchema, buildPlan, checkinSchema, type AssignPlanInput, type CheckinInput } from "@/lib/domain/nutrition";
+import {
+  assignPlanSchema, buildPlan, checkinSchema, clientSwapSchema, getTemplate, onTarget, slotRole, SWAP_GROUPS,
+  type AssignPlanInput, type CheckinInput, type ClientSwapInput, type Swaps,
+} from "@/lib/domain/nutrition";
 import { getNutritionStore } from "@/lib/nutrition/store";
 import { getRepository } from "@/lib/repo";
 import { notifyPlanUpdated } from "./notify-events";
@@ -31,7 +34,7 @@ export async function assignNutritionPlan(input: AssignPlanInput): Promise<Actio
     const built = buildPlan(v.templateKey, v.calories, v.swaps);
     await (await getNutritionStore()).savePlan(viewer.id, {
       clientId: v.clientId, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, notes: v.notes || null,
+      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: v.notes || null,
     });
     await repo.writeAudit({ actorId: viewer.id, action: "nutrition.plan_assigned", entityType: "nutrition_plans", entityId: v.clientId, clientId: v.clientId });
     notifyPlanUpdated(v.clientId, viewer.profile.fullName, "nutrition plan");
@@ -90,5 +93,51 @@ export async function setNutritionEnabled(on: boolean): Promise<ActionResult> {
     return { ok: true, message: value ? "Nutrition is on." : "Nutrition is off. Your plan stays saved if you turn it back on." };
   } catch (e) {
     return failure(e, "nutrition preference");
+  }
+}
+
+/**
+ * Client swaps a food in their own plan. Allowed only for foods the app offers: same group as the slot,
+ * and the re-balanced day still meets the mentor's calories and macros. Targets never change.
+ */
+export async function swapMyFood(input: ClientSwapInput): Promise<ActionResult> {
+  try {
+    const v = clientSwapSchema.parse(input);
+    const viewer = await requireClient();
+    const store = await getNutritionStore();
+    const plan = await store.getPlan(viewer.id);
+    const t = plan && getTemplate(plan.templateKey);
+    if (!plan || !t) throw new UserFacingError("You don't have a meal plan yet.");
+    const role = slotRole(t, v.slot);
+    if (!role || !SWAP_GROUPS[role].includes(v.food)) throw new UserFacingError("That food can't go there.");
+    const [mi, ii] = v.slot.split(".").map(Number);
+    const base = plan.swaps[v.slot] ?? t.meals[mi].items[ii].food; // what the mentor set for this slot
+    const clientSwaps: Swaps = { ...plan.clientSwaps };
+    if (v.food === base) delete clientSwaps[v.slot]; else clientSwaps[v.slot] = v.food;
+    const built = buildPlan(plan.templateKey, plan.calories, { ...plan.swaps, ...clientSwaps });
+    if (v.food !== base && !onTarget(built)) throw new UserFacingError("That swap would take you off your targets. Pick another option.");
+    await store.saveClientSwaps(viewer.id, { clientSwaps, meals: built.meals, allergens: built.allergens });
+    await (await getRepository()).writeAudit({ actorId: viewer.id, action: "nutrition.client_swap", entityType: "nutrition_plans", entityId: viewer.id, clientId: viewer.id });
+    revalidatePath("/client/nutrition");
+    return { ok: true, message: v.food === base ? "Back to your mentor's choice." : `Swapped. Portions adjusted to keep you on target.` };
+  } catch (e) {
+    return failure(e, "nutrition swap");
+  }
+}
+
+/** Client drops all of their own swaps and goes back to the mentor's plan. */
+export async function resetMySwaps(): Promise<ActionResult> {
+  try {
+    const viewer = await requireClient();
+    const store = await getNutritionStore();
+    const plan = await store.getPlan(viewer.id);
+    if (!plan) throw new UserFacingError("You don't have a meal plan yet.");
+    const built = buildPlan(plan.templateKey, plan.calories, plan.swaps);
+    await store.saveClientSwaps(viewer.id, { clientSwaps: {}, meals: built.meals, allergens: built.allergens });
+    await (await getRepository()).writeAudit({ actorId: viewer.id, action: "nutrition.client_swaps_reset", entityType: "nutrition_plans", entityId: viewer.id, clientId: viewer.id });
+    revalidatePath("/client/nutrition");
+    return { ok: true, message: "Back to your mentor's plan." };
+  } catch (e) {
+    return failure(e, "nutrition swap");
   }
 }

@@ -5,12 +5,12 @@ import { useMemo, useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { buildPlan, CALORIE_MAX, CALORIE_MIN, FOODS, getTemplate, NUTRITION_TEMPLATES, slotRole, SWAP_GROUPS, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
+import { buildPlan, CALORIE_MAX, CALORIE_MIN, effectiveSwaps, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
 import { cn } from "@/lib/utils";
 import { assignNutritionPlan, removeNutritionPlan } from "@/server/nutrition-actions";
 import { AllergenNote, MacroSummary, MealPlanList } from "./meal-plan";
+import { SwapPicker } from "./swap-picker";
 
 /**
  * Mentor: type calories, pick a template, see the scaled day instantly, save it to the client.
@@ -21,9 +21,9 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const [templateKey, setTemplateKey] = useState(plan?.templateKey ?? NUTRITION_TEMPLATES[0].key);
   const [water, setWater] = useState(String(plan?.waterGlasses ?? 8));
   const [notes, setNotes] = useState(plan?.notes ?? "");
-  const [swaps, setSwaps] = useState<Swaps>(plan?.swaps ?? {});
+  const [swaps, setSwaps] = useState<Swaps>(plan ? effectiveSwaps(plan) : {});
   const [swapping, setSwapping] = useState<PlanItem | null>(null);
-  const chooseTemplate = (key: string) => { if (key !== templateKey) { setTemplateKey(key); setSwaps(key === plan?.templateKey ? (plan.swaps ?? {}) : {}); } };
+  const chooseTemplate = (key: string) => { if (key !== templateKey) { setTemplateKey(key); setSwaps(key === plan?.templateKey ? effectiveSwaps(plan) : {}); } };
   const { pending, run } = useAction();
 
   const cal = Number(calories);
@@ -32,7 +32,7 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const swapCount = Object.keys(preview?.swaps ?? swaps).length;
   const sameSwaps = (a: Swaps, b: Swaps) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const waterN = Math.min(20, Math.max(4, Math.round(Number(water) || 8)));
-  const unchanged = !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(plan.swaps ?? {}, preview?.swaps ?? swaps);
+  const unchanged = !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -129,46 +129,21 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
         )}
       </section>
 
-      <SwapDialog
-        item={swapping}
+      <SwapPicker
+        open={!!swapping?.slot}
+        title={`Swap ${swapping?.name ?? ""}`}
         role={swapping?.slot ? slotRole(getTemplate(templateKey)!, swapping.slot) : null}
+        options={swapping?.slot && valid ? swapOptions(templateKey, cal, swaps, swapping.slot) : []}
         onClose={() => setSwapping(null)}
         onPick={(food) => {
           const slot = swapping!.slot!;
+          const t = getTemplate(templateKey)!;
+          const [mi, ii] = slot.split(".").map(Number);
           const next = { ...swaps };
-          if (food === (swapping!.original ?? swapping!.food)) delete next[slot]; else next[slot] = food;
+          if (food === t.meals[mi].items[ii].food) delete next[slot]; else next[slot] = food;
           setSwaps(next); setSwapping(null);
         }}
       />
     </div>
-  );
-}
-
-const GROUP_LABEL = { protein: "protein", carb: "carb", fat: "fat", fixed: "vegetable" } as const;
-
-function SwapDialog({ item, role, onClose, onPick }: { item: PlanItem | null; role: ReturnType<typeof slotRole>; onClose: () => void; onPick: (food: string) => void }) {
-  const original = item ? (item.original ?? item.food) : null;
-  return (
-    <Dialog open={!!item && !!role} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md" data-testid="swap-dialog">
-        <DialogTitle>Swap {item?.name}</DialogTitle>
-        <DialogDescription>Pick another {role ? GROUP_LABEL[role] : ""}. Portions across the day re-balance so calories and macros stay on target.</DialogDescription>
-        <ul className="mt-4 max-h-[60vh] space-y-1 overflow-y-auto" role="listbox" aria-label="Foods">
-          {role && SWAP_GROUPS[role].map((id) => {
-            const f = FOODS[id];
-            const current = id === item?.food;
-            return (
-              <li key={id}>
-                <button type="button" role="option" aria-selected={current} disabled={current} onClick={() => onPick(id)}
-                  className={cn("flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm", current ? "border-gold bg-gold-soft text-gold" : "border-line bg-surface hover:border-line-strong")}>
-                  <span>{f.name}</span>
-                  <span className="text-[0.65rem] uppercase tracking-wide text-muted">{current ? "current" : id === original ? "original" : f.allergens?.join(", ") ?? ""}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </DialogContent>
-    </Dialog>
   );
 }

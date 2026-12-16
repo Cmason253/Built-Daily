@@ -7,6 +7,7 @@ import { loadBody } from "@/lib/dal/body";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { formatHeight } from "@/lib/domain/body";
+import { FOODS, getTemplate } from "@/lib/domain/nutrition";
 import { ACTIVITY_LEVELS } from "@/lib/domain/onboarding";
 
 export const metadata: Metadata = { title: "Nutrition plan" };
@@ -23,6 +24,15 @@ export default async function MentorNutritionPage({ params }: { params: Promise<
     body.weight && { label: "Weight", value: `${body.weight.current.weightLb} lb` },
     fitness?.activityLevel && { label: "Activity", value: ACTIVITY_LEVELS[fitness.activityLevel] ?? fitness.activityLevel },
   ].filter(Boolean) as { label: string; value: string }[];
+
+  const tpl = nv.plan ? getTemplate(nv.plan.templateKey) : undefined;
+  const clientSwaps = nv.plan && tpl ? Object.entries(nv.plan.clientSwaps).flatMap(([slot, food]) => {
+    const [mi, ii] = slot.split(".").map(Number);
+    const line = tpl.meals[mi]?.items[ii];
+    if (!line || !FOODS[food]) return [];
+    const from = FOODS[nv.plan!.swaps[slot] ?? line.food];
+    return [{ slot, meal: tpl.meals[mi].name, from: from.name, to: FOODS[food].name }];
+  }) : [];
 
   return (
     <div className="space-y-5 animate-fade-up">
@@ -49,6 +59,16 @@ export default async function MentorNutritionPage({ params }: { params: Promise<
           {fitness?.fitnessGoals && <p className="mt-3 text-sm"><span className="text-muted">Fitness goals: </span>{fitness.fitnessGoals}</p>}
           {fitness?.nutritionHabits && <p className="mt-1 text-sm"><span className="text-muted">Eating habits: </span>{fitness.nutritionHabits}</p>}
           {fitness?.hasLimitations && <p className="mt-2 text-xs text-warning">Reported a physical limitation or health condition. Ask them to check with their doctor before big nutrition changes.</p>}
+        </section>
+      )}
+
+      {clientSwaps.length > 0 && (
+        <section className="rounded-xl border border-gold/25 bg-gold-soft p-4 text-sm" data-testid="client-swaps">
+          <p className="text-gold">{s.firstName} swapped {clientSwaps.length} food{clientSwaps.length === 1 ? "" : "s"} (still on your targets):</p>
+          <ul className="mt-1 space-y-0.5 text-muted">
+            {clientSwaps.map((c) => <li key={c.slot}>{c.meal}: {c.from} → <span className="text-fg">{c.to}</span></li>)}
+          </ul>
+          <p className="mt-2 text-xs text-muted">They&apos;re shown in the preview below. Saving keeps them as part of the plan.</p>
         </section>
       )}
 

@@ -1256,13 +1256,35 @@ d("Row Level Security", () => {
         await q(...plan(U.client2));
         await q("set local role authenticated");
         expect((await q("select client_id from public.nutrition_plans")).rows.map((r) => r.client_id)).toEqual([U.client1]);
-        expect((await q("update public.nutrition_plans set calories = 4000 where client_id = $1 returning client_id", [U.client1])).rows).toHaveLength(0);
       });
       await as(U.mentorB, async (q) => {
         await q("reset role");
         await q(...plan(U.client1));
         await q("set local role authenticated");
         expect((await q("select * from public.nutrition_plans where client_id = $1", [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
+    it("a client can change only their own swaps and meals, never the mentor's targets", async () => {
+      await as(U.mentorA, async (q) => { await q(...plan(U.client1)); });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q(...plan(U.client2));
+        await q("set local role authenticated");
+        const r = await q(`update public.nutrition_plans set client_swaps = '{"3.0":"chicken"}', meals = '[{"name":"Dinner","items":[]}]' where client_id = $1 returning client_id`, [U.client1]);
+        expect(r.rows).toHaveLength(1);
+        expect((await q("update public.nutrition_plans set client_swaps = '{}' where client_id = $1 returning client_id", [U.client2])).rows).toHaveLength(0);
+      });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q("set local role authenticated");
+        await expect(q("update public.nutrition_plans set calories = 4000 where client_id = $1", [U.client1])).rejects.toThrow(/Only the mentor/);
+      });
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        expect((await q("update public.nutrition_plans set calories = 2500, client_swaps = '{}' where client_id = $1 returning client_id", [U.client1])).rows).toHaveLength(1);
       });
     });
 

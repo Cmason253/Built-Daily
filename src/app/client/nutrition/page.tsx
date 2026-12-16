@@ -1,7 +1,8 @@
 import { Salad } from "lucide-react";
 import type { Metadata } from "next";
 import { BodyTabs } from "@/components/client/body-tabs";
-import { NUTRITION_DISCLAIMER, AllergenNote, MacroSummary, MealPlanList } from "@/components/nutrition/meal-plan";
+import { ClientMealPlan } from "@/components/nutrition/client-meal-plan";
+import { NUTRITION_DISCLAIMER, AllergenNote, MacroSummary } from "@/components/nutrition/meal-plan";
 import { NutritionCheckinCard, NutritionToggle } from "@/components/nutrition/nutrition-checkin";
 import { NutritionWeek } from "@/components/nutrition/nutrition-week";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -48,7 +49,7 @@ export default async function ClientNutritionPage() {
           </div>
           <MacroSummary targets={nv.plan.targets} />
           {nv.plan.notes && <p className="rounded-xl border border-gold/25 bg-gold-soft p-3 text-sm"><span className="text-gold">From your mentor: </span>{nv.plan.notes}</p>}
-          <MealPlanList meals={nv.plan.meals} />
+          <ClientMealPlan plan={nv.plan} />
           <AllergenNote allergens={nv.plan.allergens} />
         </section>
       ) : (
