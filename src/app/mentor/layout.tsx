@@ -3,10 +3,13 @@ import { DemoBanner } from "@/components/shared/demo-banner";
 import { SignOutButton } from "@/components/shared/sign-out";
 import { Avatar } from "@/components/ui/avatar";
 import { requireStaff } from "@/lib/auth/viewer";
+import { communityAccess } from "@/lib/dal/community";
 import { initialsOf } from "@/lib/domain/summary";
 
 export default async function MentorLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireStaff();
+  const crew = await communityAccess(viewer);
+  const crewUnread = crew.canRead && crew.member && !crew.removed ? await crew.store.unreadCount(viewer.id) : 0;
   const footer = (
     <div className="flex items-center gap-3 border-t border-line pt-4">
       <Avatar initials={initialsOf(viewer.profile.fullName)} size="sm" />
@@ -21,9 +24,9 @@ export default async function MentorLayout({ children }: { children: React.React
     <div className="min-h-dvh">
       {viewer.mode === "demo" && <DemoBanner />}
       <div className="flex">
-        <MentorSidebar footer={footer} isAdmin={viewer.isAdmin} />
+        <MentorSidebar footer={footer} isAdmin={viewer.isAdmin} crewUnread={crewUnread} />
         <div className="min-w-0 flex-1">
-          <MentorMobileNav footer={footer} isAdmin={viewer.isAdmin} />
+          <MentorMobileNav footer={footer} isAdmin={viewer.isAdmin} crewUnread={crewUnread} />
           <main className="mx-auto max-w-[1400px] px-4 py-6 md:px-8 md:py-8">{children}</main>
         </div>
       </div>

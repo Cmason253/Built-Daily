@@ -18,7 +18,7 @@ const NAV = [
   { href: "/mentor/settings", label: "My schedule", icon: Settings2, exact: false },
 ];
 
-function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: boolean }) {
+function NavLinks({ onNavigate, isAdmin, crewUnread }: { onNavigate?: () => void; isAdmin: boolean; crewUnread: number }) {
   const path = usePathname();
   return (
     <nav className="space-y-1" aria-label="Mentor">
@@ -29,6 +29,7 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: b
             className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors", active ? "bg-elevated text-fg" : "text-muted hover:bg-elevated/60 hover:text-fg")}>
             <Icon className={cn("size-4", active && "text-gold")} />
             {label}
+            {href === "/mentor/community" && crewUnread > 0 && <UnreadBadge count={crewUnread} />}
           </Link>
         );
       })}
@@ -36,27 +37,38 @@ function NavLinks({ onNavigate, isAdmin }: { onNavigate?: () => void; isAdmin: b
   );
 }
 
-export function MentorSidebar({ footer, isAdmin }: { footer: React.ReactNode; isAdmin: boolean }) {
+function UnreadBadge({ count }: { count: number }) {
+  return (
+    <span className="ml-auto min-w-5 rounded-full bg-[#ff3b30] px-1.5 text-center text-[0.65rem] font-semibold leading-5 text-white" aria-label={`${count} new in Community`}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+export function MentorSidebar({ footer, isAdmin, crewUnread = 0 }: { footer: React.ReactNode; isAdmin: boolean; crewUnread?: number }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
       <Link href="/mentor" className="px-2"><Logo /></Link>
-      <div className="mt-10 flex-1"><NavLinks isAdmin={isAdmin} /></div>
+      <div className="mt-10 flex-1"><NavLinks isAdmin={isAdmin} crewUnread={crewUnread} /></div>
       {footer}
     </aside>
   );
 }
 
-export function MentorMobileNav({ footer, isAdmin }: { footer: React.ReactNode; isAdmin: boolean }) {
+export function MentorMobileNav({ footer, isAdmin, crewUnread = 0 }: { footer: React.ReactNode; isAdmin: boolean; crewUnread?: number }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur lg:hidden">
       <Link href="/mentor"><Logo /></Link>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger className="rounded-lg p-2 text-muted hover:text-fg" aria-label="Open navigation"><Menu className="size-5" /></DialogTrigger>
+        <DialogTrigger className="relative rounded-lg p-2 text-muted hover:text-fg" aria-label={crewUnread > 0 ? `Open navigation, ${crewUnread} new in Community` : "Open navigation"}>
+          <Menu className="size-5" />
+          {crewUnread > 0 && <span className="absolute right-1 top-1 size-2.5 rounded-full bg-[#ff3b30] ring-2 ring-bg" aria-hidden />}
+        </DialogTrigger>
         <DialogContent side="left" className="flex flex-col">
           <DialogTitle className="sr-only">Navigation</DialogTitle>
           <Logo />
-          <div className="mt-8 flex-1"><NavLinks isAdmin={isAdmin} onNavigate={() => setOpen(false)} /></div>
+          <div className="mt-8 flex-1"><NavLinks isAdmin={isAdmin} crewUnread={crewUnread} onNavigate={() => setOpen(false)} /></div>
           {footer}
         </DialogContent>
       </Dialog>

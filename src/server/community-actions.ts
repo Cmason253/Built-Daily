@@ -55,7 +55,12 @@ export async function markCommunityRead(): Promise<ActionResult> {
   try {
     const viewer = await requireViewer();
     const access = await communityAccess(viewer);
-    if (access.member && !access.removed) await access.store.markRead(viewer.id);
+    if (access.member && !access.removed) {
+      const had = await access.store.unreadCount(viewer.id);
+      await access.store.markRead(viewer.id);
+      // Clear the unread badge in the menu / tab bar.
+      if (had > 0) revalidatePath(viewer.isClient ? "/client" : "/mentor", "layout");
+    }
     return { ok: true };
   } catch (e) {
     return fail(e, "community read");

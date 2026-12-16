@@ -1026,6 +1026,33 @@ test.describe("notifications", () => {
   });
 });
 
+test.describe("community unread badge", () => {
+  test("a new Crew post shows a badge in the mentor menu until Community is opened", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo chat: run once");
+    test.setTimeout(90_000);
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Marcus");
+    await cp.goto("/client/community");
+    const box = cp.getByRole("textbox", { name: "Message" });
+    await expect(async () => {
+      await box.fill(`Badge check ${Date.now() % 100000}`);
+      await cp.getByRole("button", { name: "Send" }).click();
+      await expect(box).toHaveValue("", { timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
+    await other.close();
+
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor");
+    const badge = page.getByLabel(/new in Community/).first();
+    await expect(badge).toBeVisible();
+    await page.goto("/mentor/community");
+    await page.waitForTimeout(1_000);
+    await page.goto("/mentor");
+    await expect(page.getByLabel(/new in Community/)).toHaveCount(0);
+  });
+});
+
 test.describe("site header", () => {
   test("stays at the top while scrolling; the menu closes on a tap outside, Escape or a link @mobile", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile", "phone menu");

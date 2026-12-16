@@ -27,7 +27,7 @@ export function BottomNav({ unread, crewUnread = 0 }: { unread: number; crewUnre
                 {label}
                 {label === "Mentor" && unread > 0 && <span className="absolute right-[26%] top-1.5 size-2 rounded-full bg-gold" aria-label={`${unread} new`} />}
                 {label === "Crew" && crewUnread > 0 && (
-                  <span className="absolute right-[18%] top-1 min-w-4 rounded-full bg-[#0a84ff] px-1 text-center text-[0.6rem] font-semibold leading-4 text-white" aria-label={`${crewUnread} new in Crew`}>
+                  <span className="absolute right-[18%] top-1 min-w-4 rounded-full bg-[#ff3b30] px-1 text-center text-[0.6rem] font-semibold leading-4 text-white" aria-label={`${crewUnread} new in Crew`}>
                     {crewUnread > 99 ? "99+" : crewUnread}
                   </span>
                 )}
