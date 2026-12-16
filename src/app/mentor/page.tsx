@@ -47,9 +47,9 @@ export default async function MentorCommandCenter() {
 
       <StatTiles d={d} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
         <PriorityQueue items={d.priorities} now={d.now} hidden={d.hiddenCount} firstNames={firstNames} />
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <ReviewWorkflow d={d} />
           <OnboardingCard rows={d.onboarding} now={d.now} />
           <ScheduleCard d={d} />

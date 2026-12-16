@@ -26,7 +26,7 @@ function PriorityRow({ item, now, firstName }: { item: PriorityItem; now: string
   const ActionIcon = ACTION_ICON[item.actionKind];
   const timing = item.dueAt ? formatUntil(item.dueAt, new Date(now)) : formatElapsed(item.since, new Date(now));
   return (
-    <li className={cn("group grid gap-3 border-b border-line px-5 py-4 last:border-0 md:grid-cols-[1fr_auto] md:items-center", pending && "opacity-50")} data-testid="priority-item" data-trigger={item.trigger}>
+    <li className={cn("group grid grid-cols-1 gap-3 border-b border-line px-5 py-4 last:border-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center", pending && "opacity-50")} data-testid="priority-item" data-trigger={item.trigger}>
       <div className="flex min-w-0 gap-3">
         <Avatar initials={item.clientInitials} size="sm" className="mt-0.5" />
         <div className="min-w-0">
@@ -46,7 +46,7 @@ function PriorityRow({ item, now, firstName }: { item: PriorityItem; now: string
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><ActionIcon className="size-3.5 text-gold" />{item.recommendedAction}</p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5 pl-11 md:pl-0">
+      <div className="flex flex-wrap items-center gap-1.5 pl-11 md:pl-0">
         <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => completePriority(ref), { undo: () => reopenPriority(ref) })} aria-label={`Mark complete: ${item.clientName} ${item.label}`}>
           <Check /> Done
         </Button>
