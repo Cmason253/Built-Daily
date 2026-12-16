@@ -1240,4 +1240,59 @@ d("Row Level Security", () => {
     });
   });
 
+
+  describe("nutrition plans and check-ins", () => {
+    const plan = (client: string) => ["insert into public.nutrition_plans (client_id, template_key, name, calories, protein_g, carbs_g, fat_g, meals) values ($1, 'balanced', 'Balanced', 2000, 150, 200, 67, '[{\"name\":\"Lunch\",\"items\":[]}]')", [client]] as [string, unknown[]];
+    const checkin = (client: string, day = "current_date") => [`insert into public.nutrition_checkins (client_id, checkin_date, plan_rating, protein_hit, water_glasses, produce) values ($1, ${day}, 4, true, 8, true)`, [client]] as [string, unknown[]];
+
+    it("a plan is written by the client's coach and read by that client only", async () => {
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        await expect(q(...plan(U.client2))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q(...plan(U.client2));
+        await q("set local role authenticated");
+        expect((await q("select client_id from public.nutrition_plans")).rows.map((r) => r.client_id)).toEqual([U.client1]);
+        expect((await q("update public.nutrition_plans set calories = 4000 where client_id = $1 returning client_id", [U.client1])).rows).toHaveLength(0);
+      });
+      await as(U.mentorB, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q("set local role authenticated");
+        expect((await q("select * from public.nutrition_plans where client_id = $1", [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
+    it("rejects calorie targets outside 1,200–5,000", async () => {
+      await as(U.mentorA, async (q) => {
+        await expect(q("insert into public.nutrition_plans (client_id, template_key, name, calories, protein_g, carbs_g, fat_g, meals) values ($1, 'balanced', 'Too low', 900, 70, 90, 30, '[{}]')", [U.client1])).rejects.toThrow(/check constraint/);
+      });
+    });
+
+    it("check-ins are written by the client for recent days only and read by their coach", async () => {
+      await as(U.client1, async (q) => {
+        await q(...checkin(U.client1));
+        await q(...checkin(U.client1, "current_date - 1"));
+        await expect(q(...checkin(U.client1, "current_date - 10"))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.client1, async (q) => {
+        await expect(q(...checkin(U.client2))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.mentorA, async (q) => {
+        await q("reset role");
+        await q(...checkin(U.client1));
+        await q(...checkin(U.client2));
+        await q("set local role authenticated");
+        expect((await q("select client_id from public.nutrition_checkins")).rows.map((r) => r.client_id)).toEqual([U.client1]);
+        await expect(q(...checkin(U.client1, "current_date - 1"))).rejects.toThrow(/row-level security/);
+      });
+      await as(null, async (q) => {
+        await expect(q("select * from public.nutrition_checkins")).rejects.toThrow();
+      });
+    });
+  });
+
 });

@@ -1360,3 +1360,46 @@ test.describe("routine builder", () => {
     await expect(page.getByRole("button", { name: "Review & publish" })).toBeVisible();
   });
 });
+
+test.describe("nutrition", () => {
+  test("mentor types calories, picks a template and assigns; the client sees the plan and checks in", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000104");
+    await page.getByTestId("nutrition-card").getByRole("link", { name: /Build plan|Edit plan/ }).click();
+    await page.getByTestId("calorie-input").fill("2200");
+    await page.getByRole("radio", { name: /Lower Carb/ }).click();
+    const preview = page.getByTestId("nutrition-preview");
+    await expect(preview).toContainText("Lower Carb · 2,200 kcal");
+    await expect(preview.getByTestId("macro-summary")).toContainText("193g"); // 35% of 2,200 kcal ÷ 4
+    await page.getByTestId("calorie-input").fill("900");
+    await expect(page.getByText("Enter 1,200–5,000 calories.")).toBeVisible();
+    await expect(page.getByTestId("save-nutrition")).toBeDisabled();
+    await page.getByTestId("calorie-input").fill("2200");
+    await page.getByTestId("save-nutrition").click();
+    await expect(page.getByText("Nutrition plan saved.")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Priya Nair");
+    await page.goto("/client/nutrition");
+    await expect(page.getByText("Lower Carb", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("meal-plan")).toContainText("Breakfast");
+    const card = page.getByTestId("nutrition-checkin");
+    await card.getByRole("radio", { name: /4: Mostly/ }).click();
+    await card.getByLabel("Hit protein").click();
+    for (let i = 0; i < 3; i++) await card.getByRole("button", { name: "One more glass" }).click();
+    await expect(card.getByTestId("water-count")).toHaveText("3");
+    await card.getByRole("button", { name: "Save check-in" }).click();
+    await expect(page.getByText("Nutrition check-in saved.")).toBeVisible();
+    await expect(card.getByText("Checked in.")).toBeVisible();
+  });
+
+  test("client nutrition page and workouts/nutrition tabs on a phone @mobile", async ({ page }) => {
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client/training");
+    await page.getByRole("navigation", { name: "Body" }).getByRole("link", { name: "Nutrition" }).click();
+    await expect(page).toHaveURL(/\/client\/nutrition/);
+    await expect(page.getByTestId("macro-summary")).toContainText("2,400");
+    await expect(page.getByTestId("nutrition-week")).toBeVisible();
+  });
+});

@@ -1,0 +1,400 @@
+import { z } from "zod";
+
+/**
+ * Nutrition planner. Pure: no I/O.
+ *
+ * A mentor enters a daily calorie target and picks a pre-made meal template. Each template has a
+ * macro split (protein / carbs / fat as % of calories) and a base day of meals. buildPlan() turns
+ * the calories into gram targets, then scales the template's protein foods, carb foods and fat foods
+ * independently so the day lands on those grams, and rounds every portion to something a person
+ * can actually measure. Vegetables and condiments stay fixed.
+ *
+ * Food values are standard USDA-style figures for the cooked/prepared food as listed. This is
+ * general guidance, not medical nutrition therapy; the UI says so.
+ */
+
+export type Macro = { kcal: number; protein: number; carbs: number; fat: number };
+export type FoodRole = "protein" | "carb" | "fat" | "fixed";
+export type Allergen = "dairy" | "eggs" | "fish" | "shellfish" | "soy" | "tree nuts" | "peanuts" | "gluten" | "sesame";
+
+export interface Food {
+  id: string;
+  name: string;
+  /** Macros for one `per` of `unit`: per 100 g for gram foods, per 1 for counted foods. */
+  per: number;
+  unit: "g" | "egg" | "slice" | "scoop" | "tbsp" | "tortilla" | "medium" | "cup";
+  macro: Macro;
+  /** Rounding step for portions, in `unit`s. */
+  step: number;
+  /** Smallest sensible portion, in `unit`s. */
+  min: number;
+  /** Kitchen measure shown next to grams, e.g. 1 cup cooked rice ≈ 158 g. */
+  household?: { label: string; grams: number };
+  /** Show ounces next to grams (meat and fish). */
+  oz?: boolean;
+  allergens?: Allergen[];
+  /** Plant-based: no meat, fish or shellfish. */
+  vegetarian: boolean;
+}
+
+const f = (
+  id: string, name: string, unit: Food["unit"], per: number, [kcal, protein, carbs, fat]: [number, number, number, number],
+  step: number, min: number, extra: Partial<Pick<Food, "household" | "oz" | "allergens">> & { meat?: boolean } = {},
+): Food => ({ id, name, unit, per, macro: { kcal, protein, carbs, fat }, step, min, household: extra.household, oz: extra.oz, allergens: extra.allergens, vegetarian: !extra.meat });
+
+/** The food list templates draw from. Ids are stable: saved plans keep them. */
+export const FOODS: Record<string, Food> = Object.fromEntries([
+  // Protein
+  f("chicken", "Chicken breast, cooked", "g", 100, [165, 31, 0, 3.6], 5, 60, { oz: true, meat: true }),
+  f("turkey93", "Lean ground turkey (93%), cooked", "g", 100, [213, 27, 0, 11.6], 5, 60, { oz: true, meat: true }),
+  f("beef93", "Lean ground beef (93%), cooked", "g", 100, [207, 27, 0, 11], 5, 60, { oz: true, meat: true }),
+  f("salmon", "Salmon, cooked", "g", 100, [206, 22, 0, 12], 5, 60, { oz: true, meat: true, allergens: ["fish"] }),
+  f("shrimp", "Shrimp, cooked", "g", 100, [99, 24, 0.2, 0.3], 5, 60, { oz: true, meat: true, allergens: ["shellfish"] }),
+  f("egg", "Whole eggs, large", "egg", 1, [72, 6.3, 0.4, 4.8], 1, 1, { allergens: ["eggs"] }),
+  f("eggwhite", "Liquid egg whites", "g", 100, [52, 11, 0.7, 0.2], 10, 60, { household: { label: "cup", grams: 243 }, allergens: ["eggs"] }),
+  f("greekyog", "Greek yogurt, plain nonfat", "g", 100, [59, 10.2, 3.6, 0.4], 10, 100, { household: { label: "cup", grams: 227 }, allergens: ["dairy"] }),
+  f("cottage", "Cottage cheese, 2%", "g", 100, [84, 11, 4.3, 2.3], 10, 100, { household: { label: "cup", grams: 226 }, allergens: ["dairy"] }),
+  f("whey", "Whey protein", "scoop", 1, [120, 24, 3, 1.5], 0.5, 0.5, { allergens: ["dairy"] }),
+  f("tofu", "Firm tofu", "g", 100, [145, 16, 3, 8.5], 10, 80, { allergens: ["soy"] }),
+  f("tempeh", "Tempeh", "g", 100, [192, 20, 7.6, 10.8], 10, 60, { allergens: ["soy"] }),
+  // Carbs
+  f("oats", "Rolled oats, dry", "g", 100, [379, 13.2, 67.7, 6.5], 5, 30, { household: { label: "cup", grams: 81 }, allergens: ["gluten"] }),
+  f("rice", "White rice, cooked", "g", 100, [130, 2.7, 28, 0.3], 10, 80, { household: { label: "cup", grams: 158 } }),
+  f("brownrice", "Brown rice, cooked", "g", 100, [112, 2.6, 23, 0.9], 10, 80, { household: { label: "cup", grams: 195 } }),
+  f("quinoa", "Quinoa, cooked", "g", 100, [120, 4.4, 21.3, 1.9], 10, 80, { household: { label: "cup", grams: 185 } }),
+  f("pasta", "Whole wheat pasta, cooked", "g", 100, [149, 6, 30, 1.7], 10, 80, { household: { label: "cup", grams: 140 }, allergens: ["gluten"] }),
+  f("sweetpotato", "Sweet potato, baked", "g", 100, [90, 2, 20.7, 0.2], 10, 80),
+  f("potato", "Potato, baked", "g", 100, [93, 2.5, 21, 0.1], 10, 80),
+  f("blackbeans", "Black beans, cooked", "g", 100, [132, 8.9, 23.7, 0.5], 10, 60, { household: { label: "cup", grams: 172 } }),
+  f("lentils", "Lentils, cooked", "g", 100, [116, 9, 20, 0.4], 10, 60, { household: { label: "cup", grams: 198 } }),
+  f("bread", "Whole wheat bread", "slice", 1, [80, 4, 14, 1], 1, 1, { allergens: ["gluten"] }),
+  f("tortilla", "Whole wheat tortilla (8 in)", "tortilla", 1, [130, 4, 22, 3], 1, 1, { allergens: ["gluten"] }),
+  f("banana", "Banana", "medium", 1, [105, 1.3, 27, 0.4], 0.5, 0.5),
+  f("apple", "Apple", "medium", 1, [95, 0.5, 25, 0.3], 0.5, 0.5),
+  f("berries", "Mixed berries", "g", 100, [50, 0.8, 12, 0.3], 10, 80, { household: { label: "cup", grams: 145 } }),
+  // Fat
+  f("oliveoil", "Olive oil", "tbsp", 1, [119, 0, 0, 13.5], 0.5, 0.5),
+  f("avocado", "Avocado", "g", 100, [160, 2, 8.5, 14.7], 10, 30),
+  f("almonds", "Almonds", "g", 100, [579, 21, 22, 50], 5, 10, { allergens: ["tree nuts"] }),
+  f("pb", "Peanut butter", "tbsp", 1, [94, 3.6, 3.1, 8], 0.5, 0.5, { allergens: ["peanuts"] }),
+  f("cheddar", "Cheddar cheese", "g", 100, [403, 23, 3.1, 33], 5, 15, { allergens: ["dairy"] }),
+  f("chia", "Chia seeds", "g", 100, [486, 17, 42, 31], 5, 10),
+  f("hummus", "Hummus", "g", 100, [166, 7.9, 14.3, 9.6], 10, 30, { allergens: ["sesame"] }),
+  // Fixed
+  f("broccoli", "Broccoli, cooked", "g", 100, [35, 2.4, 7.2, 0.4], 10, 50),
+  f("greens", "Mixed salad greens", "g", 100, [20, 1.5, 3.5, 0.2], 10, 50),
+  f("vegmix", "Mixed vegetables", "g", 100, [65, 2.9, 13, 0.2], 10, 50),
+  f("salsa", "Salsa", "g", 100, [36, 1.5, 7, 0.2], 10, 30),
+  f("almondmilk", "Unsweetened almond milk", "cup", 1, [30, 1, 1, 2.5], 0.5, 0.5, { allergens: ["tree nuts"] }),
+].map((x) => [x.id, x]));
+
+export interface Split { protein: number; carbs: number; fat: number }
+export interface TemplateLine { food: string; amount: number; role: FoodRole }
+export interface MealTemplate { name: string; items: TemplateLine[] }
+
+export interface NutritionTemplate {
+  key: string;
+  name: string;
+  description: string;
+  /** Percent of calories; sums to 100. */
+  split: Split;
+  tags: string[];
+  meals: MealTemplate[];
+}
+
+const L = (food: string, amount: number, role: FoodRole): TemplateLine => ({ food, amount, role });
+
+/** Pre-made templates, each written at about 2,000 kcal; buildPlan scales them to any target. */
+export const NUTRITION_TEMPLATES: NutritionTemplate[] = [
+  {
+    key: "balanced", name: "Balanced Performance", description: "Steady energy for work, training and family. The default for most clients.",
+    split: { protein: 30, carbs: 40, fat: 30 }, tags: ["Most clients"],
+    meals: [
+      { name: "Breakfast", items: [L("egg", 2, "protein"), L("eggwhite", 120, "protein"), L("oats", 50, "carb"), L("berries", 100, "carb")] },
+      { name: "Lunch", items: [L("chicken", 140, "protein"), L("rice", 180, "carb"), L("broccoli", 150, "fixed"), L("oliveoil", 1, "fat")] },
+      { name: "Snack", items: [L("greekyog", 200, "protein"), L("banana", 1, "carb"), L("almonds", 15, "fat")] },
+      { name: "Dinner", items: [L("salmon", 140, "protein"), L("sweetpotato", 200, "carb"), L("greens", 100, "fixed"), L("avocado", 50, "fat")] },
+    ],
+  },
+  {
+    key: "high-protein", name: "High Protein Lean-Out", description: "Protein-forward to stay full and keep muscle while losing fat.",
+    split: { protein: 40, carbs: 30, fat: 30 }, tags: ["Fat loss"],
+    meals: [
+      { name: "Breakfast", items: [L("egg", 2, "protein"), L("eggwhite", 200, "protein"), L("bread", 1, "carb"), L("berries", 100, "carb")] },
+      { name: "Lunch", items: [L("chicken", 170, "protein"), L("brownrice", 150, "carb"), L("vegmix", 150, "fixed"), L("avocado", 50, "fat")] },
+      { name: "Snack", items: [L("whey", 1, "protein"), L("apple", 1, "carb"), L("almonds", 20, "fat")] },
+      { name: "Dinner", items: [L("turkey93", 170, "protein"), L("potato", 200, "carb"), L("broccoli", 150, "fixed"), L("oliveoil", 1, "fat")] },
+    ],
+  },
+  {
+    key: "lower-carb", name: "Lower Carb", description: "Fewer starches, more protein and healthy fats. Good for clients who feel better with fewer carbs.",
+    split: { protein: 35, carbs: 25, fat: 40 }, tags: ["Fewer carbs"],
+    meals: [
+      { name: "Breakfast", items: [L("egg", 3, "protein"), L("cheddar", 20, "fat"), L("avocado", 50, "fat"), L("berries", 100, "carb")] },
+      { name: "Lunch", items: [L("chicken", 160, "protein"), L("greens", 150, "fixed"), L("oliveoil", 1.5, "fat"), L("quinoa", 120, "carb")] },
+      { name: "Snack", items: [L("greekyog", 200, "protein"), L("almonds", 20, "fat"), L("apple", 0.5, "carb")] },
+      { name: "Dinner", items: [L("beef93", 160, "protein"), L("broccoli", 200, "fixed"), L("sweetpotato", 150, "carb"), L("oliveoil", 1, "fat")] },
+    ],
+  },
+  {
+    key: "training-fuel", name: "Training Fuel", description: "Higher carbs to fuel hard training days and recovery.",
+    split: { protein: 25, carbs: 50, fat: 25 }, tags: ["Hard training"],
+    meals: [
+      { name: "Breakfast", items: [L("oats", 70, "carb"), L("banana", 1, "carb"), L("whey", 1, "protein"), L("pb", 1, "fat")] },
+      { name: "Lunch", items: [L("chicken", 130, "protein"), L("rice", 200, "carb"), L("vegmix", 150, "fixed"), L("oliveoil", 1, "fat")] },
+      { name: "Pre-workout", items: [L("bread", 2, "carb"), L("pb", 1, "fat"), L("apple", 1, "carb")] },
+      { name: "Dinner", items: [L("shrimp", 150, "protein"), L("pasta", 220, "carb"), L("broccoli", 150, "fixed"), L("oliveoil", 1, "fat")] },
+      { name: "Evening", items: [L("greekyog", 170, "protein"), L("berries", 100, "carb")] },
+    ],
+  },
+  {
+    key: "plant-forward", name: "Plant-Forward", description: "Vegetarian: tofu, tempeh, beans, eggs and dairy. No meat or fish.",
+    split: { protein: 28, carbs: 42, fat: 30 }, tags: ["Vegetarian"],
+    meals: [
+      { name: "Breakfast", items: [L("greekyog", 250, "protein"), L("oats", 50, "carb"), L("berries", 100, "carb"), L("chia", 10, "fat")] },
+      { name: "Lunch", items: [L("tofu", 200, "protein"), L("quinoa", 180, "carb"), L("vegmix", 150, "fixed"), L("oliveoil", 1, "fat")] },
+      { name: "Snack", items: [L("cottage", 200, "protein"), L("apple", 1, "carb"), L("almonds", 15, "fat")] },
+      { name: "Dinner", items: [L("tempeh", 120, "protein"), L("egg", 1, "protein"), L("blackbeans", 120, "carb"), L("tortilla", 1, "carb"), L("salsa", 60, "fixed"), L("avocado", 50, "fat")] },
+    ],
+  },
+  {
+    key: "busy-day", name: "Busy Day Simple", description: "Minimal cooking: shakes, rotisserie chicken, microwave rice. For travel and long workdays.",
+    split: { protein: 32, carbs: 40, fat: 28 }, tags: ["Little cooking"],
+    meals: [
+      { name: "Breakfast", items: [L("whey", 1, "protein"), L("almondmilk", 1, "fixed"), L("banana", 1, "carb"), L("pb", 1, "fat")] },
+      { name: "Lunch", items: [L("chicken", 140, "protein"), L("tortilla", 2, "carb"), L("greens", 60, "fixed"), L("hummus", 40, "fat")] },
+      { name: "Snack", items: [L("greekyog", 200, "protein"), L("berries", 100, "carb"), L("almonds", 15, "fat")] },
+      { name: "Dinner", items: [L("chicken", 140, "protein"), L("rice", 180, "carb"), L("vegmix", 150, "fixed"), L("cheddar", 15, "fat")] },
+    ],
+  },
+];
+
+export const CALORIE_MIN = 1200;
+export const CALORIE_MAX = 5000;
+
+export function getTemplate(key: string): NutritionTemplate | undefined {
+  return NUTRITION_TEMPLATES.find((t) => t.key === key);
+}
+
+/** Calories → gram targets for a split. Protein and carbs are 4 kcal/g, fat 9. */
+export function macroTargets(calories: number, split: Split): Macro {
+  return {
+    kcal: Math.round(calories),
+    protein: Math.round((calories * split.protein) / 100 / 4),
+    carbs: Math.round((calories * split.carbs) / 100 / 4),
+    fat: Math.round((calories * split.fat) / 100 / 9),
+  };
+}
+
+const zero = (): Macro => ({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
+const add = (a: Macro, b: Macro): Macro => ({ kcal: a.kcal + b.kcal, protein: a.protein + b.protein, carbs: a.carbs + b.carbs, fat: a.fat + b.fat });
+export function macroOf(food: Food, amount: number): Macro {
+  const k = amount / food.per;
+  return { kcal: food.macro.kcal * k, protein: food.macro.protein * k, carbs: food.macro.carbs * k, fat: food.macro.fat * k };
+}
+const roundTo = (x: number, step: number) => Math.round(x / step) * step;
+const portion = (food: Food, amount: number) => Math.max(food.min, roundTo(amount, food.step));
+
+export interface PlanItem {
+  food: string;
+  name: string;
+  amount: number;
+  unit: Food["unit"];
+  /** e.g. "170 g (6 oz)", "1½ cups (240 g)", "2 eggs". */
+  display: string;
+  macro: Macro;
+}
+export interface PlanMeal { name: string; items: PlanItem[]; macro: Macro }
+export interface BuiltPlan {
+  templateKey: string;
+  name: string;
+  calories: number;
+  targets: Macro;
+  totals: Macro;
+  meals: PlanMeal[];
+  allergens: Allergen[];
+  vegetarian: boolean;
+}
+
+/** Solve a 3×3 linear system with Cramer's rule; null if (nearly) singular. */
+function solve3(a: number[][], b: number[]): number[] | null {
+  const det = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const d = det(a);
+  if (Math.abs(d) < 1e-6) return null;
+  return [0, 1, 2].map((col) => det(a.map((row, i) => row.map((v, j) => (j === col ? b[i] : v)))) / d);
+}
+
+const FRACTIONS: [number, string][] = [[0, ""], [0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"]];
+function friendly(n: number): string {
+  const whole = Math.floor(n + 1e-9);
+  const rest = n - whole;
+  const [v, s] = FRACTIONS.reduce((best, cur) => (Math.abs(cur[0] - rest) < Math.abs(best[0] - rest) ? cur : best));
+  if (Math.abs(v - rest) > 0.13 && rest > 0.87) return String(whole + 1);
+  if (!s) return String(whole || (rest > 0.5 ? 1 : 0));
+  return whole ? `${whole}${s}` : s;
+}
+
+const UNIT_WORDS: Record<Exclude<Food["unit"], "g">, [string, string]> = {
+  egg: ["egg", "eggs"], slice: ["slice", "slices"], scoop: ["scoop", "scoops"], tbsp: ["tbsp", "tbsp"],
+  tortilla: ["tortilla", "tortillas"], medium: ["", ""], cup: ["cup", "cups"],
+};
+
+export function formatPortion(food: Food, amount: number): string {
+  if (food.unit === "g") {
+    const g = `${Math.round(amount)} g`;
+    if (food.oz) return `${g} (${Math.round((amount / 28.35) * 2) / 2} oz)`;
+    if (food.household) {
+      const n = amount / food.household.grams;
+      if (n >= 0.2) {
+        const q = friendly(n);
+        return `${q} ${food.household.label}${n > 1.12 ? "s" : ""} (${g})`;
+      }
+    }
+    return g;
+  }
+  const q = friendly(amount);
+  if (food.unit === "medium") return `${q} medium`;
+  const [one, many] = UNIT_WORDS[food.unit];
+  return `${q} ${amount <= 1 ? one : many}`;
+}
+
+/**
+ * Build a day of meals at `calories` from template `key`.
+ * Scales protein, carb and fat foods separately so protein/carbs/fat land near the split's grams,
+ * rounds every portion to a measurable amount, then nudges the largest carb portion to close any
+ * calorie gap left by rounding.
+ */
+export function buildPlan(key: string, calories: number): BuiltPlan {
+  const t = getTemplate(key);
+  if (!t) throw new Error("Unknown nutrition template");
+  const cal = Math.min(CALORIE_MAX, Math.max(CALORIE_MIN, Math.round(calories)));
+  const targets = macroTargets(cal, t.split);
+  const lines = t.meals.flatMap((m, mi) => m.items.map((l) => ({ ...l, mi, food: FOODS[l.food] })));
+
+  const fixed = lines.filter((l) => l.role === "fixed").reduce((s, l) => add(s, macroOf(l.food, l.amount)), zero());
+  const groups: Exclude<FoodRole, "fixed">[] = ["protein", "carb", "fat"];
+  const base = groups.map((g) => lines.filter((l) => l.role === g).reduce((s, l) => add(s, macroOf(l.food, l.amount)), zero()));
+  const want = [targets.protein - fixed.protein, targets.carbs - fixed.carbs, targets.fat - fixed.fat];
+  const A = [0, 1, 2].map((i) => base.map((m) => [m.protein, m.carbs, m.fat][i]));
+  let scale = solve3(A, want);
+  const uniform = (cal - fixed.kcal) / base.reduce((s, m) => s + m.kcal, 0);
+  if (!scale || scale.some((s) => !Number.isFinite(s) || s <= 0)) scale = [uniform, uniform, uniform];
+  scale = scale.map((s) => Math.min(3.5, Math.max(0.35, s)));
+
+  const amounts = lines.map((l) => (l.role === "fixed" ? l.amount : portion(l.food, l.amount * scale![groups.indexOf(l.role)])));
+
+  // Rounding leaves a gap. Greedy pass: move one portion one step at a time while that brings
+  // calories and macros closer to target (relative error), never below a food's minimum.
+  const err = (m: Macro) =>
+    ((m.kcal - targets.kcal) / targets.kcal) ** 2 * 2 + ((m.protein - targets.protein) / targets.protein) ** 2 +
+    ((m.carbs - targets.carbs) / targets.carbs) ** 2 + ((m.fat - targets.fat) / targets.fat) ** 2;
+  const total = () => lines.reduce((s, l, i) => add(s, macroOf(l.food, amounts[i])), zero());
+  for (let iter = 0; iter < 60; iter++) {
+    const cur = total();
+    let best = { i: -1, d: 0, e: err(cur) - 1e-9 };
+    lines.forEach((l, i) => {
+      if (l.role === "fixed") return;
+      for (const d of [-1, 1]) {
+        const next = amounts[i] + d * l.food.step;
+        if (next < l.food.min - 1e-9 || next > l.amount * 4) continue;
+        const delta = macroOf(l.food, d * l.food.step);
+        const e = err(add(cur, delta));
+        if (e < best.e) best = { i, d, e };
+      }
+    });
+    if (best.i < 0) break;
+    amounts[best.i] = Math.round((amounts[best.i] + best.d * lines[best.i].food.step) * 100) / 100;
+  }
+
+  const meals: PlanMeal[] = t.meals.map((m, mi) => {
+    const items = lines.map((l, i) => ({ l, i })).filter(({ l }) => l.mi === mi).map(({ l, i }) => {
+      const macro = macroOf(l.food, amounts[i]);
+      return { food: l.food.id, name: l.food.name, amount: Math.round(amounts[i] * 100) / 100, unit: l.food.unit, display: formatPortion(l.food, amounts[i]), macro: roundMacro(macro) };
+    });
+    return { name: m.name, items, macro: roundMacro(items.reduce((s, x) => add(s, x.macro), zero())) };
+  });
+  const used = lines.map((l) => l.food);
+  return {
+    templateKey: t.key, name: t.name, calories: cal, targets,
+    totals: roundMacro(meals.reduce((s, m) => add(s, m.macro), zero())),
+    meals,
+    allergens: [...new Set(used.flatMap((x) => x.allergens ?? []))].sort(),
+    vegetarian: used.every((x) => x.vegetarian),
+  };
+}
+
+function roundMacro(m: Macro): Macro {
+  return { kcal: Math.round(m.kcal), protein: Math.round(m.protein), carbs: Math.round(m.carbs), fat: Math.round(m.fat) };
+}
+
+/* ------------------------------ saved plans ------------------------------ */
+
+export interface NutritionPlan {
+  clientId: string;
+  templateKey: string;
+  name: string;
+  calories: number;
+  targets: Macro;
+  waterGlasses: number;
+  meals: PlanMeal[];
+  allergens: Allergen[];
+  notes: string | null;
+  updatedAt: string;
+}
+
+export const assignPlanSchema = z.object({
+  clientId: z.uuid(),
+  templateKey: z.string().refine((k) => !!getTemplate(k), "Pick a template."),
+  calories: z.number().int().min(CALORIE_MIN, `Use at least ${CALORIE_MIN} calories.`).max(CALORIE_MAX, `Use at most ${CALORIE_MAX} calories.`),
+  waterGlasses: z.number().int().min(4).max(20),
+  notes: z.string().trim().max(1000).nullable(),
+});
+export type AssignPlanInput = z.input<typeof assignPlanSchema>;
+
+/* -------------------------------- check-ins ------------------------------- */
+
+export interface NutritionCheckin {
+  date: string;
+  /** 1–5: how closely the day followed the plan. */
+  planRating: number;
+  proteinHit: boolean;
+  waterGlasses: number;
+  produce: boolean;
+}
+
+export const checkinSchema = z.object({
+  planRating: z.number().int().min(1).max(5),
+  proteinHit: z.boolean(),
+  waterGlasses: z.number().int().min(0).max(30),
+  produce: z.boolean(),
+});
+export type CheckinInput = z.input<typeof checkinSchema>;
+
+export const PLAN_RATING_LABELS = ["", "Off plan", "Rough day", "About half", "Mostly", "Nailed it"] as const;
+
+export interface NutritionStats {
+  days: number;
+  logged: number;
+  avgRating: number | null;
+  proteinDays: number;
+  avgWater: number | null;
+  waterGoalDays: number;
+  produceDays: number;
+}
+
+/** Adherence over the given dates (most recent window), from whatever check-ins exist. */
+export function nutritionStats(checkins: NutritionCheckin[], dates: string[], waterGoal: number): NutritionStats {
+  const set = new Set(dates);
+  const inRange = checkins.filter((c) => set.has(c.date));
+  const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+  return {
+    days: dates.length,
+    logged: inRange.length,
+    avgRating: avg(inRange.map((c) => c.planRating)),
+    proteinDays: inRange.filter((c) => c.proteinHit).length,
+    avgWater: avg(inRange.map((c) => c.waterGlasses)),
+    waterGoalDays: inRange.filter((c) => c.waterGlasses >= waterGoal).length,
+    produceDays: inRange.filter((c) => c.produce).length,
+  };
+}

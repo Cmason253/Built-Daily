@@ -1,5 +1,6 @@
 import { Dumbbell, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import { BodyTabs } from "@/components/client/body-tabs";
 import { CommitmentItem } from "@/components/client/commitment-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WorkoutLogger } from "@/components/workouts/workout-logger";
@@ -26,7 +27,10 @@ export default async function TrainingPage() {
   ].sort((a, b) => b.performedOn.localeCompare(a.performedOn)).slice(0, 10);
   return (
     <div className="space-y-6 animate-fade-up">
-      <header><p className="eyebrow">Body</p><h1 className="display mt-2 text-2xl">Training</h1></header>
+      <header className="space-y-4">
+        <div><p className="eyebrow">Body</p><h1 className="display mt-2 text-2xl">Training</h1></div>
+        <BodyTabs active="training" />
+      </header>
 
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="display text-sm">This week</h2>

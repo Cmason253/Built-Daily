@@ -1,0 +1,108 @@
+import "server-only";
+import { dataMode, getNow } from "../config/env";
+import { DEMO_IDS } from "../demo/seed";
+import { addDays, toDateKey } from "../domain/dates";
+import { buildPlan, type Allergen, type NutritionCheckin, type NutritionPlan, type PlanMeal } from "../domain/nutrition";
+import { createSupabaseServerClient } from "../supabase/server";
+
+/**
+ * Nutrition plans and daily nutrition check-ins (migration 30).
+ * Supabase runs as the signed-in user, so RLS is the final word: a plan is read by the client and their
+ * coach and written by the coach; check-ins are written by the client and read by their coach.
+ * The demo store relies on the DAL/actions, which check access first.
+ */
+export interface NutritionStore {
+  getPlan(clientId: string): Promise<NutritionPlan | null>;
+  savePlan(byUserId: string, plan: Omit<NutritionPlan, "updatedAt">): Promise<void>;
+  deletePlan(clientId: string): Promise<void>;
+  /** Check-ins on or after `from`, newest first. */
+  listCheckins(clientId: string, from: string): Promise<NutritionCheckin[]>;
+  saveCheckin(clientId: string, c: NutritionCheckin): Promise<void>;
+}
+
+export async function getNutritionStore(): Promise<NutritionStore> {
+  return dataMode() === "supabase" ? supabaseNutritionStore() : demoNutritionStore();
+}
+
+/* ---------------------------------- demo ---------------------------------- */
+
+interface DemoNutrition { plans: Map<string, NutritionPlan>; checkins: Map<string, NutritionCheckin[]> }
+const g = globalThis as unknown as { __bdNutrition?: DemoNutrition };
+
+function seedDemo(): DemoNutrition {
+  const built = buildPlan("balanced", 2400);
+  const plan: NutritionPlan = {
+    clientId: DEMO_IDS.marcus, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
+    waterGlasses: 10, meals: built.meals, allergens: built.allergens, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
+  };
+  const today = toDateKey(getNow(), "America/Los_Angeles");
+  const ratings = [4, 5, 3, 4, 2, 4];
+  const checkins = ratings.map((r, i) => ({ date: addDays(today, -(i + 1)), planRating: r, proteinHit: r >= 4, waterGlasses: 6 + r, produce: r >= 3 }));
+  return { plans: new Map([[plan.clientId, plan]]), checkins: new Map([[DEMO_IDS.marcus, checkins]]) };
+}
+function demo(): DemoNutrition {
+  g.__bdNutrition ??= seedDemo();
+  return g.__bdNutrition;
+}
+
+function demoNutritionStore(): NutritionStore {
+  const d = demo();
+  return {
+    async getPlan(clientId) { const p = d.plans.get(clientId); return p ? structuredClone(p) : null; },
+    async savePlan(_by, plan) { d.plans.set(plan.clientId, { ...structuredClone(plan), updatedAt: getNow().toISOString() }); },
+    async deletePlan(clientId) { d.plans.delete(clientId); },
+    async listCheckins(clientId, from) {
+      return (d.checkins.get(clientId) ?? []).filter((c) => c.date >= from).sort((a, b) => b.date.localeCompare(a.date)).map((c) => ({ ...c }));
+    },
+    async saveCheckin(clientId, c) {
+      const list = (d.checkins.get(clientId) ?? []).filter((x) => x.date !== c.date);
+      d.checkins.set(clientId, [...list, { ...c }]);
+    },
+  };
+}
+
+/* -------------------------------- supabase -------------------------------- */
+
+type PlanRow = {
+  client_id: string; template_key: string; name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number;
+  water_glasses: number; meals: unknown; allergens: string[] | null; notes: string | null; updated_at: string;
+};
+type CheckinRow = { checkin_date: string; plan_rating: number; protein_hit: boolean; water_glasses: number; produce: boolean };
+
+async function supabaseNutritionStore(): Promise<NutritionStore> {
+  const sb = await createSupabaseServerClient();
+  const check = <T>(r: { data: T; error: { message: string } | null }, what: string): T => {
+    if (r.error) throw new Error(`nutrition store: ${what} failed`); // never include row data
+    return r.data;
+  };
+  return {
+    async getPlan(clientId) {
+      const r = check(await sb.from("nutrition_plans").select("*").eq("client_id", clientId).maybeSingle(), "get plan") as PlanRow | null;
+      if (!r) return null;
+      return {
+        clientId: r.client_id, templateKey: r.template_key, name: r.name, calories: r.calories,
+        targets: { kcal: r.calories, protein: r.protein_g, carbs: r.carbs_g, fat: r.fat_g },
+        waterGlasses: r.water_glasses, meals: Array.isArray(r.meals) ? (r.meals as PlanMeal[]) : [],
+        allergens: (r.allergens ?? []) as Allergen[], notes: r.notes, updatedAt: r.updated_at,
+      };
+    },
+    async savePlan(by, p) {
+      check(await sb.from("nutrition_plans").upsert({
+        client_id: p.clientId, template_key: p.templateKey, name: p.name, calories: p.calories,
+        protein_g: p.targets.protein, carbs_g: p.targets.carbs, fat_g: p.targets.fat, water_glasses: p.waterGlasses,
+        meals: p.meals, allergens: p.allergens, notes: p.notes, created_by: by,
+      }, { onConflict: "client_id" }), "save plan");
+    },
+    async deletePlan(clientId) { check(await sb.from("nutrition_plans").delete().eq("client_id", clientId), "delete plan"); },
+    async listCheckins(clientId, from) {
+      const rows = check(await sb.from("nutrition_checkins").select("checkin_date, plan_rating, protein_hit, water_glasses, produce")
+        .eq("client_id", clientId).gte("checkin_date", from).order("checkin_date", { ascending: false }), "list check-ins") ?? [];
+      return (rows as CheckinRow[]).map((r) => ({ date: r.checkin_date, planRating: r.plan_rating, proteinHit: r.protein_hit, waterGlasses: r.water_glasses, produce: r.produce }));
+    },
+    async saveCheckin(clientId, c) {
+      check(await sb.from("nutrition_checkins").upsert({
+        client_id: clientId, checkin_date: c.date, plan_rating: c.planRating, protein_hit: c.proteinHit, water_glasses: c.waterGlasses, produce: c.produce,
+      }, { onConflict: "client_id,checkin_date" }), "save check-in");
+    },
+  };
+}

@@ -19,7 +19,7 @@ export function BottomNav({ unread, crewUnread = 0 }: { unread: number; crewUnre
     <nav aria-label="Client" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur">
       <ul className="mx-auto grid max-w-lg grid-cols-6">
         {TABS.map(({ href, label, icon: Icon }) => {
-          const active = href === "/client" ? path === href : path.startsWith(href);
+          const active = href === "/client" ? path === href : path.startsWith(href) || (href === "/client/training" && path.startsWith("/client/nutrition"));
           return (
             <li key={href}>
               <Link href={href} aria-current={active ? "page" : undefined} className={cn("relative flex flex-col items-center gap-1 py-2.5 text-[0.65rem] tracking-wide", active ? "text-gold" : "text-muted hover:text-fg")}>

@@ -3,6 +3,7 @@ import { ReminderEmailsToggle } from "@/components/automations/automation-contro
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfilePhoto } from "@/components/shared/profile-photo";
 import { NotificationSettings } from "@/components/notify/notification-settings";
+import { NutritionToggle } from "@/components/nutrition/nutrition-checkin";
 import { requireClient } from "@/lib/auth/viewer";
 import { getNotifyStore } from "@/lib/notify/store";
 import { getRepository } from "@/lib/repo";
@@ -37,6 +38,12 @@ export default async function ClientSettingsPage() {
         <CardContent className="space-y-5">
           <NotificationSettings vapidPublicKey={vapid} emailUpdates={emailUpdates} />
           <ReminderEmailsToggle on={data?.clientProfile.reminderEmails !== false} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Features</CardTitle></CardHeader>
+        <CardContent>
+          <NutritionToggle on={data?.clientProfile.nutritionFeaturesEnabled === true} />
         </CardContent>
       </Card>
     </div>

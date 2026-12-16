@@ -283,7 +283,7 @@ export function TrainingStep({ defaults }: { defaults: { nutrition: boolean; wei
       </div>
       <fieldset className="space-y-4 rounded-xl border border-line bg-surface p-4">
         <legend className="px-1 text-xs uppercase tracking-[0.14em] text-gold">Features</legend>
-        {pref("nutrition", "Nutrition & hydration tracking", "General habits only. Not a diet plan. Turn off any time.")}
+        {pref("nutrition", "Nutrition & hydration tracking", "Your mentor can give you a simple meal plan and you log a quick daily check-in. Turn off any time.")}
         {pref("weight", "Body weight & measurements", "Optional and private. Turn off any time.")}
         {pref("faith", "Faith & spiritual commitments", "Only if you'd like them included. Never required.")}
       </fieldset>

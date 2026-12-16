@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarClock, CalendarRange, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, CalendarRange, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Salad, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { WorkoutPlanCard } from "@/components/workouts/plan-card";
 import { loadBody } from "@/lib/dal/body";
+import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
@@ -31,7 +32,7 @@ export const metadata: Metadata = { title: "Client profile" };
 export default async function ClientProfilePage({ params }: { params: Promise<{ clientId: string }> }) {
   const { clientId } = await params;
   const d = await getClientDetail(clientId);
-  const [body, workouts] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId)]);
+  const [body, workouts, nutrition] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId), loadClientNutrition(d.viewer, clientId)]);
   const { data, summary: s } = d;
   const now = new Date(d.now);
   const tz = d.mentorTimezone;
@@ -181,6 +182,23 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
 
           <WorkoutPlanCard clientId={clientId} view={workouts} />
+
+          <Card data-testid="nutrition-card">
+            <CardHeader>
+              <CardTitle>Nutrition</CardTitle>
+              <Button asChild size="sm" variant={nutrition.plan ? "secondary" : "primary"}><Link href={`/mentor/clients/${s.id}/nutrition`}><Salad /> {nutrition.plan ? "Edit plan" : "Build plan"}</Link></Button>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {nutrition.plan ? (
+                <>
+                  <p>{nutrition.plan.name} · <span className="tabular">{nutrition.plan.calories.toLocaleString()} kcal</span></p>
+                  <p className="tabular text-xs text-muted">P {nutrition.plan.targets.protein} g · C {nutrition.plan.targets.carbs} g · F {nutrition.plan.targets.fat} g · {nutrition.plan.waterGlasses} glasses water</p>
+                  <p className="tabular text-xs text-muted">Last 7 days: {nutrition.week.logged}/7 check-ins{nutrition.week.avgRating !== null ? ` · ${nutrition.week.avgRating}/5 on plan · protein ${nutrition.week.proteinDays} days` : ""}</p>
+                </>
+              ) : <p className="text-muted">No nutrition plan yet. Type a calorie target and pick a template.</p>}
+              {!data.clientProfile.nutritionFeaturesEnabled && <p className="text-xs text-warning">{firstName} has nutrition turned off.</p>}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader><CardTitle>Body &amp; progress photos</CardTitle></CardHeader>
