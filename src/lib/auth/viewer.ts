@@ -52,10 +52,13 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const repo = await getRepository();
   const profile = await repo.getProfile(resolved.userId);
   if (!profile) return null;
+  // Access turned off by an administrator: treat as signed out (RLS already denies their data).
+  if (profile.deactivatedAt) return null;
   const roles = profile.roles;
   const isAdmin = roles.includes("super_admin");
-  // Administrators must use MFA in Supabase mode (TOTP, AAL2).
-  if (isAdmin && resolved.needsMfa && dataMode() === "supabase") redirect("/auth/mfa");
+  // Staff (administrators and mentors) must use MFA in Supabase mode (TOTP, AAL2): they can read
+  // many clients' private data. Clients sign in with email and password only.
+  if ((isAdmin || roles.includes("mentor")) && resolved.needsMfa && dataMode() === "supabase") redirect("/auth/mfa");
   return {
     id: profile.id,
     profile,

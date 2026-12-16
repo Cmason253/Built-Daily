@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-/** TOTP enrollment (first time) and verification (every sign-in) for administrators. */
+/** TOTP enrollment (first time) and verification (every sign-in) for mentors and administrators. */
 /** Only same-site paths we expect after a code: back to the password reset, otherwise the dashboard. */
 const ALLOWED_NEXT = new Set(["/auth/update-password"]);
 
@@ -32,7 +32,7 @@ export function MfaForm({ next }: { next?: string }) {
       for (const f of data.all.filter((x) => x.factor_type === "totp" && x.status === "unverified")) {
         await sb.auth.mfa.unenroll({ factorId: f.id });
       }
-      const enrolled = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "BUILT DAILY admin" });
+      const enrolled = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "BUILT DAILY" });
       if (enrolled.error) return setError("Could not start enrollment.");
       setFactorId(enrolled.data.id);
       setQr(enrolled.data.totp.qr_code);

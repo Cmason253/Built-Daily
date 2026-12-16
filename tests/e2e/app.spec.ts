@@ -1132,3 +1132,40 @@ test.describe("workout designer", () => {
     await expect(page.getByText("55 lb × 12")).toBeVisible();
   });
 });
+
+test.describe("team", () => {
+  test("admin invites a mentor, assigns a client, turns access off; clients can't reach it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo team: run once");
+    test.setTimeout(90_000);
+    const n = Date.now() % 100000;
+    const name = `Riley Test ${n}`;
+    page.on("dialog", (d) => void d.accept());
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/team");
+    await expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Invite mentor" }).click();
+    await page.getByLabel("Full name").fill(name);
+    await page.getByLabel("Email").fill(`riley${n}@demo.builtdaily.test`);
+    await page.getByRole("button", { name: "Send invite" }).click();
+    await expect(page.getByText("Invite sent.")).toBeVisible();
+    const row = page.getByTestId("team-member").filter({ hasText: name });
+    await expect(row).toContainText("Mentor");
+
+    const alex = page.getByLabel("Mentor for Alex Morgan");
+    await alex.selectOption({ label: name });
+    await expect(page.getByText("Client reassigned.")).toBeVisible();
+    await expect(row).toContainText("1 client");
+
+    await row.getByRole("button", { name: "Turn off access" }).click();
+    await expect(page.getByText("Access turned off. 1 client moved back to you.")).toBeVisible();
+    await expect(row).toContainText("Access off");
+    await expect(alex.locator("option:checked")).toHaveText(/Corey Mason/);
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Marcus Reed");
+    await cp.goto("/mentor/team");
+    await expect(cp).not.toHaveURL(/\/mentor\/team/);
+    await other.close();
+  });
+});

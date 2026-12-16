@@ -47,6 +47,7 @@ const mapProfile = (p: any, roles: Role[]): Profile => ({
   timezone: p.timezone,
   avatarUrl: null, // signed URLs are created on demand (Phase 4)
   roles,
+  deactivatedAt: p.deactivated_at ?? null,
 });
 
 const mapHabit = (h: any): Habit => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — Team
+
+### Added
+- **Team** page (administrator only): invite a mentor by name and email (they get a set-password email), assign each client to a mentor, and turn a mentor's access off or back on. Turning access off signs them out of all data and moves their clients back to the administrator; notes stay.
+- Mentors now need an authenticator code at sign-in, same as the administrator. Clients still use email and password only.
+- Migration 26: one active mentor per client, plus administrator-only functions for reassigning and turning access off. RLS tests cover both.
+
 ## [Unreleased] — Workout designer
 
 ### Added

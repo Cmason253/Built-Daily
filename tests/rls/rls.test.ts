@@ -1077,4 +1077,56 @@ d("Row Level Security", () => {
     });
   });
 
+  describe("team management", () => {
+    const mentorOf = async (q: (sql: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>, client: string) =>
+      (await q("select mentor_id from public.mentor_client_assignments where client_id = $1 and ended_at is null and is_primary", [client])).rows.map((r) => r.mentor_id);
+
+    it("only the administrator can move a client to another mentor", async () => {
+      await as(U.admin, async (q) => {
+        await q("select public.assign_client_mentor($1, $2)", [U.client1, U.mentorB]);
+        expect(await mentorOf(q, U.client1)).toEqual([U.mentorB]);
+        await q("select public.assign_client_mentor($1, $2)", [U.client1, U.mentorB]); // no-op
+        expect(await mentorOf(q, U.client1)).toEqual([U.mentorB]);
+        await expect(q("select public.assign_client_mentor($1, $2)", [U.client1, U.client2])).rejects.toThrow(/not an active mentor/);
+      });
+      for (const uid of [U.mentorA, U.client1]) {
+        await as(uid, async (q) => {
+          await expect(q("select public.assign_client_mentor($1, $2)", [U.client1, uid])).rejects.toThrow(/not permitted/);
+        });
+      }
+      await as(null, async (q) => {
+        await expect(q("select public.assign_client_mentor($1, $2)", [U.client1, U.mentorA])).rejects.toThrow(/permission denied/);
+      });
+    });
+
+    it("a client has at most one active primary mentor", async () => {
+      await as(U.admin, async (q) => {
+        await expect(q("insert into public.mentor_client_assignments (mentor_id, client_id) values ($1, $2)", [U.mentorB, U.client1])).rejects.toThrow(/mca_one_active_primary/);
+      });
+    });
+
+    it("turning a mentor off hands their clients to the administrator and cuts their access", async () => {
+      await as(U.admin, async (q) => {
+        expect((await q("select public.set_staff_active($1, false) as n", [U.mentorA])).rows[0].n).toBe(1);
+        expect(await mentorOf(q, U.client1)).toEqual([U.admin]);
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.mentorA]);
+        expect((await q("select * from public.client_profiles")).rows).toHaveLength(0);
+        expect((await q("select * from public.session_notes")).rows).toHaveLength(0);
+      });
+      await as(U.admin, (q) => expect(q("select public.set_staff_active($1, false)", [U.admin])).rejects.toThrow(/your own access/));
+      await as(U.admin, (q) => expect(q("select public.set_staff_active($1, false)", [U.client1])).rejects.toThrow(/not a mentor/));
+      await as(U.admin, async (q) => {
+        await q("select public.set_staff_active($1, false)", [U.mentorA]);
+        await q("select public.set_staff_active($1, true)", [U.mentorA]);
+        await q("select public.assign_client_mentor($1, $2)", [U.client1, U.mentorA]);
+        expect(await mentorOf(q, U.client1)).toEqual([U.mentorA]);
+        await q("select public.set_staff_active($1, false)", [U.mentorA]);
+        await expect(q("select public.assign_client_mentor($1, $2)", [U.client1, U.mentorA])).rejects.toThrow(/not an active mentor/);
+      });
+      await as(U.mentorB, async (q) => {
+        await expect(q("select public.set_staff_active($1, false)", [U.mentorA])).rejects.toThrow(/not permitted/);
+      });
+    });
+  });
+
 });

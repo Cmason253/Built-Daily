@@ -32,6 +32,8 @@ export interface Profile {
   timezone: string;
   avatarUrl: string | null;
   roles: Role[];
+  /** Set when an administrator turned this account's access off. */
+  deactivatedAt?: string | null;
 }
 
 export interface ClientProfile {

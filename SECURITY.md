@@ -21,7 +21,7 @@ emergency service. Crisis resources (988, 911) are shown in the footer and on th
 | Authorization | Checked in the DAL on every read/write **and** by Postgres RLS. Denials return 404. |
 | Cross-client access | RLS on all 60 tables; consistency triggers stop `client_id` spoofing; tested. |
 | Authentication | Supabase Auth (email verification, password reset, ≥12-char passwords); JWT verified server-side with `getClaims()`. |
-| Admin MFA | Super admin without AAL2 is redirected to `/auth/mfa` (TOTP). |
+| Staff MFA | Super admins and mentors without AAL2 are redirected to `/auth/mfa` (TOTP). Deactivated accounts (`profiles.deactivated_at`) are treated as signed out and their roles stop counting in RLS. |
 | Demo sessions | HMAC-SHA256 signed cookie, 8h expiry, httpOnly, SameSite=Lax, Secure in production. Demo mode refuses to run in production unless explicitly allowed. |
 | Input validation | zod on every server action; DB check constraints as a second layer. |
 | Rate limiting | Sign-in, password reset and demo sign-in. |
