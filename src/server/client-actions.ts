@@ -71,6 +71,37 @@ export async function setCommitment(input: {
   }
 }
 
+/** Client moves a commitment (only where the mentor allowed it) or sets its reminder (always allowed). */
+export async function adjustMyCommitment(input: { habitId: string; scheduledTime: string | null; dayBlock: string | null; reminder: boolean }): Promise<ActionResult> {
+  try {
+    const p = z
+      .object({
+        habitId: z.uuid(),
+        scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 05:30.").nullable(),
+        dayBlock: z.enum(["morning", "work", "family", "evening"]).nullable(),
+        reminder: z.boolean(),
+      })
+      .parse(input);
+    const viewer = await requireClient();
+    const repo = await getRepository();
+    const habit = await repo.getHabit(p.habitId);
+    if (!habit || habit.clientId !== viewer.id || !habit.isActive) return { ok: false, error: "Commitment not found." };
+    const canMove = !!habit.clientCanAdjust;
+    const time = canMove ? p.scheduledTime : (habit.scheduledTime ?? null);
+    if (p.reminder && !time) return { ok: false, error: "This commitment has no set time to remind you at." };
+    await repo.adjustMyCommitment(viewer.id, habit.id, {
+      scheduledTime: time,
+      dayBlock: canMove ? p.dayBlock : (habit.dayBlock ?? null),
+      reminderTime: p.reminder ? time : null,
+      setSchedule: canMove,
+    });
+    refresh();
+    return { ok: true, message: "Saved" };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function submitEveningCheckin(input: {
   wentWell: string;
   challenge: string;

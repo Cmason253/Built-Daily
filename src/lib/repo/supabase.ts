@@ -77,6 +77,10 @@ const mapHabit = (h: any): Habit => {
     schedules,
     isActive: h.is_active,
     sortOrder: h.sort_order,
+    scheduledTime: time(h.scheduled_time),
+    dayBlock: h.day_block ?? null,
+    reminderTime: time(h.reminder_time),
+    clientCanAdjust: !!h.client_can_adjust,
   };
 };
 
@@ -90,6 +94,10 @@ const habitRow = (f: HabitFields) => ({
   title: f.title, description: f.description, pillar: f.pillar, completion_type: f.completionType, target_value: f.targetValue,
   target_unit: f.targetUnit, is_workout: f.isWorkout, end_date: f.endDate,
   ...(f.isActive === undefined ? {} : { is_active: f.isActive }),
+  ...(f.scheduledTime === undefined ? {} : { scheduled_time: f.scheduledTime }),
+  ...(f.dayBlock === undefined ? {} : { day_block: f.dayBlock }),
+  ...(f.reminderTime === undefined ? {} : { reminder_time: f.reminderTime }),
+  ...(f.clientCanAdjust === undefined ? {} : { client_can_adjust: f.clientCanAdjust }),
 });
 const goalRow = (f: Partial<GoalFields>) => {
   const map: Record<string, unknown> = {
@@ -393,6 +401,13 @@ export async function createSupabaseRepository(client?: SupabaseClient): Promise
         // Replace the history in one pass: remove versions, then insert the new list.
         check(await sb.from("habit_schedules").delete().eq("habit_id", habitId), "habit schedule");
         check(await sb.from("habit_schedules").insert(schedules.map((s) => scheduleRow(habitId, h.client_id, s))), "habit schedule");
+      }
+    },
+    async adjustMyCommitment(_clientId, habitId, i) {
+      const r = await sb.rpc("adjust_my_commitment", { p_habit: habitId, p_time: i.scheduledTime, p_block: i.dayBlock ?? null, p_reminder: i.reminderTime, p_set_schedule: i.setSchedule });
+      if (r.error) {
+        if (r.error.message.includes("not permitted")) throw new RepoUserError("Your mentor sets the time for this one.");
+        throw new Error("adjust commitment failed");
       }
     },
     async setRestDay({ clientId, date, on, createdBy }) {

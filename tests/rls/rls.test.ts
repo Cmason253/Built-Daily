@@ -1158,4 +1158,36 @@ d("Row Level Security", () => {
     });
   });
 
+  describe("daily timeline", () => {
+    const row = (q: (sql: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) =>
+      q("select scheduled_time::text t, day_block b, reminder_time::text r from public.habits where id = $1", [H1]).then((r) => r.rows[0]);
+
+    it("clients can always set their own reminder, but not move a commitment unless allowed", async () => {
+      const r = await as(U.client1, async (q) => {
+        await q("select public.adjust_my_commitment($1, null, null, '06:00', false)", [H1]);
+        return row(q);
+      });
+      expect(r).toEqual({ t: null, b: null, r: "06:00:00" });
+      await expect(as(U.client1, (q) => q("select public.adjust_my_commitment($1, '05:30', 'morning', null, true)", [H1]))).rejects.toThrow(/not permitted/);
+    });
+
+    it("with the mentor's permission the client can move it; nobody can touch another client's commitment", async () => {
+      const r = await as(U.client1, async (q) => {
+        await q("reset role");
+        await q("update public.habits set client_can_adjust = true where id = $1", [H1]);
+        await q("set local role authenticated");
+        await q("select public.adjust_my_commitment($1, '05:30', 'morning', '05:25', true)", [H1]);
+        return row(q);
+      });
+      expect(r).toEqual({ t: "05:30:00", b: "morning", r: "05:25:00" });
+      await expect(as(U.client2, (q) => q("select public.adjust_my_commitment($1, null, null, '06:00', false)", [H1]))).rejects.toThrow(/not found/);
+      await expect(as(U.mentorA, (q) => q("select public.adjust_my_commitment($1, null, null, '06:00', false)", [H1]))).rejects.toThrow(/not found/);
+      await expect(as(null, (q) => q("select public.adjust_my_commitment($1, null, null, '06:00', false)", [H1]))).rejects.toThrow(/permission denied/);
+    });
+
+    it("rejects an unknown section", async () => {
+      await expect(as(U.client1, (q) => q("select public.adjust_my_commitment($1, null, 'midnight', null, false)", [H1]))).rejects.toThrow(/invalid section/);
+    });
+  });
+
 });

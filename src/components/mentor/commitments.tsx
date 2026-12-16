@@ -1,5 +1,5 @@
 "use client";
-import { Check, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Square } from "lucide-react";
+import { Bell, Check, Moon, MoreHorizontal, Pencil, Plus, RotateCcw, Square } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { describeSchedule } from "@/lib/domain/accountability";
+import { blockFor, DAY_BLOCK_LABELS, DAY_BLOCKS, formatHhmm } from "@/lib/domain/routine";
 import { formatDateKey, type DateKey } from "@/lib/domain/dates";
 import { PILLAR_LABELS, type CompletionStatus, type Habit, type Pillar } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function CommitmentDialog({ clientId, today, habit, faithEnabled, childre
   const [frequency, setFrequency] = useState<"days" | "once">(habit?.oneTimeDate ? "once" : "days");
   const [days, setDays] = useState<number[]>(habit?.daysOfWeek.length ? habit.daysOfWeek : [1, 2, 3, 4, 5]);
   const started = !!habit && habit.startDate < today;
+  const [time, setTime] = useState(habit?.scheduledTime ?? "");
 
   function submit(form: FormData) {
     const num = (k: string) => { const v = String(form.get(k) ?? "").trim(); return v ? Number(v) : null; };
@@ -49,6 +51,10 @@ export function CommitmentDialog({ clientId, today, habit, faithEnabled, childre
         oneTimeDate: frequency === "once" ? str("oneTimeDate") || null : null,
         startDate: habit?.startDate ?? (str("startDate") || today),
         endDate: str("endDate") || null,
+        scheduledTime: time || null,
+        dayBlock: (str("dayBlock") || null) as "morning" | null,
+        reminder: !!time && form.get("reminder") === "on",
+        clientCanAdjust: form.get("clientCanAdjust") === "on",
       }),
       { onSuccess: () => setOpen(false) },
     );
@@ -65,6 +71,22 @@ export function CommitmentDialog({ clientId, today, habit, faithEnabled, childre
         <form action={submit} className="mt-5 space-y-4">
           <div className="space-y-1.5"><Label htmlFor="c-title">Title</Label><Input id="c-title" name="title" required minLength={2} maxLength={120} defaultValue={habit?.title} placeholder="e.g. Ten minutes of reading" /></div>
           <div className="space-y-1.5"><Label htmlFor="c-desc">Description <span className="text-subtle">(optional)</span></Label><Textarea id="c-desc" name="description" rows={2} maxLength={500} defaultValue={habit?.description ?? ""} /></div>
+
+          <fieldset className="space-y-3 rounded-lg border border-line p-3">
+            <legend className="px-1 text-sm font-medium">When in the day</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label htmlFor="c-time">Time <span className="text-subtle">(optional)</span></Label><Input id="c-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="c-block">Section</Label>
+                <NativeSelect id="c-block" name="dayBlock" defaultValue={habit?.dayBlock ?? ""}>
+                  <option value="">Based on the time</option>
+                  {DAY_BLOCKS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+                </NativeSelect>
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminder" defaultChecked={!!habit?.reminderTime} disabled={!time} className="size-4 accent-[#c5a76d]" /> Send a reminder at this time</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="clientCanAdjust" defaultChecked={habit?.clientCanAdjust} className="size-4 accent-[#c5a76d]" /> Client can adjust the time</label>
+            <p className="text-xs text-muted">No time = &ldquo;Anytime today&rdquo;. Need a different time on weekends? Add a second commitment for those days.</p>
+          </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5"><Label htmlFor="c-pillar">Pillar</Label>
@@ -158,6 +180,10 @@ export function CommitmentRow({ clientId, habit, cells, today, faithEnabled }: {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{habit.title}{habit.isWorkout && <Badge tone="neutral" className="ml-2 align-middle">Workout</Badge>}</p>
         <p className="mt-0.5 text-xs text-muted">
+          {habit.scheduledTime ? <span className="tabular text-fg/80">{formatHhmm(habit.scheduledTime)} · </span> : null}
+          {blockFor(habit) ? `${DAY_BLOCK_LABELS[blockFor(habit)!]} · ` : "Anytime · "}
+          {habit.reminderTime && <Bell className="mr-1 inline size-3 align-[-1px] text-gold" aria-label="Reminder on" />}
+          {habit.clientCanAdjust && <span className="text-gold/80">client can adjust · </span>}
           {describeSchedule(habit.daysOfWeek, habit.oneTimeDate)} · {TYPE_LABELS[habit.completionType] ?? habit.completionType}{target ? ` · target ${target}` : ""}
           {habit.endDate ? ` · ends ${formatDateKey(habit.endDate)}` : ""}
         </p>
@@ -257,6 +283,44 @@ export function DayHeader({ days }: { days: DateKey[] }) {
         {days.map((d) => <span key={d} className="w-5 text-center text-[0.6rem] uppercase text-subtle">{formatDateKey(d, { weekday: "narrow" })}</span>)}
       </span>
       <span className="w-20" />
+    </div>
+  );
+}
+
+export type RoutineDay = { date: DateKey; label: string; sections: { key: string; label: string; items: { id: string; time: string | null; title: string; pillar: Pillar; reminder: boolean }[] }[] };
+
+/** Read-only preview of the client's day, one weekday at a time (what they'll see on their Timeline). */
+export function RoutinePreview({ days }: { days: RoutineDay[] }) {
+  const [i, setI] = useState(0);
+  const day = days[i];
+  return (
+    <div>
+      <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Day of the week">
+        {days.map((d, n) => (
+          <button key={d.date} type="button" role="tab" aria-selected={n === i} onClick={() => setI(n)}
+            className={cn("shrink-0 rounded-full border px-3 py-1 text-xs cursor-pointer", n === i ? "border-gold bg-gold text-black" : "border-line text-muted hover:border-line-strong")}>
+            {d.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 space-y-4" role="tabpanel" data-testid="routine-preview">
+        {day.sections.every((s) => !s.items.length) && <p className="text-sm text-muted">Nothing scheduled this day.</p>}
+        {day.sections.filter((s) => s.items.length).map((s) => (
+          <div key={s.key}>
+            <p className="eyebrow !text-gold">{s.label}</p>
+            <ul className="mt-1.5 divide-y divide-line">
+              {s.items.map((it) => (
+                <li key={it.id} className="flex items-center gap-3 py-1.5 text-sm">
+                  <span className="tabular w-16 shrink-0 text-xs text-muted">{it.time ? formatHhmm(it.time) : "Anytime"}</span>
+                  <span className="min-w-0 flex-1 truncate">{it.title}</span>
+                  {it.reminder && <Bell className="size-3 text-gold" aria-label="Reminder on" />}
+                  <span className="text-[0.65rem] text-gold/80">{PILLAR_LABELS[it.pillar]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

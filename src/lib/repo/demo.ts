@@ -131,6 +131,16 @@ export const demoRepository: Repository = {
       Object.assign(h, { schedules: clone(schedules), daysOfWeek: current.daysOfWeek, oneTimeDate: current.oneTimeDate });
     }
   },
+  async adjustMyCommitment(clientId, habitId, i) {
+    const h = demoDb().habits.find((x) => x.id === habitId);
+    if (!h || h.clientId !== clientId || !h.isActive) throw new Error("not found");
+    if (i.setSchedule) {
+      const moved = (i.scheduledTime ?? null) !== (h.scheduledTime ?? null) || (i.dayBlock ?? null) !== (h.dayBlock ?? null);
+      if (moved && !h.clientCanAdjust) throw new RepoUserError("Your mentor sets the time for this one.");
+      Object.assign(h, { scheduledTime: i.scheduledTime, dayBlock: i.dayBlock ?? null });
+    }
+    h.reminderTime = i.reminderTime;
+  },
   async setRestDay({ clientId, date, on }) {
     const db = demoDb();
     db.restDays = db.restDays.filter((r) => !(r.clientId === clientId && r.date === date));

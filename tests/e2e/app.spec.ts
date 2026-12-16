@@ -1243,3 +1243,53 @@ test.describe("profile photos", () => {
     await expect(page.locator(`img[src^="/api/avatar/${id}"]`)).toHaveCount(0);
   });
 });
+
+test.describe("daily timeline", () => {
+  test("mentor schedules a timed commitment; the client sees it on the Timeline, switches views, completes and adjusts it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    const title = `Walk the dog ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000104/commitments");
+    await page.getByRole("button", { name: "Add commitment" }).click();
+    await page.getByLabel("Title").fill(title);
+    await page.locator("#c-time").fill("18:40");
+    await page.locator("#c-block").selectOption("family");
+    await page.getByLabel("Send a reminder at this time").check();
+    await page.getByLabel("Client can adjust the time").check();
+    await page.locator("#c-pillar").selectOption("purpose");
+    await page.getByRole("button", { name: "Daily" }).click();
+    await page.getByRole("button", { name: "Add commitment" }).last().click();
+    await expect(page.getByRole("button", { name: `Edit ${title}` })).toBeVisible();
+    const preview = page.getByTestId("routine-preview");
+    await expect(preview.getByText(title)).toBeVisible();
+    await expect(preview.getByText("Family & Personal Time")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Priya");
+    await expect(page.getByTestId("daily-execution")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Timeline" })).toHaveAttribute("aria-current", "page");
+    const family = page.getByTestId("timeline-section").filter({ hasText: "Family & Personal Time" });
+    const row = family.getByRole("listitem").filter({ hasText: title });
+    await expect(row).toContainText("6:40 PM");
+    await expect(row).toContainText("Reminder 6:40 PM");
+    await expect(row).toContainText("Purpose");
+
+    const before = await page.getByTestId("daily-execution").textContent();
+    await page.getByRole("button", { name: `Complete ${title}` }).click();
+    await expect(page.getByRole("button", { name: `Undo ${title}` }).first()).toBeVisible();
+    await expect(page.getByTestId("daily-execution")).not.toHaveText(before!);
+
+    await page.getByRole("button", { name: `Adjust ${title}` }).click();
+    await page.getByRole("dialog").getByLabel("Time", { exact: true }).fill("19:15");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
+    await expect(family.getByRole("listitem").filter({ hasText: title })).toContainText("7:15 PM");
+
+    await page.getByRole("link", { name: "Pillars" }).click();
+    await expect(page).toHaveURL(/view=pillars/);
+    await expect(page.getByRole("heading", { name: "Purpose", level: 3 })).toBeVisible();
+    await expect(page.getByTestId("commitment").filter({ hasText: title })).toContainText("7:15 PM");
+
+    expect((await page.request.post("/api/cron/commitment-reminders")).status()).toBe(401);
+  });
+});

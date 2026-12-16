@@ -170,6 +170,7 @@ insert(
     id: h.id, client_id: h.clientId, created_by: db.assignments.find((a) => a.clientId === h.clientId)?.mentorId ?? null, title: h.title, description: h.description,
     pillar: h.pillar, completion_type: h.completionType, target_value: h.targetValue, target_unit: h.targetUnit, is_workout: h.isWorkout,
     start_date: date(h.startDate), end_date: date(h.endDate), is_active: h.isActive, sort_order: h.sortOrder,
+    scheduled_time: h.scheduledTime ?? null, day_block: h.dayBlock ?? null, reminder_time: h.reminderTime ?? null, client_can_adjust: h.clientCanAdjust ?? false,
   })),
 );
 insert(

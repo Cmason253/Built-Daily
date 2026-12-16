@@ -2,7 +2,8 @@ import "server-only";
 import { requireClient, type Viewer } from "../auth/viewer";
 import { getNow } from "../config/env";
 import { indexCompletions, itemsForDay, pct, tallyRange, type DayItem } from "../domain/accountability";
-import { addDays, greetingFor, type DateKey } from "../domain/dates";
+import { addDays, greetingFor, minutesOfDay, type DateKey } from "../domain/dates";
+import { buildTimeline, nextUp, type TimelineSection } from "../domain/routine";
 import { summarizeClient, type ClientSummary } from "../domain/summary";
 import type { ClientDataSet, DailyCheckin, Pillar, Profile } from "../domain/types";
 import { getRepository } from "../repo";
@@ -16,6 +17,10 @@ export interface ClientHome {
   mentor: Pick<Profile, "id" | "fullName" | "preferredName" | "avatarUrl"> | null;
   today: DateKey;
   todayByPillar: { pillar: Pillar; items: DayItem[] }[];
+  /** Today's commitments in the order of the day (Morning → Evening, then Anytime). */
+  timeline: TimelineSection[];
+  /** The next open commitment, by the client's local time. */
+  nextUpId: string | null;
   /** Trailing 7 days (a calendar week would read 100% on Monday morning). */
   weekPct: number | null;
   todayCheckin: DailyCheckin | null;
@@ -59,7 +64,9 @@ export async function getClientHome(): Promise<ClientHome> {
     summary,
     mentor,
     today,
-    todayByPillar: PILLAR_ORDER.map((pillar) => ({ pillar, items: items.filter((i) => i.habit.pillar === pillar) })).filter((g) => g.items.length > 0),
+    todayByPillar: PILLAR_ORDER.map((pillar) => ({ pillar, items: buildTimeline(items.filter((i) => i.habit.pillar === pillar)).flatMap((s) => s.items) })).filter((g) => g.items.length > 0),
+    timeline: buildTimeline(items),
+    nextUpId: nextUp(items, minutesOfDay(now, data.profile.timezone)),
     weekPct: pct(tallyRange({ ...base, from: addDays(today, -6), to: today })),
     todayCheckin: data.checkins.find((c) => c.date === today) ?? null,
     weeklySeries,

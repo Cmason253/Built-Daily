@@ -27,7 +27,7 @@ export interface AutomationStore {
   listRules(): Promise<RuleState[]>;
   updateRule(key: RuleKey, patch: { enabled?: boolean; time?: string }): Promise<void>;
   /** Claims an idempotency key. False if it was already used (the message went, or is going, already). */
-  claim(input: { ruleKey: RuleKey; recipientId: string; idempotencyKey: string; subject: string; channel: "email" }): Promise<string | null>;
+  claim(input: { ruleKey: RuleKey; recipientId: string; idempotencyKey: string; subject: string; channel: "email" | "push" }): Promise<string | null>;
   finish(logId: string, status: LogStatus, error?: string | null): Promise<void>;
   recentLogs(limit: number): Promise<AutomationLog[]>;
   /** Email addresses of super admins — preview mail goes here. */

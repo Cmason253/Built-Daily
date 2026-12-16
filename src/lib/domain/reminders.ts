@@ -83,11 +83,12 @@ export const REMINDERS: Record<ReminderKey, ReminderInfo> = {
 };
 
 /** Instant notifications fired by events (see src/server/notify.ts). */
-export type EventKey = "event_new_message" | "event_portal_update" | "event_client_activity";
-export const EVENT_KEYS: EventKey[] = ["event_new_message", "event_portal_update", "event_client_activity"];
+export type EventKey = "event_new_message" | "event_portal_update" | "event_client_activity" | "event_commitment_reminder";
+export const EVENT_KEYS: EventKey[] = ["event_new_message", "event_portal_update", "event_client_activity", "event_commitment_reminder"];
 export const EVENT_INFO: Record<EventKey, { name: string; description: string }> = {
   event_new_message: { name: "New message", description: "When you or a client sends a direct message, the other person gets a push and a short email (at most one email per 30 minutes per conversation)." },
   event_portal_update: { name: "Plan updated", description: "When you change a client's commitments, goals, program week or shared notes, they get a heads-up (at most one every 2 hours)." },
+  event_commitment_reminder: { name: "Commitment reminders", description: "A push notification at the time of a commitment that has a reminder set (by you or the client), if it isn't done yet. Once per commitment per day." },
   event_client_activity: { name: "Client activity", description: "You get notified when a client asks for a check-in, finishes an assessment, or someone applies on the website." },
 };
 export type RuleKey = ReminderKey | EventKey;

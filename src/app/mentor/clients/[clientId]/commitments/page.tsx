@@ -1,11 +1,12 @@
 import { ArrowLeft, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AddCommitmentButton, CommitmentRow, DayHeader, EndedCommitment, RestDayPicker, type DayCell } from "@/components/mentor/commitments";
+import { AddCommitmentButton, CommitmentRow, DayHeader, EndedCommitment, RestDayPicker, RoutinePreview, type DayCell, type RoutineDay } from "@/components/mentor/commitments";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getClientDetail } from "@/lib/dal/mentor";
-import { indexCompletions, isScheduledOn } from "@/lib/domain/accountability";
+import { indexCompletions, isScheduledOn, itemsForDay } from "@/lib/domain/accountability";
+import { buildTimeline, byTime } from "@/lib/domain/routine";
 import { addDays, dateRange, formatDateKey } from "@/lib/domain/dates";
 import { PILLAR_LABELS, type Pillar } from "@/lib/domain/types";
 
@@ -35,6 +36,15 @@ export default async function CommitmentsPage({ params }: { params: Promise<{ cl
       return { date, scheduled, status, value };
     });
 
+  const routine: RoutineDay[] = dateRange(today, addDays(today, 6)).map((date) => ({
+    date,
+    label: date === today ? "Today" : formatDateKey(date, { weekday: "short" }),
+    sections: buildTimeline(itemsForDay(live.filter((h) => faithEnabled || h.pillar !== "faith"), new Map(), [], date)).map((sec) => ({
+      key: sec.key, label: sec.label,
+      items: sec.items.map(({ habit: h }) => ({ id: h.id, time: h.scheduledTime ?? null, title: h.title, pillar: h.pillar, reminder: !!h.reminderTime })),
+    })),
+  }));
+
   const restDays = dateRange(addDays(today, -3), addDays(today, 10)).map((date) => ({
     date, isRest: restSet.has(date), isToday: date === today, label: formatDateKey(date, { weekday: "long", month: "short", day: "numeric" }),
   }));
@@ -55,8 +65,15 @@ export default async function CommitmentsPage({ params }: { params: Promise<{ cl
         <Card><CardContent className="pt-6"><EmptyState icon={ListChecks} title="No active commitments" description="Add the first commitment to start daily accountability." /></CardContent></Card>
       )}
 
+      {live.length > 0 && (
+        <Card>
+          <CardHeader><div><CardTitle>Daily routine</CardTitle><CardDescription>{s.firstName}&apos;s Timeline for each day of the coming week. Set times and sections when you add or edit a commitment.</CardDescription></div></CardHeader>
+          <CardContent><RoutinePreview days={routine} /></CardContent>
+        </Card>
+      )}
+
       {PILLARS.map((pillar) => {
-        const habits = live.filter((h) => h.pillar === pillar).sort((a, b) => a.sortOrder - b.sortOrder);
+        const habits = live.filter((h) => h.pillar === pillar).sort(byTime);
         if (!habits.length) return null;
         return (
           <Card key={pillar}>

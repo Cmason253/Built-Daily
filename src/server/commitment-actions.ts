@@ -28,7 +28,12 @@ const commitmentSchema = z
     oneTimeDate: dateKey.nullable(),
     startDate: dateKey,
     endDate: dateKey.nullable(),
+    scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 05:30.").nullable().optional().default(null),
+    dayBlock: z.enum(["morning", "work", "family", "evening"]).nullable().optional().default(null),
+    reminder: z.boolean().optional().default(false),
+    clientCanAdjust: z.boolean().optional().default(false),
   })
+  .refine((v) => !v.reminder || !!v.scheduledTime, { message: "Set a time to send a reminder.", path: ["reminder"] })
   .refine((v) => v.frequency === "once" || v.daysOfWeek.length > 0, { message: "Pick at least one day.", path: ["daysOfWeek"] })
   .refine((v) => v.frequency === "days" || !!v.oneTimeDate, { message: "Pick the date.", path: ["oneTimeDate"] })
   .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "End date must be after the start date.", path: ["endDate"] });
@@ -54,6 +59,10 @@ export async function saveCommitment(input: CommitmentInput): Promise<ActionResu
       targetUnit: v.completionType === "duration" ? "min" : v.completionType === "number" ? v.targetUnit : null,
       isWorkout: v.pillar === "body" && v.isWorkout,
       endDate: v.endDate,
+      scheduledTime: v.scheduledTime,
+      dayBlock: v.dayBlock,
+      reminderTime: v.reminder && v.scheduledTime ? v.scheduledTime : null,
+      clientCanAdjust: v.clientCanAdjust,
     };
 
     if (!v.habitId) {

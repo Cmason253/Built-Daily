@@ -1,14 +1,23 @@
 "use client";
-import { Check, Moon, RotateCcw } from "lucide-react";
+import { Bell, Check, Moon, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { DayItem } from "@/lib/domain/accountability";
+import { formatHhmm } from "@/lib/domain/routine";
+import { PILLAR_LABELS } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 import { setCommitment } from "@/server/client-actions";
+import { AdjustCommitment } from "./adjust-commitment";
 
-export function CommitmentItem({ item, date }: { item: DayItem; date: string }) {
+/**
+ * One commitment on the client's day. `showTime` puts the time inside the card (Pillars view; the
+ * Timeline view shows it in its own column). `next` highlights the next thing to do.
+ */
+export function CommitmentItem({ item, date, next = false, showTime = false, showPillar = true, as: Tag = "li" }: {
+  item: DayItem; date: string; next?: boolean; showTime?: boolean; showPillar?: boolean; as?: "li" | "div";
+}) {
   const { habit, completion, isRestDay } = item;
   const done = completion?.status === "completed";
   const excused = completion?.status === "excused" || completion?.status === "rescheduled";
@@ -21,7 +30,8 @@ export function CommitmentItem({ item, date }: { item: DayItem; date: string }) 
   const clear = () => run(() => setCommitment({ habitId: habit.id, date, action: "clear" }));
 
   return (
-    <li className={cn("rounded-xl border px-4 py-3 transition-colors", done ? "border-gold/30 bg-gold-soft" : "border-line bg-card", pending && "opacity-60")} data-testid="commitment">
+    <Tag className={cn("rounded-xl border px-4 py-3 transition-colors", done ? "border-gold/30 bg-gold-soft" : next ? "border-gold/70 bg-card shadow-[0_0_0_1px_rgba(197,167,109,0.35)]" : "border-line bg-card", pending && "opacity-60")}
+      data-testid="commitment" data-next={next || undefined} aria-current={next ? "step" : undefined}>
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -35,13 +45,21 @@ export function CommitmentItem({ item, date }: { item: DayItem; date: string }) 
           {isRestDay && <Moon className="size-3.5 text-muted" />}
         </button>
         <div className="min-w-0 flex-1">
-          <p className={cn("text-sm", done && "text-fg/80")}>{habit.title}</p>
+          {next && <p className="eyebrow mb-0.5 !text-[0.6rem] !text-gold">Up next</p>}
+          <p className={cn("text-sm", done && "text-fg/80")}>{showTime && habit.scheduledTime && <span className="tabular mr-1.5 text-muted">{formatHhmm(habit.scheduledTime)}</span>}{habit.title}</p>
           <p className="text-xs text-muted">
             {isRestDay ? "Rest day — enjoy the recovery" : excused ? "Excused" : done && completion?.valueNumeric !== null && completion?.valueNumeric !== undefined
               ? `${completion.valueNumeric} ${habit.targetUnit ?? ""} logged`
               : habit.targetValue ? `Target ${habit.targetValue} ${habit.targetUnit ?? ""}` : habit.description ?? ""}
           </p>
+          {(showPillar || habit.reminderTime) && (
+            <p className="mt-1 flex items-center gap-2 text-[0.7rem]">
+              {showPillar && <span className="font-medium tracking-wide text-gold/90">{PILLAR_LABELS[habit.pillar]}</span>}
+              {habit.reminderTime && <span className="inline-flex items-center gap-1 text-subtle"><Bell className="size-3" aria-hidden />Reminder {formatHhmm(habit.reminderTime)}</span>}
+            </p>
+          )}
         </div>
+        <AdjustCommitment habit={habit} />
         {done && <button type="button" onClick={clear} disabled={pending} className="rounded-md p-1.5 text-subtle hover:text-fg cursor-pointer" aria-label={`Undo ${habit.title}`}><RotateCcw className="size-3.5" /></button>}
       </div>
       {editing && !done && (
@@ -51,6 +69,6 @@ export function CommitmentItem({ item, date }: { item: DayItem; date: string }) 
           <Button type="submit" size="sm" variant="primary" disabled={pending}>Log</Button>
         </form>
       )}
-    </li>
+    </Tag>
   );
 }

@@ -4,17 +4,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CommitmentItem } from "@/components/client/commitment-item";
 import { EveningCheckin } from "@/components/client/evening-checkin";
-import { ProgressRing } from "@/components/ui/progress";
+import { ProgressBar } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 import { getClientHome } from "@/lib/dal/client";
 import { ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
 import { formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
+import { formatHhmm } from "@/lib/domain/routine";
 import { PILLAR_LABELS } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Today" };
 
 const PILLAR_LINE: Record<string, string> = { mind: "Discipline & reflection", body: "Strength & recovery", purpose: "Work, family & direction", faith: "Optional faith practice" };
 
-export default async function ClientHomePage() {
+export default async function ClientHomePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const view = (await searchParams).view === "pillars" ? "pillars" : "timeline";
   const h = await getClientHome();
   const s = h.summary;
   const now = new Date(h.now);
@@ -24,39 +27,68 @@ export default async function ClientHomePage() {
   const assessment = currentAssessment(h.data.assessments, h.today);
   const thisWeek = s.position?.started && !s.position.finished ? h.data.programWeeks.find((w) => w.weekNumber === s.position!.week) : undefined;
   const weekProgress = thisWeek ? itemProgress(thisWeek, h.data.weekItemCompletions ?? []) : null;
+  const todayPct = s.todayScheduled ? Math.round((s.todayCompleted / s.todayScheduled) * 100) : 0;
   const primaryGoals = h.data.goals.filter((g) => g.status === "active").slice(0, 3);
 
   return (
     <div className="space-y-6 animate-fade-up">
       <section>
-        <p className="eyebrow">{s.position ? `Week ${s.position.week} of ${s.position.totalWeeks} · ${s.weekTitle}` : "Welcome"}</p>
+        <p className="eyebrow">{formatDateKey(h.today, { weekday: "long", month: "long", day: "numeric" })}{s.position ? ` · Week ${s.position.week} of ${s.position.totalWeeks}` : ""}</p>
         <h1 className="display mt-2 text-[1.75rem] leading-tight">{h.greeting}, {s.firstName}.</h1>
-        <p className="mt-1 font-serif text-lg italic text-gold/90">Better is built daily.</p>
+        <p className="mt-1 font-serif text-lg italic text-gold/90">Own your day. Better is built daily.</p>
       </section>
 
-      <section className="flex items-center gap-5 rounded-2xl border border-line bg-card p-5">
-        <ProgressRing value={h.weekPct} label={`Last 7 days: ${h.weekPct ?? 0}% of commitments complete`}>
-          <span className="display tabular text-lg">{h.weekPct ?? 0}%</span>
-        </ProgressRing>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm">Last 7 days</p>
-          <p className="text-xs text-muted">{s.todayCompleted} of {s.todayScheduled} done today</p>
-          {s.position && <p className="text-xs text-muted">{s.position.daysRemaining} days remaining in your program</p>}
+      <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby="exec-title">
+        <div className="flex items-baseline justify-between">
+          <h2 id="exec-title" className="eyebrow !text-gold">Daily execution</h2>
+          <p className="display tabular text-2xl text-gold" data-testid="daily-execution">{todayPct}%</p>
+        </div>
+        <ProgressBar value={todayPct} className="mt-3" label={`Today: ${todayPct}% of commitments complete`} />
+        <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-muted">
+          <span>{s.todayCompleted} of {s.todayScheduled} commitments completed</span>
+          <span>Last 7 days: {h.weekPct ?? 0}%{s.position ? ` · ${s.position.daysRemaining} days left` : ""}</span>
         </div>
       </section>
 
       <section aria-labelledby="today-title" className="space-y-5">
-        <h2 id="today-title" className="display">Today&apos;s commitments</h2>
-        {h.todayByPillar.length === 0 && <p className="text-sm text-muted">Nothing scheduled today. Rest is part of the work.</p>}
-        {h.todayByPillar.map((g) => (
-          <div key={g.pillar}>
-            <div className="mb-2 flex items-baseline justify-between">
-              <p className="eyebrow !text-gold">{PILLAR_LABELS[g.pillar]}</p>
-              <p className="text-[0.7rem] text-subtle">{PILLAR_LINE[g.pillar]}</p>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="today-title" className="display">Today&apos;s plan</h2>
+          <nav aria-label="View" className="flex rounded-lg border border-line bg-surface p-0.5 text-xs">
+            {(["timeline", "pillars"] as const).map((v) => (
+              <Link key={v} href={v === "timeline" ? "/client" : "/client?view=pillars"} scroll={false} aria-current={view === v ? "page" : undefined}
+                className={cn("rounded-md px-3 py-1.5", view === v ? "bg-elevated text-fg" : "text-muted hover:text-fg")}>
+                {v === "timeline" ? "Timeline" : "Pillars"}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {h.timeline.every((t) => t.items.length === 0) && <p className="text-sm text-muted">Nothing scheduled today. Rest is part of the work.</p>}
+        {view === "timeline"
+          ? h.timeline.filter((sec) => sec.items.length > 0).map((sec) => (
+            <div key={sec.key} data-testid="timeline-section">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <h3 className="eyebrow !text-gold">{sec.label}</h3>
+                <p className="hidden text-right text-[0.7rem] text-subtle sm:block">{sec.line}</p>
+              </div>
+              <ol className="space-y-2">
+                {sec.items.map((i) => (
+                  <li key={i.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
+                    <span className={cn("tabular pt-3.5 text-xs", i.habit.id === h.nextUpId ? "text-gold" : "text-muted")}>{i.habit.scheduledTime ? formatHhmm(i.habit.scheduledTime) : "Anytime"}</span>
+                    <CommitmentItem as="div" item={i} date={h.today} next={i.habit.id === h.nextUpId} />
+                  </li>
+                ))}
+              </ol>
             </div>
-            <ul className="space-y-2">{g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} />)}</ul>
-          </div>
-        ))}
+          ))
+          : h.todayByPillar.map((g) => (
+            <div key={g.pillar}>
+              <div className="mb-2 flex items-baseline justify-between">
+                <h3 className="eyebrow !text-gold">{PILLAR_LABELS[g.pillar]}</h3>
+                <p className="text-[0.7rem] text-subtle">{PILLAR_LINE[g.pillar]}</p>
+              </div>
+              <ul className="space-y-2">{g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} />)}</ul>
+            </div>
+          ))}
       </section>
 
       <section className="grid gap-3">

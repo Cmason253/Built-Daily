@@ -132,7 +132,17 @@ export interface Habit {
   schedules?: HabitSchedule[];
   isActive: boolean;
   sortOrder: number;
+  /** Local "HH:MM" the commitment is planned for (timeline). Null = anytime. */
+  scheduledTime?: string | null;
+  /** Section of the day; null = derived from the time. */
+  dayBlock?: DayBlock | null;
+  /** Local "HH:MM" to send a push reminder. Null = no reminder. */
+  reminderTime?: string | null;
+  /** The mentor lets the client move this commitment's time/section. */
+  clientCanAdjust?: boolean;
 }
+
+export type DayBlock = "morning" | "work" | "family" | "evening";
 
 export interface HabitCompletion {
   id: string;

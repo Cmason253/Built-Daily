@@ -130,6 +130,17 @@ select cron.schedule('built-daily-automations', '5 * * * *', $$
 $$);
 ```
 
+Commitment reminders (push at a commitment's reminder time) run every 5 minutes from a second job:
+
+```sql
+select cron.schedule('built-daily-commitment-reminders', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://www.built-daily.app/api/cron/commitment-reminders',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'built_daily_cron_token'), 'Content-Type', 'application/json'),
+    timeout_milliseconds := 60000)
+$$);
+```
+
 Push notifications sign with a VAPID key pair: the public key is the `push.vapid_public_key`
 application setting (or `NEXT_PUBLIC_VAPID_PUBLIC_KEY`), the private key is Vault secret
 `built_daily_vapid_private_key` (or `VAPID_PRIVATE_KEY`).

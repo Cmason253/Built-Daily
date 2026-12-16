@@ -400,9 +400,9 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
     const daily = [0, 1, 2, 3, 4, 5, 6];
     const weekdays = [1, 2, 3, 4, 5];
     const habits: Habit[] = [
-      H({ title: "Morning routine", description: "Wake, hydrate, 10 minutes of planning before screens.", pillar: "mind", daysOfWeek: daily, sortOrder: 1 }),
-      H({ title: "Journal", description: "Five minutes. One win, one lesson.", pillar: "mind", daysOfWeek: daily, sortOrder: 2 }),
-      H({ title: "Read", pillar: "mind", completionType: "number", targetValue: 10, targetUnit: "pages", daysOfWeek: weekdays, sortOrder: 3 }),
+      H({ title: "Morning routine", description: "Wake, hydrate, 10 minutes of planning before screens.", pillar: "mind", daysOfWeek: daily, sortOrder: 1, scheduledTime: "05:30", reminderTime: "05:30" }),
+      H({ title: "Journal", description: "Five minutes. One win, one lesson.", pillar: "mind", daysOfWeek: daily, sortOrder: 2, scheduledTime: "05:45", clientCanAdjust: true }),
+      H({ title: "Read", pillar: "mind", completionType: "number", targetValue: 10, targetUnit: "pages", daysOfWeek: weekdays, sortOrder: 3, scheduledTime: "21:00", clientCanAdjust: true }),
       H({
         title: spec.id === DEMO_IDS.priya ? "Run" : "Strength training",
         description: "Follow the assigned session. Log it when done.",
@@ -410,16 +410,16 @@ export function generateDemoDatabase(now: Date = new Date()): DemoDatabase {
         daysOfWeek: spec.id === DEMO_IDS.tom ? [1, 2, 4, 6] : spec.id === DEMO_IDS.danielle ? [2, 4]
           // James: always scheduled yesterday so the "workout not logged" scenario shows any day of the week.
           : spec.id === DEMO_IDS.james ? [...new Set([1, 3, 5, weekdayOf(yesterday)])].sort() : [1, 3, 5],
-        completionType: "duration", targetValue: 45, targetUnit: "min", sortOrder: 4,
+        completionType: "duration", targetValue: 45, targetUnit: "min", sortOrder: 4, scheduledTime: "06:00",
       }),
       H({ title: "Hydration", pillar: "body", completionType: "number", targetValue: 3, targetUnit: "liters", daysOfWeek: daily, sortOrder: 5 }),
-      H({ title: "Lights out by 10:30", pillar: "body", daysOfWeek: [0, 1, 2, 3, 4], sortOrder: 6 }),
-      H({ title: "Most important professional task", description: "Finish the one task that moves the business or career forward.", pillar: "purpose", daysOfWeek: weekdays, sortOrder: 7 }),
-      H({ title: "Family dinner, phone away", pillar: "purpose", daysOfWeek: daily, sortOrder: 8 }),
-      H({ title: "Evening preparation", description: "Set tomorrow's top three.", pillar: "purpose", daysOfWeek: [0, 1, 2, 3, 4], sortOrder: 9 }),
+      H({ title: "Lights out by 10:30", pillar: "body", daysOfWeek: [0, 1, 2, 3, 4], sortOrder: 6, scheduledTime: "22:30" }),
+      H({ title: "Most important professional task", description: "Finish the one task that moves the business or career forward.", pillar: "purpose", daysOfWeek: weekdays, sortOrder: 7, scheduledTime: "08:30", dayBlock: "work" }),
+      H({ title: "Family dinner, phone away", pillar: "purpose", daysOfWeek: daily, sortOrder: 8, scheduledTime: "18:00" }),
+      H({ title: "Evening preparation", description: "Set tomorrow's top three.", pillar: "purpose", daysOfWeek: [0, 1, 2, 3, 4], sortOrder: 9, scheduledTime: "20:30" }),
     ];
     if (spec.faith) {
-      habits.push(H({ title: "Scripture & reflection", description: "Optional faith commitment requested by client.", pillar: "faith", daysOfWeek: daily, sortOrder: 0 }));
+      habits.push(H({ title: "Scripture & reflection", description: "Optional faith commitment requested by client.", pillar: "faith", daysOfWeek: daily, sortOrder: 0, scheduledTime: "05:20" }));
     }
     db.habits.push(...habits);
 

@@ -71,6 +71,10 @@ export interface HabitFields {
   endDate: DateKey | null;
   /** false removes the commitment entirely (only for commitments that never started). */
   isActive?: boolean;
+  scheduledTime?: string | null;
+  dayBlock?: Habit["dayBlock"];
+  reminderTime?: string | null;
+  clientCanAdjust?: boolean;
 }
 
 export interface NewHabitInput extends HabitFields {
@@ -134,6 +138,8 @@ export interface Repository {
   createHabit(input: NewHabitInput): Promise<string>;
   /** Updates fields; when `schedules` is given it replaces the schedule history. */
   updateHabit(habitId: string, fields: HabitFields, schedules?: HabitSchedule[]): Promise<void>;
+  /** Client-side: reminder always; time/section only when the mentor allowed it (RLS function in 0028). */
+  adjustMyCommitment(clientId: string, habitId: string, input: { scheduledTime: string | null; dayBlock: Habit["dayBlock"]; reminderTime: string | null; setSchedule: boolean }): Promise<void>;
   setRestDay(input: { clientId: string; date: DateKey; on: boolean; createdBy: string }): Promise<void>;
 
   getGoal(goalId: string): Promise<Goal | null>;
