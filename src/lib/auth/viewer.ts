@@ -56,9 +56,9 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (profile.deactivatedAt) return null;
   const roles = profile.roles;
   const isAdmin = roles.includes("super_admin");
-  // Staff (administrators and mentors) must use MFA in Supabase mode (TOTP, AAL2): they can read
-  // many clients' private data. Clients sign in with email and password only.
-  if ((isAdmin || roles.includes("mentor")) && resolved.needsMfa && dataMode() === "supabase") redirect("/auth/mfa");
+  // Administrators must use MFA in Supabase mode (TOTP, AAL2): they can see every client, payments and
+  // Finance. Mentors and clients sign in with email and password only (owner's decision).
+  if (isAdmin && resolved.needsMfa && dataMode() === "supabase") redirect("/auth/mfa");
   return {
     id: profile.id,
     profile,

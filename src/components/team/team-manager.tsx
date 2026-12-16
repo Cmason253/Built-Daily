@@ -22,7 +22,7 @@ function InviteDialog() {
       <DialogTrigger asChild><Button variant="primary" size="sm"><UserPlus /> Invite mentor</Button></DialogTrigger>
       <DialogContent>
         <DialogTitle>Invite a mentor</DialogTitle>
-        <DialogDescription>They get an email to set a password, then set up an authenticator app on first sign-in. They only see clients you assign to them, never Finance or Automations.</DialogDescription>
+        <DialogDescription>They get an email to set a password. They only see clients you assign to them, never Finance or Automations.</DialogDescription>
         <form className="mt-4 space-y-3" onSubmit={(e) => {
           e.preventDefault();
           const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
@@ -73,7 +73,7 @@ export function TeamManager({ view }: { view: TeamView }) {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-subtle">Mentors and administrators sign in with a password plus a 6-digit authenticator code. Clients use email and password only.</p>
+        <p className="text-xs text-subtle">Mentors and clients sign in with email and password. Only the administrator also needs an authenticator code.</p>
       </section>
 
       <section aria-labelledby="assign-title" className="min-w-0 space-y-3">

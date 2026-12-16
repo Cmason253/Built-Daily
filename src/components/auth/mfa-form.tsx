@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-/** TOTP enrollment (first time) and verification (every sign-in) for mentors and administrators. */
+/** TOTP enrollment (first time) and verification (every sign-in) for administrators. */
 /** Only same-site paths we expect after a code: back to the password reset, otherwise the dashboard. */
 const ALLOWED_NEXT = new Set(["/auth/update-password"]);
 
