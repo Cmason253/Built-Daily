@@ -18,6 +18,8 @@ export interface ClientSummary {
   weekTitle: string | null;
   /** Trailing 7 days, null when nothing was scheduled. */
   completion7d: number | null;
+  /** Scheduled commitments missed in the trailing 7 days (excused, rest and today never count). */
+  missed7d: number;
   mind7d: number | null;
   body7d: number | null;
   purpose7d: number | null;
@@ -58,6 +60,8 @@ export function summarizeClient(data: ClientDataSet, now: Date): ClientSummary {
 
   const position = data.enrollment ? programPosition(data.enrollment, today) : null;
   const enrollmentStart = data.enrollment?.startDate ?? null;
+
+  const weekTally = tallyRange(base);
 
   // Today
   const idx = indexCompletions(data.completions);
@@ -132,7 +136,8 @@ export function summarizeClient(data: ClientDataSet, now: Date): ClientSummary {
     today,
     position,
     weekTitle: position ? weekTitle(data.programWeeks, position.week) : null,
-    completion7d: pct(tallyRange(base)),
+    completion7d: pct(weekTally),
+    missed7d: weekTally.missed,
     mind7d: pct(tallyRange({ ...base, pillar: "mind" })),
     body7d: pct(tallyRange({ ...base, pillar: "body" })),
     purpose7d: pct(tallyRange({ ...base, pillar: "purpose" })),

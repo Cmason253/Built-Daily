@@ -1293,3 +1293,70 @@ test.describe("daily timeline", () => {
     expect((await page.request.post("/api/cron/commitment-reminders")).status()).toBe(401);
   });
 });
+
+test.describe("routine builder", () => {
+  test("mentor drafts a commitment, previews and publishes; the client sees it on today's Timeline", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    const title = `Mobility flow ${Date.now().toString().slice(-5)}`;
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000104/routine");
+    await expect(page.getByTestId("routine-stats")).toContainText("7-day completion");
+    await page.getByRole("button", { name: "Add commitment" }).first().click();
+    const editor = page.getByTestId("item-editor");
+    await editor.getByLabel("Title").fill(title);
+    await editor.getByLabel("Time", { exact: true }).fill("06:10");
+    await editor.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("save-state")).toContainText("Draft saved");
+
+    // The draft survives a reload and the client can't see it yet.
+    await page.reload();
+    await expect(page.getByRole("button", { name: `Edit ${title}` })).toBeVisible();
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByTestId("client-preview")).toContainText(title);
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Review & publish" }).click();
+    await expect(page.getByTestId("publish-summary")).toContainText(title);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText(/Routine published/)).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Priya");
+    const morning = page.getByTestId("timeline-section").filter({ hasText: "Morning Routine" });
+    await expect(morning.getByRole("listitem").filter({ hasText: title })).toContainText("6:10 AM");
+  });
+
+  test("a template applied from the library becomes a reviewable draft; AI drafts explain when they're off", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/routines");
+    await expect(page.getByTestId("template-library")).toContainText("Working Parent");
+    const card = page.getByTestId("template-library").locator("div").filter({ hasText: "Weekend Reset" }).filter({ has: page.getByRole("button", { name: "Apply" }) }).last();
+    await card.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("dialog").getByRole("checkbox").first().check(); // James (most missed) is first
+    await page.getByRole("dialog").getByRole("button", { name: "Create drafts" }).click();
+    await expect(page.getByText(/Draft ready for 1 client/)).toBeVisible();
+    await expect(page.getByTestId("routine-clients").getByRole("listitem").first()).toContainText("Draft");
+
+    await page.getByTestId("routine-clients").getByRole("link").first().click();
+    await expect(page.getByText("From template: Weekend Reset")).toBeVisible();
+    await page.getByRole("tab", { name: /Sun/ }).click();
+    await expect(page.getByRole("button", { name: "Edit Weekly review" })).toBeVisible();
+
+    await page.getByRole("button", { name: "AI draft" }).click();
+    await expect(page.getByTestId("ai-unavailable")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByText("Matches live routine")).toBeVisible();
+  });
+
+  test("routine pages work on a phone @mobile", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/routines");
+    await expect(page.getByRole("heading", { name: "Routines" })).toBeVisible();
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/routine");
+    await expect(page.getByTestId("routine-row").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review & publish" })).toBeVisible();
+  });
+});

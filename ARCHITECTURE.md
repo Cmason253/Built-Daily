@@ -112,5 +112,5 @@ tests/
 | Supabase | auth, DB, storage | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only) | Code path written; needs a project to integration-test |
 | Stripe | payments | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Phase 3 (test mode only until approved) |
 | Resend | email | `RESEND_API_KEY`, `EMAIL_FROM` | Phase 5 |
-| OpenAI | AI drafts | `OPENAI_API_KEY` | Phase 5, behind flag + consent |
+| Anthropic (Claude) | AI routine drafts | `ANTHROPIC_API_KEY` | Optional; client AI consent required; output is always a mentor-reviewed draft |
 | Vercel | hosting, cron | project settings | Phase 6 — no public deploy without approval |

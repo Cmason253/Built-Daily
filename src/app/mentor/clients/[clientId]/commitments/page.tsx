@@ -1,4 +1,5 @@
-import { ArrowLeft, ListChecks } from "lucide-react";
+import { ArrowLeft, CalendarRange, ListChecks } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AddCommitmentButton, CommitmentRow, DayHeader, EndedCommitment, RestDayPicker, RoutinePreview, type DayCell, type RoutineDay } from "@/components/mentor/commitments";
@@ -58,7 +59,10 @@ export default async function CommitmentsPage({ params }: { params: Promise<{ cl
           <h1 className="display mt-1 text-2xl">{s.firstName}&apos;s commitments</h1>
           <p className="mt-1 text-sm text-muted">Only scheduled days count. Excused, rescheduled and rest days never count against {s.firstName}.</p>
         </div>
-        <AddCommitmentButton clientId={clientId} today={today} faithEnabled={faithEnabled} />
+        <div className="flex gap-2">
+          <Button asChild size="sm" variant="primary"><Link href={`/mentor/clients/${clientId}/routine`}><CalendarRange className="size-4" /> Routine builder</Link></Button>
+          <AddCommitmentButton clientId={clientId} today={today} faithEnabled={faithEnabled} />
+        </div>
       </header>
 
       {live.length === 0 && (

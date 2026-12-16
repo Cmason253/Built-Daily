@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarClock, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, CalendarRange, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Target, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
@@ -105,7 +105,10 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           <Card>
             <CardHeader>
               <CardTitle>Commitments</CardTitle>
-              <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/commitments`}><ListChecks /> Manage</Link></Button>
+              <div className="flex gap-2">
+                <Button asChild size="sm" variant="primary"><Link href={`/mentor/clients/${s.id}/routine`}><CalendarRange /> Routine</Link></Button>
+                <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/commitments`}><ListChecks /> Manage</Link></Button>
+              </div>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {commitmentDays.map(({ day, items }) => (

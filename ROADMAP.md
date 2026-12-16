@@ -47,6 +47,7 @@ templates, progress photos (signed URLs, consent, deletion), progress reports, r
 
 ## Phase 5 — Automation & AI
 Done: hourly job with idempotency, reminder emails respecting quiet hours/Shabbat via Resend, admin Automations page, client opt-out.
+Done: Daily Routine Builder (drag-and-drop week editor, template library, apply to many clients, preview, publish from a date with history preserved) and consent-gated **AI routine drafts** (Claude; draft-only).
 Next: in-app notification bell, weekly client summary, week-4/week-8 reminders, AI morning briefing, weekly summaries, session prep — consent-gated, labelled drafts.
 
 ## Phase 6 — Production hardening

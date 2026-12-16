@@ -19,6 +19,8 @@ const schema = z.object({
   STRIPE_TAX_ENABLED: z.enum(["true", "false"]).optional(),
   /** Product tax code for the mentorship, from Stripe's tax code list (chosen with the accountant). */
   STRIPE_TAX_CODE: z.string().regex(/^txcd_\d{8}$/, "must be a Stripe tax code like txcd_12345678").optional(),
+  /** Claude API key for AI routine drafts. Unset = the AI draft button explains it isn't configured. */
+  ANTHROPIC_API_KEY: z.string().min(20).optional(),
 });
 
 const blankToUndefined = (v: string | undefined) => (v === undefined || v.trim() === "" ? undefined : v);

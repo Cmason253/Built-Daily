@@ -3,6 +3,7 @@
  * Supabase auth shim (see supabase/tests/supabase-shim.sql), then acts as each role.
  * Run with: npm run test:db   (starts a throwaway cluster)
  */
+import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -1187,6 +1188,55 @@ d("Row Level Security", () => {
 
     it("rejects an unknown section", async () => {
       await expect(as(U.client1, (q) => q("select public.adjust_my_commitment($1, null, 'midnight', null, false)", [H1]))).rejects.toThrow(/invalid section/);
+    });
+  });
+
+  describe("routine builder", () => {
+    const STARTER = "00000000-0000-4000-8000-0000000a0001";
+    // The suite truncates auth.users with cascade, which also empties routine_templates: re-seed starters.
+    beforeAll(async () => {
+      const sql = readFileSync("supabase/migrations/20261229000029_routine_builder.sql", "utf8");
+      await db.query(sql.slice(sql.indexOf("insert into public.routine_templates")));
+    });
+    const count = (q: (sql: string, p?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>, sql: string, p?: unknown[]) =>
+      q(sql, p).then((r) => Number(r.rows[0].n));
+
+    it("mentors read the template library; clients and anonymous users can't", async () => {
+      expect(await as(U.mentorA, (q) => count(q, "select count(*) n from public.routine_templates where is_starter"))).toBe(5);
+      expect(await as(U.client1, (q) => count(q, "select count(*) n from public.routine_templates"))).toBe(0);
+      await expect(as(null, (q) => count(q, "select count(*) n from public.routine_templates"))).rejects.toThrow(/permission denied/);
+    });
+
+    it("mentors edit only their own templates; starters are admin-only", async () => {
+      const n = await as(U.mentorA, async (q) => {
+        await q("insert into public.routine_templates (name, items, created_by) values ('Mine', '[]', $1)", [U.mentorA]);
+        return count(q, "with u as (update public.routine_templates set name = 'Hacked' where id = $1 returning 1) select count(*) n from u", [STARTER]);
+      });
+      expect(n).toBe(0);
+      await expect(as(U.mentorA, (q) => q("insert into public.routine_templates (name, items, created_by, is_starter) values ('Fake', '[]', $1, true)", [U.mentorA]))).rejects.toThrow(/row-level security/);
+      await expect(as(U.mentorA, (q) => q("insert into public.routine_templates (name, items, created_by) values ('Theirs', '[]', $1)", [U.mentorB]))).rejects.toThrow(/row-level security/);
+      const b = await as(U.mentorB, async (q) => {
+        await q("reset role");
+        await q("insert into public.routine_templates (id, name, items, created_by) values ('30000000-0000-4000-8000-0000000000aa', 'A''s', '[]', $1)", [U.mentorA]);
+        await q("set local role authenticated");
+        return count(q, "with d as (delete from public.routine_templates where id = '30000000-0000-4000-8000-0000000000aa' returning 1) select count(*) n from d");
+      });
+      expect(b).toBe(0);
+      expect(await as(U.admin, (q) => count(q, "with u as (update public.routine_templates set name = name where id = $1 returning 1) select count(*) n from u", [STARTER]))).toBe(1);
+    });
+
+    it("drafts are visible only to the client's coaches, never to the client", async () => {
+      const insert = (q: (sql: string, p?: unknown[]) => Promise<unknown>) =>
+        q("insert into public.routine_drafts (client_id, items, effective_from, updated_by) values ($1, '[]', current_date, $2)", [U.client1, U.mentorA]);
+      expect(await as(U.mentorA, async (q) => { await insert(q); return count(q, "select count(*) n from public.routine_drafts"); })).toBe(1);
+      await expect(as(U.mentorB, (q) => insert(q))).rejects.toThrow(/row-level security/);
+      await expect(as(U.client1, (q) => insert(q))).rejects.toThrow(/row-level security/);
+      expect(await as(U.client1, async (q) => {
+        await q("reset role");
+        await q("insert into public.routine_drafts (client_id, items, effective_from) values ($1, '[]', current_date)", [U.client1]);
+        await q("set local role authenticated");
+        return count(q, "select count(*) n from public.routine_drafts");
+      })).toBe(0);
     });
   });
 

@@ -1,5 +1,5 @@
 "use client";
-import { BellRing, BookOpen, CircleDollarSign, Dumbbell, KanbanSquare, LayoutDashboard, Menu, MessageSquare, MessagesSquare, Settings2, UserCog, Users } from "lucide-react";
+import { BellRing, BookOpen, CalendarRange, CircleDollarSign, Dumbbell, KanbanSquare, LayoutDashboard, Menu, MessageSquare, MessagesSquare, Settings2, UserCog, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/mentor/finance", label: "Finance", icon: CircleDollarSign, exact: false, adminOnly: true },
   { href: "/mentor/automations", label: "Automations", icon: BellRing, exact: false, adminOnly: true },
   { href: "/mentor/team", label: "Team", icon: UserCog, exact: false, adminOnly: true },
+  { href: "/mentor/routines", label: "Routines", icon: CalendarRange, exact: false },
   { href: "/mentor/program", label: "Program", icon: BookOpen, exact: false },
   { href: "/mentor/workouts", label: "Workouts", icon: Dumbbell, exact: false },
   { href: "/mentor/community", label: "Built Daily Chat", icon: MessagesSquare, exact: false },
