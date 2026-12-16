@@ -26,6 +26,12 @@ import type {
   ProgramWeek,
 } from "../domain/types";
 
+export interface MessageSummary {
+  clientId: string;
+  unreadFromClient: number;
+  last: { body: string; senderId: string | null; createdAt: string } | null;
+}
+
 export interface LoadOptions {
   /** Private mentor notes — coaches only. */
   includePrivateNotes: boolean;
@@ -156,6 +162,8 @@ export interface Repository {
   /** Mark messages in a client's conversation as read. from = whose messages ('client' → read by mentor). */
   markMessagesRead(clientId: string, from: "client" | "mentor"): Promise<void>;
   sendMessage(input: { clientId: string; mentorId: string; senderId: string; body: string }): Promise<void>;
+  /** Per client: unread messages from the client, and the latest message (any sender). Drafts and deleted excluded. */
+  messageSummaries(clientIds: string[]): Promise<MessageSummary[]>;
   /** The default program template with its weeks. */
   getTemplate(): Promise<ProgramTemplate>;
   saveTemplateWeek(templateId: string, week: ProgramWeek): Promise<void>;

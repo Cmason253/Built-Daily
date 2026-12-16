@@ -263,6 +263,17 @@ export const demoRepository: Repository = {
     // read_at tracks the recipient reading the message.
     demoDb().messages.push({ id: newId(), clientId: input.clientId, senderId: input.senderId, body: input.body, createdAt: now, readAt: null });
   },
+  async messageSummaries(clientIds) {
+    return clientIds.map((clientId) => {
+      const mine = demoDb().messages.filter((m) => m.clientId === clientId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const last = mine.at(-1);
+      return {
+        clientId,
+        unreadFromClient: mine.filter((m) => m.senderId === clientId && !m.readAt).length,
+        last: last ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt } : null,
+      };
+    });
+  },
   async getTemplate() {
     return clone(demoDb().templates[0]!);
   },

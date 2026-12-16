@@ -1169,3 +1169,45 @@ test.describe("team", () => {
     await other.close();
   });
 });
+
+test.describe("messages inbox", () => {
+  test("client message shows unread in the inbox; mentor opens the thread and replies", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo messages: run once");
+    test.setTimeout(90_000);
+    const n = Date.now() % 100000;
+    const ask = `Quick question about Friday (${n})`;
+    const reply = `Yes, let's move it to 9am (${n})`;
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "James Whitaker");
+    await cp.goto("/client/mentor");
+    await cp.getByLabel("Message your mentor").fill(ask);
+    await cp.getByRole("button", { name: "Send" }).click();
+    await expect(cp.getByText(ask)).toBeVisible();
+
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/messages");
+    await expect(page.getByRole("heading", { name: "Messages", level: 1 })).toBeVisible();
+    await expect(page.getByLabel(/unread messages$/).first()).toBeVisible();
+    const row = page.getByTestId("inbox-row").filter({ hasText: "James Whitaker" });
+    await expect(row).toContainText(ask);
+    await expect(row.getByLabel(/unread/)).toBeVisible();
+    await row.click();
+
+    await expect(page.getByRole("heading", { name: "James Whitaker", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("thread-message").filter({ hasText: ask })).toBeVisible();
+    await page.getByLabel("Message James").fill(reply);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByText("Message sent")).toBeVisible();
+    await expect(page.getByTestId("thread-message").filter({ hasText: reply })).toBeVisible();
+
+    await page.getByRole("link", { name: "All messages" }).click();
+    await expect(row).toContainText(`You: ${reply}`);
+    await expect(row.getByLabel(/unread/)).toHaveCount(0);
+
+    await cp.reload();
+    await expect(cp.getByText(reply)).toBeVisible();
+    await other.close();
+  });
+});

@@ -18,7 +18,7 @@ import {
 import { createSupabaseServerClient } from "../supabase/server";
 import type { ConsentRecord } from "../domain/agreements";
 import type { ClientOnboarding } from "../domain/onboarding";
-import { RepoUserError, type GoalFields, type HabitFields, type Repository } from "./types";
+import { RepoUserError, type GoalFields, type HabitFields, type MessageSummary, type Repository } from "./types";
 
 /**
  * Supabase-backed repository. Uses the signed-in user's JWT, so every query is
@@ -523,6 +523,30 @@ export async function createSupabaseRepository(client?: SupabaseClient): Promise
       }
       check(await sb.from("messages").insert({ conversation_id: convo.id, sender_id: i.senderId, body: i.body }), "message");
       check(await sb.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", convo.id), "conversation");
+    },
+    async messageSummaries(clientIds) {
+      if (!clientIds.length) return [];
+      const convos = check(await sb.from("conversations").select("id, client_id").in("client_id", clientIds), "conversations") as any[];
+      const byConvo = new Map(convos.map((c) => [c.id, c.client_id as string]));
+      const out = new Map<string, MessageSummary>(clientIds.map((id) => [id, { clientId: id, unreadFromClient: 0, last: null }]));
+      if (!convos.length) return [...out.values()];
+      const ids = convos.map((c) => c.id);
+      // One small query per conversation for the latest message (a handful of clients per mentor).
+      const [unread, ...latest] = await Promise.all([
+        sb.from("messages").select("conversation_id, sender_id").in("conversation_id", ids).is("read_at", null).eq("is_draft", false).is("deleted_at", null),
+        ...ids.map((cid) => sb.from("messages").select("conversation_id, sender_id, body, created_at").eq("conversation_id", cid).eq("is_draft", false).is("deleted_at", null)
+          .order("created_at", { ascending: false }).limit(1)),
+      ]);
+      for (const m of (check(unread, "unread") ?? []) as any[]) {
+        const c = byConvo.get(m.conversation_id);
+        if (c && m.sender_id === c) out.get(c)!.unreadFromClient++;
+      }
+      for (const m of latest.flatMap((r) => (check(r, "latest") ?? []) as any[])) {
+        const c = byConvo.get(m.conversation_id);
+        const s = c ? out.get(c) : undefined;
+        if (s && (!s.last || m.created_at > s.last.createdAt)) s.last = { body: m.body, senderId: m.sender_id, createdAt: m.created_at };
+      }
+      return [...out.values()];
     },
     async getTemplate() {
       const t: any = check(await sb.from("program_templates").select("id, name, duration_weeks, program_weeks(week_number, title, focus_areas, content)").eq("is_default", true).maybeSingle(), "program template");

@@ -41,7 +41,7 @@ function fail(e: unknown): ActionResult {
 }
 
 function refresh(clientId?: string) {
-  revalidatePath("/mentor");
+  revalidatePath("/mentor", "layout"); // includes the Messages badge and inbox
   revalidatePath("/mentor/clients");
   if (clientId) revalidatePath(`/mentor/clients/${clientId}`);
 }
