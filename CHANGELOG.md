@@ -4,6 +4,7 @@
 
 ### Added
 - **Messages** in the mentor menu: an iMessage-style inbox of every client conversation (unread dot, last message, time), with a red unread count on the menu. Tap a client for the thread: your messages in blue on the right, theirs in grey, Delivered/Read under your last message, and an iMessage-style reply box. Opening a thread marks it read.
+- Client **Mentor** tab uses the same iMessage-style conversation (shared `ChatView`), at the top of the tab.
 
 ## [Unreleased] — Team
 

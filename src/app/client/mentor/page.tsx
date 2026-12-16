@@ -1,11 +1,8 @@
 import { CalendarClock, LifeBuoy, Video } from "lucide-react";
 import type { Metadata } from "next";
-import { MarkMentorMessagesRead } from "@/components/client/mark-read";
-import { ClientMessageForm } from "@/components/client/message-form";
-import { Avatar } from "@/components/ui/avatar";
+import { MentorChat } from "@/components/client/mentor-chat";
 import { getClientHome } from "@/lib/dal/client";
 import { formatDayLabel, formatTime } from "@/lib/domain/dates";
-import { initialsOf } from "@/lib/domain/summary";
 
 export const metadata: Metadata = { title: "Mentor" };
 
@@ -13,18 +10,19 @@ export default async function ClientMentorPage() {
   const h = await getClientHome();
   const now = new Date(h.now);
   const tz = h.data.profile.timezone;
-  const thread = [...h.data.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-20);
+  const thread = [...h.data.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-100);
   const notes = [...h.data.notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const s = h.summary;
   return (
     <div className="space-y-6 animate-fade-up">
-      <header className="flex items-center gap-4">
-        {h.mentor && <Avatar initials={initialsOf(h.mentor.fullName)} size="lg" />}
-        <div>
-          <p className="eyebrow">Your mentor</p>
-          <h1 className="display mt-1 text-2xl">{h.mentor?.fullName ?? "Not assigned yet"}</h1>
-        </div>
-      </header>
+      <section aria-label="Messages">
+        <MentorChat
+          mentorName={h.mentor?.fullName ?? "Your mentor"} timezone={tz} now={h.now}
+          messages={thread.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderId === h.viewer.id, readAt: m.readAt }))}
+          unread={thread.filter((m) => m.senderId !== h.viewer.id && !m.readAt).length}
+        />
+      </section>
+
 
       <section className="rounded-2xl border border-line bg-card p-5">
         <p className="eyebrow flex items-center gap-2"><CalendarClock className="size-3.5" /> Next session</p>
@@ -36,23 +34,6 @@ export default async function ClientMentorPage() {
         ) : <p className="mt-3 text-sm text-muted">Not scheduled yet.</p>}
       </section>
 
-      <section className="rounded-2xl border border-line bg-card p-5">
-        <h2 className="display text-sm">Messages</h2>
-        <ul className="mt-4 space-y-2">
-          {thread.map((m) => {
-            const mine = m.senderId === h.viewer.id;
-            return (
-              <li key={m.id} className={`rounded-2xl px-3.5 py-2.5 text-sm ${mine ? "ml-10 bg-gold-soft text-fg" : "mr-10 border border-line bg-surface"}`}>
-                <p>{m.body}</p>
-                <p className="mt-1 text-[0.65rem] text-subtle">{formatDayLabel(m.createdAt, tz, now)} {formatTime(m.createdAt, tz)}</p>
-              </li>
-            );
-          })}
-          {thread.length === 0 && <li className="text-sm text-muted">No messages yet.</li>}
-        </ul>
-        <ClientMessageForm />
-        <MarkMentorMessagesRead unread={thread.filter((m) => m.senderId !== h.viewer.id && !m.readAt).length} />
-      </section>
 
       {notes.length > 0 && (
         <section className="rounded-2xl border border-line bg-card p-5">
