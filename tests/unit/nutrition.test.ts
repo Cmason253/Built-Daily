@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  assignPlanSchema, buildPlan, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
+  assignPlanSchema, buildPlan, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
+  slotKey, SWAP_GROUPS, validSwaps,
 } from "@/lib/domain/nutrition";
 
 describe("nutrition planner", () => {
@@ -65,5 +66,37 @@ describe("nutrition planner", () => {
       { date: "2026-12-01", planRating: 5, proteinHit: true, waterGlasses: 10, produce: true },
     ], ["2026-12-14", "2026-12-15", "2026-12-16"], 8);
     expect(s).toEqual({ days: 3, logged: 2, avgRating: 3, proteinDays: 1, avgWater: 6.5, waterGoalDays: 1, produceDays: 2 });
+  });
+
+  it("swaps a food inside its group and keeps the day on target", () => {
+    const t = getTemplate("balanced")!;
+    const dinnerProtein = slotKey(3, 0); // salmon
+    expect(t.meals[3].items[0].food).toBe("salmon");
+    const p = buildPlan("balanced", 2400, { [dinnerProtein]: "chicken" });
+    const item = p.meals[3].items[0];
+    expect(item).toMatchObject({ food: "chicken", original: "salmon", slot: dinnerProtein });
+    expect(p.swaps).toEqual({ [dinnerProtein]: "chicken" });
+    expect(p.meals.flatMap((m) => m.items).filter((i) => i.original)).toHaveLength(1);
+    expect(p.allergens).not.toContain("fish");
+    expect(Math.abs(p.totals.kcal - 2400) / 2400).toBeLessThan(0.03);
+    expect(Math.abs(p.totals.protein - p.targets.protein)).toBeLessThanOrEqual(8);
+  });
+
+  it("drops swaps outside the slot's group, unknown foods, unknown slots and no-op swaps", () => {
+    const t = getTemplate("balanced")!;
+    expect(validSwaps(t, { "3.0": "rice", "3.1": "bogus", "9.9": "chicken", "1.0": "chicken", "0.2": "quinoa" })).toEqual({ "0.2": "quinoa" });
+  });
+
+  it("every single swap in every template stays within 4% of calories", () => {
+    for (const t of NUTRITION_TEMPLATES) t.meals.forEach((m, mi) => m.items.forEach((l, ii) => {
+      for (const food of SWAP_GROUPS[l.role]) {
+        const p = buildPlan(t.key, 2200, { [slotKey(mi, ii)]: food });
+        expect(Math.abs(p.totals.kcal - 2200) / 2200, `${t.key} ${l.food}->${food}`).toBeLessThan(0.04);
+      }
+    }));
+  });
+
+  it("a meat swap makes the vegetarian template non-vegetarian", () => {
+    expect(buildPlan("plant-forward", 2000, { "1.0": "chicken" }).vegetarian).toBe(false);
   });
 });

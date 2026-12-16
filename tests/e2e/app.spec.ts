@@ -1376,6 +1376,13 @@ test.describe("nutrition", () => {
     await expect(page.getByText("Enter 1,200–5,000 calories.")).toBeVisible();
     await expect(page.getByTestId("save-nutrition")).toBeDisabled();
     await page.getByTestId("calorie-input").fill("2200");
+    // Swap dinner's ground beef for pork; portions re-balance and the swap can be undone.
+    await preview.getByRole("button", { name: "Swap Lean ground beef (93%), cooked" }).click();
+    await page.getByTestId("swap-dialog").getByRole("option", { name: /Pork tenderloin/ }).click();
+    await expect(preview.getByTestId("meal-plan")).toContainText("Pork tenderloin, cooked");
+    await expect(preview.getByRole("button", { name: "Undo 1 swap" })).toBeVisible();
+    await expect(preview.getByText("swapped", { exact: true })).toHaveCount(1);
+    await expect(preview).toContainText("Lower Carb · 2,200 kcal");
     await page.getByTestId("save-nutrition").click();
     await expect(page.getByText("Nutrition plan saved.")).toBeVisible();
 
@@ -1384,6 +1391,8 @@ test.describe("nutrition", () => {
     await page.goto("/client/nutrition");
     await expect(page.getByText("Lower Carb", { exact: true })).toBeVisible();
     await expect(page.getByTestId("meal-plan")).toContainText("Breakfast");
+    await expect(page.getByTestId("meal-plan")).toContainText("Pork tenderloin, cooked");
+    await expect(page.getByRole("button", { name: /^Swap / })).toHaveCount(0); // swapping is mentor-only
     const card = page.getByTestId("nutrition-checkin");
     await card.getByRole("radio", { name: /4: Mostly/ }).click();
     await card.getByLabel("Hit protein").click();

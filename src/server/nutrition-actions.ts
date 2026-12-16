@@ -28,10 +28,10 @@ export async function assignNutritionPlan(input: AssignPlanInput): Promise<Actio
   try {
     const v = assignPlanSchema.parse(input);
     const { viewer, repo } = await coachGuard(v.clientId);
-    const built = buildPlan(v.templateKey, v.calories);
+    const built = buildPlan(v.templateKey, v.calories, v.swaps);
     await (await getNutritionStore()).savePlan(viewer.id, {
       clientId: v.clientId, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, notes: v.notes || null,
+      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, notes: v.notes || null,
     });
     await repo.writeAudit({ actorId: viewer.id, action: "nutrition.plan_assigned", entityType: "nutrition_plans", entityId: v.clientId, clientId: v.clientId });
     notifyPlanUpdated(v.clientId, viewer.profile.fullName, "nutrition plan");

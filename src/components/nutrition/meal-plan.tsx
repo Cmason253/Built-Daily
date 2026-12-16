@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import type { Allergen, Macro, PlanMeal } from "@/lib/domain/nutrition";
+import type { Allergen, Macro, PlanItem, PlanMeal } from "@/lib/domain/nutrition";
 
 /** Targets vs the plan's actual totals: calories plus three macro bars. */
 export function MacroSummary({ targets, totals, className }: { targets: Macro; totals?: Macro; className?: string }) {
@@ -26,7 +27,8 @@ export function MacroSummary({ targets, totals, className }: { targets: Macro; t
   );
 }
 
-export function MealPlanList({ meals }: { meals: PlanMeal[] }) {
+/** `action` renders an optional control at the end of each food row (the mentor's Swap button). */
+export function MealPlanList({ meals, action }: { meals: PlanMeal[]; action?: (item: PlanItem) => ReactNode }) {
   return (
     <ol className="space-y-3" data-testid="meal-plan">
       {meals.map((m) => (
@@ -37,9 +39,12 @@ export function MealPlanList({ meals }: { meals: PlanMeal[] }) {
           </div>
           <ul className="mt-2 divide-y divide-line">
             {m.items.map((i, n) => (
-              <li key={`${i.food}-${n}`} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                <span>{i.name}</span>
-                <span className="tabular shrink-0 text-right text-muted">{i.display}</span>
+              <li key={`${i.food}-${n}`} className="flex items-center justify-between gap-3 py-1.5 text-sm">
+                <span>{i.name}{i.original && <span className="ml-1.5 align-middle text-[0.6rem] uppercase tracking-wide text-gold">swapped</span>}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="tabular text-right text-muted">{i.display}</span>
+                  {action?.(i)}
+                </span>
               </li>
             ))}
           </ul>

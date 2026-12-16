@@ -55,6 +55,10 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
   f("greekyog", "Greek yogurt, plain nonfat", "g", 100, [59, 10.2, 3.6, 0.4], 10, 100, { household: { label: "cup", grams: 227 }, allergens: ["dairy"] }),
   f("cottage", "Cottage cheese, 2%", "g", 100, [84, 11, 4.3, 2.3], 10, 100, { household: { label: "cup", grams: 226 }, allergens: ["dairy"] }),
   f("whey", "Whey protein", "scoop", 1, [120, 24, 3, 1.5], 0.5, 0.5, { allergens: ["dairy"] }),
+  f("tuna", "Tuna, canned in water", "g", 100, [116, 26, 0, 0.8], 5, 60, { oz: true, meat: true, allergens: ["fish"] }),
+  f("cod", "Cod or white fish, cooked", "g", 100, [105, 23, 0, 0.9], 5, 60, { oz: true, meat: true, allergens: ["fish"] }),
+  f("sirloin", "Lean sirloin steak, cooked", "g", 100, [180, 30, 0, 6], 5, 60, { oz: true, meat: true }),
+  f("pork", "Pork tenderloin, cooked", "g", 100, [143, 26, 0, 3.5], 5, 60, { oz: true, meat: true }),
   f("tofu", "Firm tofu", "g", 100, [145, 16, 3, 8.5], 10, 80, { allergens: ["soy"] }),
   f("tempeh", "Tempeh", "g", 100, [192, 20, 7.6, 10.8], 10, 60, { allergens: ["soy"] }),
   // Carbs
@@ -69,6 +73,7 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
   f("lentils", "Lentils, cooked", "g", 100, [116, 9, 20, 0.4], 10, 60, { household: { label: "cup", grams: 198 } }),
   f("bread", "Whole wheat bread", "slice", 1, [80, 4, 14, 1], 1, 1, { allergens: ["gluten"] }),
   f("tortilla", "Whole wheat tortilla (8 in)", "tortilla", 1, [130, 4, 22, 3], 1, 1, { allergens: ["gluten"] }),
+  f("corntortilla", "Corn tortilla (6 in)", "tortilla", 1, [52, 1.4, 10.7, 0.7], 1, 1),
   f("banana", "Banana", "medium", 1, [105, 1.3, 27, 0.4], 0.5, 0.5),
   f("apple", "Apple", "medium", 1, [95, 0.5, 25, 0.3], 0.5, 0.5),
   f("berries", "Mixed berries", "g", 100, [50, 0.8, 12, 0.3], 10, 80, { household: { label: "cup", grams: 145 } }),
@@ -76,6 +81,7 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
   f("oliveoil", "Olive oil", "tbsp", 1, [119, 0, 0, 13.5], 0.5, 0.5),
   f("avocado", "Avocado", "g", 100, [160, 2, 8.5, 14.7], 10, 30),
   f("almonds", "Almonds", "g", 100, [579, 21, 22, 50], 5, 10, { allergens: ["tree nuts"] }),
+  f("walnuts", "Walnuts", "g", 100, [654, 15, 14, 65], 5, 10, { allergens: ["tree nuts"] }),
   f("pb", "Peanut butter", "tbsp", 1, [94, 3.6, 3.1, 8], 0.5, 0.5, { allergens: ["peanuts"] }),
   f("cheddar", "Cheddar cheese", "g", 100, [403, 23, 3.1, 33], 5, 15, { allergens: ["dairy"] }),
   f("chia", "Chia seeds", "g", 100, [486, 17, 42, 31], 5, 10),
@@ -84,9 +90,51 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
   f("broccoli", "Broccoli, cooked", "g", 100, [35, 2.4, 7.2, 0.4], 10, 50),
   f("greens", "Mixed salad greens", "g", 100, [20, 1.5, 3.5, 0.2], 10, 50),
   f("vegmix", "Mixed vegetables", "g", 100, [65, 2.9, 13, 0.2], 10, 50),
+  f("greenbeans", "Green beans, cooked", "g", 100, [35, 1.9, 7.9, 0.3], 10, 50),
+  f("asparagus", "Asparagus, cooked", "g", 100, [22, 2.4, 4.1, 0.2], 10, 50),
+  f("spinach", "Spinach, cooked", "g", 100, [23, 3, 3.8, 0.3], 10, 50),
   f("salsa", "Salsa", "g", 100, [36, 1.5, 7, 0.2], 10, 30),
   f("almondmilk", "Unsweetened almond milk", "cup", 1, [30, 1, 1, 2.5], 0.5, 0.5, { allergens: ["tree nuts"] }),
 ].map((x) => [x.id, x]));
+
+/** Which foods can stand in for which: a swap stays inside its group. */
+export const SWAP_GROUPS: Record<FoodRole, string[]> = {
+  protein: ["chicken", "turkey93", "beef93", "sirloin", "pork", "salmon", "cod", "tuna", "shrimp", "egg", "eggwhite", "greekyog", "cottage", "whey", "tofu", "tempeh"],
+  carb: ["oats", "rice", "brownrice", "quinoa", "pasta", "sweetpotato", "potato", "blackbeans", "lentils", "bread", "tortilla", "corntortilla", "banana", "apple", "berries"],
+  fat: ["oliveoil", "avocado", "almonds", "walnuts", "pb", "cheddar", "chia", "hummus"],
+  fixed: ["broccoli", "greens", "vegmix", "greenbeans", "asparagus", "spinach"],
+};
+
+/** Slot id for one food line in a template: "<meal index>.<item index>". */
+export const slotKey = (mealIndex: number, itemIndex: number) => `${mealIndex}.${itemIndex}`;
+export type Swaps = Record<string, string>;
+
+/** The slot's role in the template, or null if the slot doesn't exist. */
+export function slotRole(t: NutritionTemplate, slot: string): FoodRole | null {
+  const m = /^(\d+)\.(\d+)$/.exec(slot);
+  const line = m ? t.meals[Number(m[1])]?.items[Number(m[2])] : undefined;
+  return line?.role ?? null;
+}
+
+/** Only swaps into an existing slot, with a known food from the same group, that changes something. */
+export function validSwaps(t: NutritionTemplate, swaps: Swaps): Swaps {
+  const out: Swaps = {};
+  for (const [slot, food] of Object.entries(swaps)) {
+    const role = slotRole(t, slot);
+    const m = /^(\d+)\.(\d+)$/.exec(slot)!;
+    if (role && FOODS[food] && SWAP_GROUPS[role].includes(food) && t.meals[Number(m[1])].items[Number(m[2])].food !== food) out[slot] = food;
+  }
+  return out;
+}
+
+/** Starting portion for a swapped-in food: match the macro the slot is there for (calories for vegetables). */
+function equivalentAmount(from: Food, to: Food, amount: number, role: FoodRole): number {
+  const pick = (f: Food) => (role === "protein" ? f.macro.protein : role === "carb" ? f.macro.carbs : role === "fat" ? f.macro.fat : f.macro.kcal) / f.per;
+  if (role === "fixed" && from.unit === "g" && to.unit === "g") return amount;
+  const per = pick(to);
+  const raw = per > 0 ? (amount * pick(from)) / per : to.min;
+  return Math.max(to.min, Math.round(raw / to.step) * to.step);
+}
 
 export interface Split { protein: number; carbs: number; fat: number }
 export interface TemplateLine { food: string; amount: number; role: FoodRole }
@@ -196,6 +244,10 @@ const roundTo = (x: number, step: number) => Math.round(x / step) * step;
 const portion = (food: Food, amount: number) => Math.max(food.min, roundTo(amount, food.step));
 
 export interface PlanItem {
+  /** Template slot ("meal.item"); absent on plans saved before swaps existed. */
+  slot?: string;
+  /** The template's food for this slot, when it was swapped. */
+  original?: string;
   food: string;
   name: string;
   amount: number;
@@ -214,6 +266,8 @@ export interface BuiltPlan {
   meals: PlanMeal[];
   allergens: Allergen[];
   vegetarian: boolean;
+  /** Swaps that were applied (invalid ones are dropped). */
+  swaps: Swaps;
 }
 
 /** Solve a 3×3 linear system with Cramer's rule; null if (nearly) singular. */
@@ -265,12 +319,20 @@ export function formatPortion(food: Food, amount: number): string {
  * rounds every portion to a measurable amount, then nudges the largest carb portion to close any
  * calorie gap left by rounding.
  */
-export function buildPlan(key: string, calories: number): BuiltPlan {
+export function buildPlan(key: string, calories: number, swaps: Swaps = {}): BuiltPlan {
   const t = getTemplate(key);
   if (!t) throw new Error("Unknown nutrition template");
   const cal = Math.min(CALORIE_MAX, Math.max(CALORIE_MIN, Math.round(calories)));
   const targets = macroTargets(cal, t.split);
-  const lines = t.meals.flatMap((m, mi) => m.items.map((l) => ({ ...l, mi, food: FOODS[l.food] })));
+  const applied = validSwaps(t, swaps);
+  const lines = t.meals.flatMap((m, mi) => m.items.map((l, ii) => {
+    const slot = slotKey(mi, ii);
+    const original = FOODS[l.food];
+    const swapped = applied[slot] ? FOODS[applied[slot]] : null;
+    return swapped
+      ? { ...l, mi, slot, original, food: swapped, amount: equivalentAmount(original, swapped, l.amount, l.role) }
+      : { ...l, mi, slot, original, food: original };
+  }));
 
   const fixed = lines.filter((l) => l.role === "fixed").reduce((s, l) => add(s, macroOf(l.food, l.amount)), zero());
   const groups: Exclude<FoodRole, "fixed">[] = ["protein", "carb", "fat"];
@@ -310,13 +372,13 @@ export function buildPlan(key: string, calories: number): BuiltPlan {
   const meals: PlanMeal[] = t.meals.map((m, mi) => {
     const items = lines.map((l, i) => ({ l, i })).filter(({ l }) => l.mi === mi).map(({ l, i }) => {
       const macro = macroOf(l.food, amounts[i]);
-      return { food: l.food.id, name: l.food.name, amount: Math.round(amounts[i] * 100) / 100, unit: l.food.unit, display: formatPortion(l.food, amounts[i]), macro: roundMacro(macro) };
+      return { slot: l.slot, ...(l.food.id !== l.original.id ? { original: l.original.id } : {}), food: l.food.id, name: l.food.name, amount: Math.round(amounts[i] * 100) / 100, unit: l.food.unit, display: formatPortion(l.food, amounts[i]), macro: roundMacro(macro) };
     });
     return { name: m.name, items, macro: roundMacro(items.reduce((s, x) => add(s, x.macro), zero())) };
   });
   const used = lines.map((l) => l.food);
   return {
-    templateKey: t.key, name: t.name, calories: cal, targets,
+    templateKey: t.key, name: t.name, calories: cal, targets, swaps: applied,
     totals: roundMacro(meals.reduce((s, m) => add(s, m.macro), zero())),
     meals,
     allergens: [...new Set(used.flatMap((x) => x.allergens ?? []))].sort(),
@@ -339,6 +401,7 @@ export interface NutritionPlan {
   waterGlasses: number;
   meals: PlanMeal[];
   allergens: Allergen[];
+  swaps: Swaps;
   notes: string | null;
   updatedAt: string;
 }
@@ -349,6 +412,8 @@ export const assignPlanSchema = z.object({
   calories: z.number().int().min(CALORIE_MIN, `Use at least ${CALORIE_MIN} calories.`).max(CALORIE_MAX, `Use at most ${CALORIE_MAX} calories.`),
   waterGlasses: z.number().int().min(4).max(20),
   notes: z.string().trim().max(1000).nullable(),
+  swaps: z.record(z.string().regex(/^\d{1,2}\.\d{1,2}$/), z.string().max(40)).default({})
+    .refine((r) => Object.keys(r).length <= 40, "Too many swaps."),
 });
 export type AssignPlanInput = z.input<typeof assignPlanSchema>;
 

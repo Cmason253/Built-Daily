@@ -35,6 +35,7 @@ Never edit an applied migration; add a new one.
 | `…0028_daily_timeline` | `habits.scheduled_time`, `day_block` (morning/work/family/evening), `client_can_adjust`; `reminder_time` (from 0002) is now used. `adjust_my_commitment(habit, time, block, reminder, set_schedule)`: SECURITY DEFINER, the client's own active commitment only; reminder always, time/section only when `client_can_adjust`. Rule `event_commitment_reminder` (push); `automation_logs.channel` allows `push` |
 | `…0029_routine_builder` | `routine_templates` (staff-readable library; five starters seeded with fixed ids; starters admin-edited, others by their author) and `routine_drafts` (one unpublished draft per client, coaches only — clients have no policy). Publishing writes ordinary `habits`/`habit_schedules`, so completion history is untouched |
 | `…0030_nutrition_plans` | `nutrition_plans` (one current plan per client: template, calories 1,200–5,000, gram targets, water goal, a snapshot of the scaled meals; read by the client and their coach, written by the coach) and `nutrition_checkins` (one per client per day: plan rating 1–5, protein hit, water, produce — no free text; written by the client for the last 2 days, read by their coach) |
+| `…0031_nutrition_swaps` | `nutrition_plans.swaps` (jsonb object: template slot → swapped food id), so a plan reopens with the mentor's swaps. Additive |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

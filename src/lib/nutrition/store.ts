@@ -33,7 +33,7 @@ function seedDemo(): DemoNutrition {
   const built = buildPlan("balanced", 2400);
   const plan: NutritionPlan = {
     clientId: DEMO_IDS.marcus, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-    waterGlasses: 10, meals: built.meals, allergens: built.allergens, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
+    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
   };
   const today = toDateKey(getNow(), "America/Los_Angeles");
   const ratings = [4, 5, 3, 4, 2, 4];
@@ -65,7 +65,7 @@ function demoNutritionStore(): NutritionStore {
 
 type PlanRow = {
   client_id: string; template_key: string; name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number;
-  water_glasses: number; meals: unknown; allergens: string[] | null; notes: string | null; updated_at: string;
+  water_glasses: number; meals: unknown; allergens: string[] | null; swaps: unknown; notes: string | null; updated_at: string;
 };
 type CheckinRow = { checkin_date: string; plan_rating: number; protein_hit: boolean; water_glasses: number; produce: boolean };
 
@@ -83,14 +83,15 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
         clientId: r.client_id, templateKey: r.template_key, name: r.name, calories: r.calories,
         targets: { kcal: r.calories, protein: r.protein_g, carbs: r.carbs_g, fat: r.fat_g },
         waterGlasses: r.water_glasses, meals: Array.isArray(r.meals) ? (r.meals as PlanMeal[]) : [],
-        allergens: (r.allergens ?? []) as Allergen[], notes: r.notes, updatedAt: r.updated_at,
+        allergens: (r.allergens ?? []) as Allergen[], notes: r.notes,
+        swaps: r.swaps && typeof r.swaps === "object" && !Array.isArray(r.swaps) ? (r.swaps as Record<string, string>) : {}, updatedAt: r.updated_at,
       };
     },
     async savePlan(by, p) {
       check(await sb.from("nutrition_plans").upsert({
         client_id: p.clientId, template_key: p.templateKey, name: p.name, calories: p.calories,
         protein_g: p.targets.protein, carbs_g: p.targets.carbs, fat_g: p.targets.fat, water_glasses: p.waterGlasses,
-        meals: p.meals, allergens: p.allergens, notes: p.notes, created_by: by,
+        meals: p.meals, allergens: p.allergens, swaps: p.swaps, notes: p.notes, created_by: by,
       }, { onConflict: "client_id" }), "save plan");
     },
     async deletePlan(clientId) { check(await sb.from("nutrition_plans").delete().eq("client_id", clientId), "delete plan"); },
