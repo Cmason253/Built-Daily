@@ -1,6 +1,6 @@
-/** The group chat ("BUILT DAILY Chat"): pure rules shared by the stores, server actions and UI. */
+/** The group chat ("Built Daily Chat"): pure rules shared by the stores, server actions and UI. */
 
-export const COMMUNITY_NAME = "BUILT DAILY Chat";
+export const COMMUNITY_NAME = "Built Daily Chat";
 export const COMMUNITY_GUIDELINES_VERSION = "2026-12-v1";
 
 export const COMMUNITY_GUIDELINES = [

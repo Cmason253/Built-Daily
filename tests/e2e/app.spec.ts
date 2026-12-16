@@ -1027,7 +1027,7 @@ test.describe("notifications", () => {
 });
 
 test.describe("community unread badge", () => {
-  test("a new chat post shows a badge in the mentor menu until Community is opened", async ({ page }, testInfo) => {
+  test("a new chat post shows a badge in the mentor menu until the chat is opened", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo chat: run once");
     test.setTimeout(90_000);
     const other = await page.context().browser()!.newContext();
@@ -1044,12 +1044,12 @@ test.describe("community unread badge", () => {
 
     await signIn(page, "Corey Mason");
     await page.goto("/mentor");
-    const badge = page.getByLabel(/new in Community/).first();
+    const badge = page.getByLabel(/new in Built Daily Chat/).first();
     await expect(badge).toBeVisible();
     await page.goto("/mentor/community");
     await page.waitForTimeout(1_000);
     await page.goto("/mentor");
-    await expect(page.getByLabel(/new in Community/)).toHaveCount(0);
+    await expect(page.getByLabel(/new in Built Daily Chat/)).toHaveCount(0);
   });
 });
 

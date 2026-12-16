@@ -17,7 +17,7 @@ const NAV = [
   { href: "/mentor/team", label: "Team", icon: UserCog, exact: false, adminOnly: true },
   { href: "/mentor/program", label: "Program", icon: BookOpen, exact: false },
   { href: "/mentor/workouts", label: "Workouts", icon: Dumbbell, exact: false },
-  { href: "/mentor/community", label: "Community", icon: MessagesSquare, exact: false },
+  { href: "/mentor/community", label: "Built Daily Chat", icon: MessagesSquare, exact: false },
   { href: "/mentor/settings", label: "Settings", icon: Settings2, exact: false },
 ];
 
@@ -32,7 +32,7 @@ function NavLinks({ onNavigate, isAdmin, crewUnread, dmUnread }: { onNavigate?: 
             className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors", active ? "bg-elevated text-fg" : "text-muted hover:bg-elevated/60 hover:text-fg")}>
             <Icon className={cn("size-4", active && "text-gold")} />
             {label}
-            {href === "/mentor/community" && crewUnread > 0 && <UnreadBadge count={crewUnread} label={`${crewUnread} new in Community`} />}
+            {href === "/mentor/community" && crewUnread > 0 && <UnreadBadge count={crewUnread} label={`${crewUnread} new in Built Daily Chat`} />}
             {href === "/mentor/messages" && dmUnread > 0 && <UnreadBadge count={dmUnread} label={`${dmUnread} unread messages`} />}
           </Link>
         );
@@ -61,7 +61,7 @@ export function MentorSidebar({ footer, isAdmin, crewUnread = 0, dmUnread = 0 }:
 
 export function MentorMobileNav({ footer, isAdmin, crewUnread = 0, dmUnread = 0 }: { footer: React.ReactNode; isAdmin: boolean; crewUnread?: number; dmUnread?: number }) {
   const [open, setOpen] = useState(false);
-  const alerts = [dmUnread > 0 && `${dmUnread} unread messages`, crewUnread > 0 && `${crewUnread} new in Community`].filter(Boolean).join(", ");
+  const alerts = [dmUnread > 0 && `${dmUnread} unread messages`, crewUnread > 0 && `${crewUnread} new in Built Daily Chat`].filter(Boolean).join(", ");
   return (
     <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur lg:hidden">
       <Link href="/mentor"><Logo /></Link>

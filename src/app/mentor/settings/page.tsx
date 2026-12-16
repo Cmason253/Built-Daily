@@ -29,7 +29,7 @@ export default async function SettingsPage() {
           <ProfilePhoto
             initials={initialsOf(viewer.profile.fullName)}
             src={viewer.profile.avatarUrl}
-            note="Your clients see this in messages, BUILT DAILY Chat and their Mentor tab."
+            note="Your clients see this in messages, Built Daily Chat and their Mentor tab."
           />
         </CardContent>
       </Card>

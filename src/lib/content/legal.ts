@@ -73,7 +73,7 @@ export const TERMS: LegalDoc = {
       "Please give at least 24 hours' notice to reschedule. A session missed without notice may not be made up. If your mentor needs to reschedule, the session will be moved, not lost.",
       "Mentors reply to messages during their working hours and are unavailable on their published days off. There is no expectation of replies outside those hours.",
     ] },
-    { id: "community", heading: "9. The group chat (BUILT DAILY Chat)", body: [
+    { id: "community", heading: "9. The group chat (Built Daily Chat)", body: [
       "Joining the group chat is optional. Everything you post there (messages, photos and reactions) is visible to every member and to BUILT DAILY mentors, under the display name you choose.",
       [
         "Be encouraging and respectful. No harassment, hate, threats, sexual content, or bullying.",

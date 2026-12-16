@@ -6,7 +6,7 @@ import { requireClient } from "@/lib/auth/viewer";
 import { communityAccess, loadCommunityFeed } from "@/lib/dal/community";
 import { suggestedDisplayName } from "@/lib/domain/community";
 
-export const metadata: Metadata = { title: "BUILT DAILY Chat" };
+export const metadata: Metadata = { title: "Built Daily Chat" };
 
 export default async function ClientCommunityPage() {
   const viewer = await requireClient();
@@ -15,7 +15,7 @@ export default async function ClientCommunityPage() {
   if (!access.open || access.removed) {
     return (
       <div className="rounded-2xl border border-line bg-card p-6 text-center">
-        <h1 className="display text-xl">BUILT DAILY Chat</h1>
+        <h1 className="display text-xl">Built Daily Chat</h1>
         <p className="mt-2 text-sm text-muted">
           {access.removed ? "Your access to the group chat has been removed. Message your mentor if you have questions." : "The group chat is closed right now. Check back soon."}
         </p>
