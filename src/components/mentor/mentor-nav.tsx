@@ -49,7 +49,7 @@ export function MentorSidebar({ footer, isAdmin }: { footer: React.ReactNode; is
 export function MentorMobileNav({ footer, isAdmin }: { footer: React.ReactNode; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
+    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-bg/90 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur lg:hidden">
       <Link href="/mentor"><Logo /></Link>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className="rounded-lg p-2 text-muted hover:text-fg" aria-label="Open navigation"><Menu className="size-5" /></DialogTrigger>

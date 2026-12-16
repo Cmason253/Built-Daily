@@ -21,7 +21,7 @@ export default async function ClientLayout({ children }: { children: React.React
   return (
     <div className="min-h-dvh pb-24">
       {viewer.mode === "demo" && <DemoBanner />}
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
+      <header className="safe-top sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex max-w-lg items-center justify-between px-5 py-3">
           <Link href="/client" className="flex items-center gap-2 text-gold"><LogoMark className="size-6" /><span className="display text-xs tracking-[0.3em] text-fg">BUILT DAILY</span></Link>
           <div className="flex items-center gap-1">

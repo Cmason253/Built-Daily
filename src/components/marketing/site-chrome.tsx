@@ -13,7 +13,7 @@ export const SITE_NAV = [
 
 export function SiteHeader() {
   return (
-    <div className="sticky top-0 z-50 border-b border-line/60 bg-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
+    <div className="safe-top sticky top-0 z-50 border-b border-line/60 bg-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-bg/70">
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-3 md:px-8 md:py-4">
         <Link href="/" aria-label="BUILT DAILY home"><Logo /></Link>
         <nav aria-label="Main" className="flex items-center gap-1 text-sm md:gap-3">

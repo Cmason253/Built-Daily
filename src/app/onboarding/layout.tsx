@@ -8,7 +8,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   return (
     <div className="min-h-dvh">
       {viewer.mode === "demo" && <DemoBanner />}
-      <header className="border-b border-line">
+      <header className="safe-top border-b border-line">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-5 py-3">
           <span className="flex items-center gap-2 text-gold"><LogoMark className="size-6" /><span className="display text-xs tracking-[0.3em] text-fg">BUILT DAILY</span></span>
           <SignOutButton />

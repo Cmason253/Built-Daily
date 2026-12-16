@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] — Home-screen app fit
+
+### Fixed
+- Opened from the iPhone home screen, headers and side menus sat under the clock and camera. They now clear the status bar (safe-area padding on the client, mentor, onboarding and public headers and on slide-out menus).
+- Demo weigh-ins were dated in UTC, so after 4 PM Pacific they landed on "tomorrow" (demo only).
+
 ## [Unreleased] — Push and email notifications
 
 ### Added

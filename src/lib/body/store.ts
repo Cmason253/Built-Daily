@@ -4,7 +4,7 @@ import { dataMode, getNow } from "../config/env";
 import { DEMO_IDS } from "../demo/seed";
 import { createSupabaseServerClient } from "../supabase/server";
 import type { BodyStats, ProgressPhoto, WeighIn } from "../domain/body";
-import type { DateKey } from "../domain/dates";
+import { addDays, toDateKey, type DateKey } from "../domain/dates";
 
 /**
  * Body stats, weigh-ins and progress photos. The Supabase implementation runs as the signed-in user,
@@ -49,8 +49,9 @@ function demo(): DemoBody {
 
 /** Fictional starting stats for the demo clients (no photos). */
 function seedDemoBody(): DemoBody {
-  const today = getNow().toISOString().slice(0, 10);
-  const back = (days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+  // Demo clients live in Pacific time: date the sample weigh-ins by their calendar, not UTC.
+  const today = toDateKey(getNow(), "America/Los_Angeles");
+  const back = (days: number) => addDays(today, -days);
   const rows: [string, string, number, number[]][] = [
     [DEMO_IDS.marcus, "1987-03-14", 71, [214, 211.5, 209]],
     [DEMO_IDS.danielle, "1990-08-02", 65, [162, 160]],

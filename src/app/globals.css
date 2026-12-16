@@ -70,6 +70,8 @@
   }
   .tabular { font-variant-numeric: tabular-nums; }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  /* Home-screen app (translucent status bar): keep headers below the clock and camera. */
+  .safe-top { padding-top: env(safe-area-inset-top); }
   .grain {
     background-image:
       radial-gradient(1200px 500px at 70% -10%, #c5a76d14, transparent 60%),
