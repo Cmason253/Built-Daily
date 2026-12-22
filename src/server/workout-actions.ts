@@ -7,7 +7,7 @@ import { getNow } from "@/lib/config/env";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { toDateKey } from "@/lib/domain/dates";
 import {
-  exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
   type ExerciseInput, type LogWorkoutInput, type PlanInput, type TemplateInput,
 } from "@/lib/domain/workouts";
 import { getRepository } from "@/lib/repo";
@@ -76,6 +76,27 @@ export async function saveWorkoutPlan(input: { clientId: string; plan: PlanInput
     return { ok: true, message: "Workout plan saved." };
   } catch (e) {
     return fail(e, "workout plan");
+  }
+}
+
+/** Quick assign: one workout onto chosen weekdays of the client's plan (creates the plan if needed). */
+export async function assignWorkout(input: { clientId: string; templateId: string; days: number[] }): Promise<ActionResult> {
+  try {
+    const a = assignWorkoutSchema.parse(input);
+    const { viewer, repo } = await coachGuard(a.clientId);
+    const store = await getWorkoutStore();
+    const t = (await store.listTemplates()).find((x) => x.id === a.templateId);
+    if (!t) throw new UserFacingError("That workout no longer exists.");
+    const client = (await repo.loadClients([a.clientId], { includePrivateNotes: false, includePayments: false }))[0];
+    const today = toDateKey(getNow(), client?.profile.timezone ?? viewer.profile.timezone);
+    const next = assignToDays(await store.getPlan(a.clientId), t, a.days, today);
+    const id = await store.savePlan(viewer.id, { ...next, clientId: a.clientId });
+    await repo.writeAudit({ actorId: viewer.id, action: "workout.assigned", entityType: "workout_plans", entityId: id, clientId: a.clientId });
+    refreshClient(a.clientId);
+    notifyPlanUpdated(a.clientId, viewer.profile.fullName, "workout plan");
+    return { ok: true, message: `${t.name} assigned.` };
+  } catch (e) {
+    return fail(e, "workout assign");
   }
 }
 

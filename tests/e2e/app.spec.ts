@@ -1084,6 +1084,30 @@ test.describe("site header", () => {
   });
 });
 
+test.describe("quick assign workout", () => {
+  test("mentor assigns a workout for today from the client profile; client sees it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
+    await page.getByRole("button", { name: "Assign workout" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: /\(today\)/ })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByLabel("Workout").selectOption({ label: "Full Body Express · 4 exercises" });
+    if (process.env.ASSIGN_SHOT) await page.screenshot({ path: process.env.ASSIGN_SHOT });
+    await dialog.getByRole("button", { name: "Assign", exact: true }).click();
+    await expect(page.getByText("Full Body Express assigned.")).toBeVisible();
+    await expect(page.getByTestId("plan-day").filter({ hasText: "Full Body Express" })).toBeVisible();
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Tom Becker");
+    await cp.goto("/client/training");
+    await expect(cp.getByRole("heading", { name: "Today's workout" })).toBeVisible();
+    await expect(cp.getByRole("button", { name: "How to do Kettlebell swing" })).toBeVisible();
+    await other.close();
+  });
+});
+
 test.describe("workout designer", () => {
   test("mentor builds a workout, assigns a plan, client logs sets; clients can't reach the designer", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");

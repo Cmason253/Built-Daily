@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeItem, formatSet, fromTemplate, lastTime, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
+  describeItem, formatSet, fromTemplate, lastTime, assignToDays, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
   type WorkoutPlan,
 } from "@/lib/domain/workouts";
 import type { Habit } from "@/lib/domain/types";
@@ -102,5 +102,26 @@ describe("routine vs workout plan", () => {
     expect(routineWorkoutGaps(null, [habit()], [], "2026-12-15")).toEqual([]);
     const rest = [{ id: "r", clientId: "c", date: "2026-12-15", reason: null }] as never;
     expect(routineWorkoutGaps(mwf, [habit()], rest, "2026-12-15")).toEqual(["Thu"]);
+  });
+});
+
+describe("quick assign", () => {
+  const t = { id: B, name: "Home 20", items: [item(), item(B)] } as never;
+  it("creates a plan starting today when there is none", () => {
+    const p = assignToDays(null, t, [2], "2026-12-22");
+    expect(p).toMatchObject({ name: "Training plan", startsOn: "2026-12-22", endsOn: null });
+    expect(p.days[2]?.name).toBe("Home 20");
+    expect(Object.keys(p.days)).toEqual(["2"]);
+  });
+  it("adds days to an existing plan without touching the others", () => {
+    const p = assignToDays(plan, t, [2, 4, 2], "2026-12-22");
+    expect(p.days[1]?.name).toBe("Upper");
+    expect(p.days[2]?.name).toBe("Home 20");
+    expect(p.days[4]?.items).toHaveLength(2);
+    expect(p.startsOn).toBe("2026-12-01");
+  });
+  it("reopens an ended plan and starts a future plan today", () => {
+    expect(assignToDays({ ...plan, endsOn: "2026-12-10" }, t, [2], "2026-12-22").endsOn).toBeNull();
+    expect(assignToDays({ ...plan, startsOn: "2027-01-05", endsOn: null }, t, [2], "2026-12-22").startsOn).toBe("2026-12-22");
   });
 });

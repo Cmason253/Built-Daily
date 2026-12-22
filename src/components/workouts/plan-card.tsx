@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
-import { formatDateKey } from "@/lib/domain/dates";
+import { formatDateKey, weekdayOf } from "@/lib/domain/dates";
 import { describeItem, formatSet, fromTemplate, WEEK_ORDER, WEEKDAYS, type PlannedWorkout, type WorkoutPlan } from "@/lib/domain/workouts";
 import type { ClientWorkoutsView } from "@/lib/dal/workouts";
-import { removeWorkoutPlan, saveWorkoutPlan } from "@/server/workout-actions";
+import { assignWorkout, removeWorkoutPlan, saveWorkoutPlan } from "@/server/workout-actions";
 import { ExerciseHowTo } from "./exercise-demo";
 import { ItemsEditor } from "./items-editor";
 
@@ -87,16 +87,66 @@ function PlanDialog({ clientId, plan, view, trigger }: { clientId: string; plan:
   );
 }
 
+/** Quick assign: pick a workout and the days, today pre-selected. */
+function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkoutsView }) {
+  const todayWd = weekdayOf(view.today);
+  const [open, setOpen] = useState(false);
+  const [templateId, setTemplateId] = useState("");
+  const [days, setDays] = useState<number[]>([todayWd]);
+  const { pending, run } = useAction();
+  const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
+  const replacing = days.filter((d) => view.plan?.days[d]).map((d) => `${WEEKDAYS[d]} (${view.plan!.days[d]!.name})`);
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setTemplateId(""); setDays([todayWd]); } }}>
+      <DialogTrigger asChild><Button variant="primary" size="sm"><Dumbbell /> Assign workout</Button></DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogTitle>Assign a workout</DialogTitle>
+        <DialogDescription>Pick a workout and the days it repeats. It shows on their Today list right away.</DialogDescription>
+        {view.templates.length === 0 ? (
+          <p className="mt-4 text-sm text-muted">No workouts built yet. <Link href="/mentor/workouts" className="text-gold underline">Build one in Workouts</Link> first.</p>
+        ) : (
+          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => assignWorkout({ clientId, templateId, days }), { onSuccess: () => setOpen(false) }); }}>
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-template">Workout</Label>
+              <NativeSelect id="assign-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
+                <option value="">Choose a workout…</option>
+                {view.templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.items.length} exercise{t.items.length === 1 ? "" : "s"}</option>)}
+              </NativeSelect>
+            </div>
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">Days</legend>
+              <div className="grid grid-cols-7 gap-1.5">
+                {WEEK_ORDER.map((d) => (
+                  <button key={d} type="button" aria-pressed={days.includes(d)} aria-label={`${WEEKDAYS[d]}${d === todayWd ? " (today)" : ""}`} onClick={() => toggle(d)}
+                    className={`rounded-lg border py-2 text-xs transition-colors ${days.includes(d) ? "border-gold bg-gold-soft text-gold" : "border-line text-muted hover:border-line-strong"}`}>
+                    {WEEKDAYS[d]}{d === todayWd && <span className="block text-[0.6rem]">today</span>}
+                  </button>
+                ))}
+              </div>
+              {replacing.length > 0 && <p className="mt-2 text-xs text-subtle">Replaces {replacing.join(", ")}.</p>}
+            </fieldset>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" disabled={pending || !templateId || days.length === 0}>Assign</Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Mentor view of a client's workout plan and recent lifts. */
 export function WorkoutPlanCard({ clientId, view, gaps = [] }: { clientId: string; view: ClientWorkoutsView; gaps?: string[] }) {
   const { pending, run } = useAction();
   const plan = view.plan;
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle>Workout plan</CardTitle>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {plan && <Button variant="ghost" size="sm" disabled={pending} onClick={() => { if (confirm("Remove this client's workout plan? Their logged workouts stay.")) run(() => removeWorkoutPlan({ clientId })); }}>Remove</Button>}
+          <AssignDialog clientId={clientId} view={view} />
           <PlanDialog clientId={clientId} plan={plan} view={view}
             trigger={<Button variant="outline" size="sm">{plan ? <><Pencil /> Edit plan</> : <><Plus /> Create plan</>}</Button>} />
         </div>

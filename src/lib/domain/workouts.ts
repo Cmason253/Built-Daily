@@ -224,3 +224,25 @@ export function routineWorkoutGaps(plan: WorkoutPlan | null, habits: Habit[], re
   }
   return WEEK_ORDER.filter((d) => gaps.includes(d)).map((d) => WEEKDAYS[d]);
 }
+
+export const assignWorkoutSchema = z.object({
+  clientId: z.uuid(),
+  templateId: z.uuid(),
+  days: z.array(z.number().int().min(0).max(6)).min(1, "Pick at least one day.").max(7),
+});
+
+/**
+ * Put a workout on chosen weekdays of a client's plan, creating the plan if there isn't one. Other days
+ * stay as they were. The plan is (re)opened so it covers today.
+ */
+export function assignToDays(plan: WorkoutPlan | null, t: WorkoutTemplate, days: number[], today: DateKey): Omit<WorkoutPlan, "id"> & { clientId?: string } {
+  const next: WorkoutPlan["days"] = { ...(plan?.days ?? {}) };
+  for (const d of new Set(days)) next[d] = fromTemplate(t);
+  return {
+    clientId: plan?.clientId ?? "",
+    name: plan?.name ?? "Training plan",
+    startsOn: plan && plan.startsOn <= today ? plan.startsOn : today,
+    endsOn: plan?.endsOn && plan.endsOn >= today ? plan.endsOn : null,
+    days: next,
+  };
+}

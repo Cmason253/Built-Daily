@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: "Assign workout" on the client profile's Workout plan card: pick a workout and the days (today pre-selected), and it goes straight onto their Today list. Creates the plan if there isn't one; other days stay as they were.
 - Workouts: workout commitments ("Strength training", "20-minute home workout") now show today's planned workout and link straight to its exercises; days with nothing planned say so. Mentors see a warning on the plan card when the routine has workout days the plan doesn't cover.
 - Workouts: animated how-to demo for all 37 starter exercises — a looping figure with a gold arrow for the push/pull direction and 2–3 form cues. Tap the thumbnail on today's workout (clients) in the exercise library or on a client's workout plan card (mentors). Drawn in code: no uploads or storage; still frames for reduced-motion users.
 - Enrollment form: dim example answers in every question so applicants see what a good answer looks like.
