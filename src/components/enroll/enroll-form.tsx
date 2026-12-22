@@ -115,13 +115,13 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
       </Section>
 
       <Section n={2} title="Your details">
-        <Field id="fullName" label="Full name"><Input id="fullName" name="fullName" autoComplete="name" maxLength={120} required /></Field>
+        <Field id="fullName" label="Full name"><Input id="fullName" name="fullName" autoComplete="name" maxLength={120} placeholder="e.g. Jordan Rivers" required /></Field>
         <div className="grid gap-5 md:grid-cols-2">
-          <Field id="email" label="Email" hint="Your account invite goes here."><Input id="email" name="email" type="email" autoComplete="email" maxLength={320} required /></Field>
-          <Field id="phone" label="Phone" hint="Optional."><Input id="phone" name="phone" type="tel" autoComplete="tel" maxLength={32} /></Field>
+          <Field id="email" label="Email" hint="Your account invite goes here."><Input id="email" name="email" type="email" autoComplete="email" maxLength={320} placeholder="e.g. jordan@email.com" required /></Field>
+          <Field id="phone" label="Phone" hint="Optional."><Input id="phone" name="phone" type="tel" autoComplete="tel" maxLength={32} placeholder="e.g. (253) 555-0142" /></Field>
         </div>
         <p className="text-xs text-muted">Time zone: <span className="text-fg">{timezone}</span> (detected from your device)</p>
-        <Field id="referral" label="How did you hear about BUILT DAILY?" hint="Optional."><Input id="referral" name="referral" maxLength={120} /></Field>
+        <Field id="referral" label="How did you hear about BUILT DAILY?" hint="Optional."><Input id="referral" name="referral" maxLength={120} placeholder="e.g. Instagram, a friend, Google" /></Field>
         {/* Honeypot: hidden from people, filled by bots. */}
         <div aria-hidden className="hidden">
           <label htmlFor="website">Website</label><input id="website" name="website" tabIndex={-1} autoComplete="off" />
@@ -129,13 +129,13 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
       </Section>
 
       <Section n={3} title="About you">
-        <Field id="occupation" label="What do you do?"><Input id="occupation" name="occupation" maxLength={120} placeholder="e.g. Owner, landscaping company" required /></Field>
+        <Field id="occupation" label="What do you do?"><Input id="occupation" name="occupation" maxLength={120} placeholder="e.g. Owner of a landscaping company with 6 employees" required /></Field>
         <label className="flex items-center gap-3 text-sm"><Checkbox checked={owner} onCheckedChange={(v) => setOwner(v === true)} aria-label="I own a business" /> I own a business</label>
-        <Field id="family" label="Family responsibilities" hint="Optional. Helps plan realistic commitments."><Textarea id="family" name="family" rows={2} maxLength={1000} /></Field>
-        <Field id="typicalDay" label="What does a typical weekday look like?"><Textarea id="typicalDay" name="typicalDay" rows={3} maxLength={1500} required /></Field>
-        <Field id="priorities" label="Current priorities" hint="Optional."><Textarea id="priorities" name="priorities" rows={2} maxLength={1500} /></Field>
-        <Field id="whyNow" label="Why mentorship, and why now?"><Textarea id="whyNow" name="whyNow" rows={3} maxLength={1500} required /></Field>
-        <Field id="outcomes" label="What do you want to be true in eight weeks?"><Textarea id="outcomes" name="outcomes" rows={3} maxLength={1500} required /></Field>
+        <Field id="family" label="Family responsibilities" hint="Optional. Helps plan realistic commitments."><Textarea id="family" name="family" rows={2} maxLength={1000} placeholder="e.g. Married, two kids (6 and 9). I handle school drop-off and coach my son's baseball team on Tuesdays." /></Field>
+        <Field id="typicalDay" label="What does a typical weekday look like?"><Textarea id="typicalDay" name="typicalDay" rows={3} maxLength={1500} placeholder="e.g. Up at 6:30 and straight to my phone. On job sites 7 to 5, eat lunch in the truck. Home by 6, dinner with the family, then emails and TV until midnight." required /></Field>
+        <Field id="priorities" label="Current priorities" hint="Optional."><Textarea id="priorities" name="priorities" rows={2} maxLength={1500} placeholder="e.g. Growing the business to $1M this year, being more present at home, getting back in shape." /></Field>
+        <Field id="whyNow" label="Why mentorship, and why now?"><Textarea id="whyNow" name="whyNow" rows={3} maxLength={1500} placeholder="e.g. I turned 40, I'm 30 lbs heavier than I want to be, and I'm running on fumes. I keep starting over on my own. I need structure and someone holding me accountable." required /></Field>
+        <Field id="outcomes" label="What do you want to be true in eight weeks?"><Textarea id="outcomes" name="outcomes" rows={3} maxLength={1500} placeholder="e.g. Down 12 lbs, training 4 days a week, a morning routine I actually stick to, and my phone off at dinner every night." required /></Field>
       </Section>
 
       <Section n={4} title="Fitness readiness">
@@ -144,11 +144,11 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
             {Object.entries(ACTIVITY_LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </NativeSelect>
         </Field>
-        <Field id="experience" label="Training experience" hint="Optional."><Textarea id="experience" name="experience" rows={2} maxLength={1000} /></Field>
-        <Field id="fitnessGoals" label="Fitness goals"><Textarea id="fitnessGoals" name="fitnessGoals" rows={2} maxLength={1000} required /></Field>
-        <Field id="equipment" label="Equipment you can use" hint="Optional. Gym, home dumbbells, bodyweight only…"><Input id="equipment" name="equipment" maxLength={500} /></Field>
-        <Field id="sleep" label="Average sleep (hours per night)" hint="Optional."><Input id="sleep" name="sleep" type="number" min={3} max={12} step={0.5} inputMode="decimal" className="w-32" /></Field>
-        <Field id="nutrition" label="General eating habits" hint="Optional. No calorie counts needed."><Textarea id="nutrition" name="nutrition" rows={2} maxLength={1000} /></Field>
+        <Field id="experience" label="Training experience" hint="Optional."><Textarea id="experience" name="experience" rows={2} maxLength={1000} placeholder="e.g. Played football in high school. Lifted on and off for years, but nothing consistent in the last 2 years." /></Field>
+        <Field id="fitnessGoals" label="Fitness goals"><Textarea id="fitnessGoals" name="fitnessGoals" rows={2} maxLength={1000} placeholder="e.g. Lose 15 lbs of fat, get stronger, and have the energy to keep up with my kids." required /></Field>
+        <Field id="equipment" label="Equipment you can use" hint="Optional. Gym, home dumbbells, bodyweight only…"><Input id="equipment" name="equipment" maxLength={500} placeholder="e.g. Planet Fitness membership, dumbbells up to 50 lbs at home" /></Field>
+        <Field id="sleep" label="Average sleep (hours per night)" hint="Optional."><Input id="sleep" name="sleep" type="number" min={3} max={12} step={0.5} inputMode="decimal" className="w-32" placeholder="e.g. 6.5" /></Field>
+        <Field id="nutrition" label="General eating habits" hint="Optional. No calorie counts needed."><Textarea id="nutrition" name="nutrition" rows={2} maxLength={1000} placeholder="e.g. Skip breakfast, fast food for lunch most days, big dinner, snack at night. 2 to 3 energy drinks a day." /></Field>
         <label className="flex items-start gap-3 text-sm">
           <Checkbox checked={limits} onCheckedChange={(v) => setLimits(v === true)} aria-label="I have an injury or condition" className="mt-0.5" />
           I have an injury, health condition or limitation that could affect training.
@@ -157,7 +157,7 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
           <div className="space-y-4 rounded-xl border border-warning/30 bg-warning/5 p-4">
             <p className="flex gap-2 text-xs leading-relaxed text-muted"><ShieldAlert className="size-4 shrink-0 text-warning" />
               BUILT DAILY is non-clinical coaching. Please get clearance from a qualified medical professional before changing your training.</p>
-            <Field id="limitsNote" label="Briefly, what should your mentor know?" hint="Share only what you're comfortable with."><Textarea id="limitsNote" name="limitsNote" rows={2} maxLength={1000} /></Field>
+            <Field id="limitsNote" label="Briefly, what should your mentor know?" hint="Share only what you're comfortable with."><Textarea id="limitsNote" name="limitsNote" rows={2} maxLength={1000} placeholder="e.g. Lower back flares up with heavy deadlifts. Cleared by my doctor for normal training." /></Field>
             <label className="flex items-start gap-3 text-sm">
               <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} aria-label="I'll check with a qualified professional" className="mt-0.5" />
               I&apos;ll check with a qualified professional before starting new training.
