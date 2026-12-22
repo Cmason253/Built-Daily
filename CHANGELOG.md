@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: animated how-to demo for all 37 starter exercises — a looping figure with a gold arrow for the push/pull direction and 2–3 form cues. Tap the thumbnail on today's workout (clients) or in the exercise library (mentors). Drawn in code: no uploads or storage; still frames for reduced-motion users.
 - Enrollment form: dim example answers in every question so applicants see what a good answer looks like.
 - **Clients swap foods too.** On their Nutrition page clients tap the swap icon on any food and choose from options that keep the day on the mentor's calories and macros (calories within 4%, each macro within 10% or 8 g); options that wouldn't fit are never shown, and the server re-checks. Each option shows the portion it would get. "Undo my swaps" goes back to the mentor's plan. Mentors see what the client swapped on the nutrition page; saving the plan keeps those swaps. Clients can't change calories, macros, template, water goal or notes: a database trigger blocks it (migration 0032).
 - **Food swaps in nutrition plans.** Tap the swap icon on any food in the plan preview to pick another protein, carb, fat or vegetable (now 45 foods, including sirloin, pork tenderloin, cod, tuna, corn tortillas, walnuts, green beans, asparagus and spinach). The whole day re-balances so calories and macros stay on target; swapped foods are tagged, allergens and the vegetarian flag update, and "Undo swaps" resets. Swaps are saved with the plan so the next edit starts from them (migration 0031). Swapping is mentor-only.

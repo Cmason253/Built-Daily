@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { formatDateKey } from "@/lib/domain/dates";
 import { describeItem, formatSet, type PlannedWorkout, type SetLog } from "@/lib/domain/workouts";
 import { logPlannedWorkout } from "@/server/workout-actions";
+import { ExerciseHowTo } from "./exercise-demo";
 
 type Entry = { reps: string; weight: string };
 
 const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
 
 /** Today's planned workout as a set-by-set checklist. Shows what they did last time for each lift. */
-export function WorkoutLogger({ workout, last, loggedToday }: { workout: PlannedWorkout; last: Record<string, { on: string; sets: SetLog[] }>; loggedToday: boolean }) {
+export function WorkoutLogger({ workout, last, loggedToday, info = {} }: { workout: PlannedWorkout; last: Record<string, { on: string; sets: SetLog[] }>; loggedToday: boolean; info?: Record<string, { instructions: string | null; videoUrl: string | null }> }) {
   const [entries, setEntries] = useState<Entry[][]>(() => workout.items.map((i) => Array.from({ length: i.sets }, () => ({ reps: "", weight: "" }))));
   const [duration, setDuration] = useState("");
   const [effort, setEffort] = useState("");
@@ -45,9 +46,12 @@ export function WorkoutLogger({ workout, last, loggedToday }: { workout: Planned
           const prev = last[it.exerciseId];
           return (
             <li key={`${it.exerciseId}-${i}`} className="rounded-2xl border border-line bg-card p-4" data-testid="log-exercise">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="min-w-0 text-sm font-semibold">{it.name}</p>
-                <p className="shrink-0 text-xs text-gold tabular">{describeItem(it)}</p>
+              <div className="flex items-center gap-3">
+                <ExerciseHowTo name={it.name} instructions={info[it.exerciseId]?.instructions} videoUrl={info[it.exerciseId]?.videoUrl} />
+                <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
+                  <p className="min-w-0 text-sm font-semibold">{it.name}</p>
+                  <p className="shrink-0 text-xs text-gold tabular">{describeItem(it)}</p>
+                </div>
               </div>
               {it.notes && <p className="mt-0.5 text-xs text-muted">{it.notes}</p>}
               {prev && <p className="mt-1 text-[0.7rem] text-subtle">Last time ({formatDateKey(prev.on, { month: "short", day: "numeric" })}): {prev.sets.map(formatSet).join(", ")}</p>}

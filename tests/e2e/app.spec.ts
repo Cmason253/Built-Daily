@@ -1117,6 +1117,12 @@ test.describe("workout designer", () => {
     await signIn(cp, "Danielle Ortiz");
     await cp.goto("/client/training");
     await expect(cp.getByRole("heading", { name: "Today's workout" })).toBeVisible();
+    // Animated how-to demo with form cues.
+    await cp.getByRole("button", { name: "How to do Goblet squat" }).click();
+    await expect(cp.getByRole("dialog").getByTestId("exercise-demo-figure")).toBeVisible();
+    await expect(cp.getByTestId("exercise-cues")).toContainText("Hold the weight at your chest");
+    if (process.env.DEMO_SHOT) await cp.screenshot({ path: process.env.DEMO_SHOT });
+    await cp.keyboard.press("Escape");
     await cp.getByLabel("Goblet squat set 1 weight").fill("50");
     await cp.getByLabel("Goblet squat set 1 reps").fill("15");
     await cp.getByLabel("Goblet squat set 2 weight").fill("55");

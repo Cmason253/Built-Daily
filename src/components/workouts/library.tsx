@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { describeItem, EXERCISE_CATEGORIES, type Exercise, type ExerciseCategory, type WorkoutItem, type WorkoutTemplate } from "@/lib/domain/workouts";
 import { addExercise, deleteWorkoutTemplate, saveWorkoutTemplate } from "@/server/workout-actions";
+import { ExerciseHowTo } from "./exercise-demo";
 import { ItemsEditor } from "./items-editor";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -124,7 +125,7 @@ export function WorkoutLibrary({ exercises, templates }: { exercises: Exercise[]
         <ul className="divide-y divide-line rounded-2xl border border-line bg-card px-4">
           {shown.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <span className="min-w-0 truncate">{e.videoUrl ? <a href={e.videoUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gold">{e.name} ↗</a> : e.name}</span>
+              <span className="flex min-w-0 items-center gap-3"><ExerciseHowTo name={e.name} instructions={e.instructions} videoUrl={e.videoUrl} size="sm" /><span className="min-w-0 truncate">{e.name}</span></span>
               <span className="flex shrink-0 items-center gap-2">{e.equipment && <span className="text-xs text-subtle">{e.equipment}</span>}<Badge>{cap(e.category)}</Badge></span>
             </li>
           ))}

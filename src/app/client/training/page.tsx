@@ -54,7 +54,7 @@ export default async function TrainingPage() {
       {wv.todays && (
         <section aria-labelledby="todays-workout">
           <h2 id="todays-workout" className="display mb-3 text-sm">Today&apos;s workout</h2>
-          <WorkoutLogger workout={wv.todays} last={wv.last} loggedToday={wv.loggedToday} />
+          <WorkoutLogger workout={wv.todays} last={wv.last} loggedToday={wv.loggedToday} info={wv.info} />
         </section>
       )}
 

@@ -36,6 +36,8 @@ export interface ClientWorkoutsView {
   /** Coach only: templates and library to build the plan from. */
   templates: WorkoutTemplate[];
   exercises: Exercise[];
+  /** Exercise id → how-to details from the library (shown with the animated demo). */
+  info: Record<string, { instructions: string | null; videoUrl: string | null }>;
 }
 
 /** The client themself or their coach; anyone else gets "not found". */
@@ -55,5 +57,6 @@ export async function loadClientWorkouts(viewer: Viewer, clientId: string): Prom
   return {
     isCoach, today, plan, todays: workoutForDay(plan, today), loggedToday: recent.some((w) => w.performedOn === today && w.sets.length > 0),
     recent: recent.slice(0, 10), names, last: Object.fromEntries(lastTime(recent)), templates, exercises: isCoach ? exercises : [],
+    info: Object.fromEntries(exercises.map((e) => [e.id, { instructions: e.instructions, videoUrl: e.videoUrl }])),
   };
 }
