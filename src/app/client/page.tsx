@@ -6,11 +6,14 @@ import { CommitmentItem } from "@/components/client/commitment-item";
 import { EveningCheckin } from "@/components/client/evening-checkin";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { TimelineMeal } from "@/components/nutrition/timeline-meal";
 import { getClientHome } from "@/lib/dal/client";
+import { loadClientNutrition } from "@/lib/dal/nutrition";
+import { mealSchedule } from "@/lib/domain/nutrition";
 import { loadClientWorkouts, todaysWorkoutLink } from "@/lib/dal/workouts";
 import { ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
 import { formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
-import { formatHhmm } from "@/lib/domain/routine";
+import { formatHhmm, withExtras } from "@/lib/domain/routine";
 import { PILLAR_LABELS } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Today" };
@@ -20,7 +23,14 @@ const PILLAR_LINE: Record<string, string> = { mind: "Discipline & reflection", b
 export default async function ClientHomePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "pillars" ? "pillars" : "timeline";
   const h = await getClientHome();
-  const workoutLink = todaysWorkoutLink(await loadClientWorkouts(h.viewer, h.viewer.id), "/client/training#todays-workout");
+  const [wv, nv] = await Promise.all([
+    loadClientWorkouts(h.viewer, h.viewer.id),
+    h.data.clientProfile.nutritionFeaturesEnabled ? loadClientNutrition(h.viewer, h.viewer.id) : null,
+  ]);
+  const workoutLink = todaysWorkoutLink(wv, "/client/training#todays-workout");
+  // Meals from the nutrition plan sit on the timeline; they aren't commitments and don't count toward execution.
+  const meals = nv?.plan ? mealSchedule(nv.plan) : [];
+  const timeline = withExtras(h.timeline, meals);
   const s = h.summary;
   const now = new Date(h.now);
   const tz = h.data.profile.timezone;
@@ -66,17 +76,22 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
         </div>
         {h.timeline.every((t) => t.items.length === 0) && <p className="text-sm text-muted">Nothing scheduled today. Rest is part of the work.</p>}
         {view === "timeline"
-          ? h.timeline.filter((sec) => sec.items.length > 0).map((sec) => (
+          ? timeline.filter((sec) => sec.rows.length > 0).map((sec) => (
             <div key={sec.key} data-testid="timeline-section">
               <div className="mb-2 flex items-baseline justify-between gap-3">
                 <h3 className="eyebrow !text-gold">{sec.label}</h3>
                 <p className="hidden text-right text-[0.7rem] text-subtle sm:block">{sec.line}</p>
               </div>
               <ol className="space-y-2">
-                {sec.items.map((i) => (
-                  <li key={i.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
-                    <span className={cn("tabular pt-3.5 text-xs", i.habit.id === h.nextUpId ? "text-gold" : "text-muted")}>{i.habit.scheduledTime ? formatHhmm(i.habit.scheduledTime) : "Anytime"}</span>
-                    <CommitmentItem as="div" item={i} date={h.today} next={i.habit.id === h.nextUpId} workout={workoutLink} />
+                {sec.rows.map((r) => r.kind === "extra" ? (
+                  <li key={`meal-${r.extra.index}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
+                    <span className="tabular pt-3.5 text-xs text-muted">{formatHhmm(r.extra.time)}</span>
+                    <TimelineMeal meal={r.extra} />
+                  </li>
+                ) : (
+                  <li key={r.item.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
+                    <span className={cn("tabular pt-3.5 text-xs", r.item.habit.id === h.nextUpId ? "text-gold" : "text-muted")}>{r.item.habit.scheduledTime ? formatHhmm(r.item.habit.scheduledTime) : "Anytime"}</span>
+                    <CommitmentItem as="div" item={r.item} date={h.today} next={r.item.habit.id === h.nextUpId} workout={workoutLink} />
                   </li>
                 ))}
               </ol>
@@ -88,7 +103,10 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 <h3 className="eyebrow !text-gold">{PILLAR_LABELS[g.pillar]}</h3>
                 <p className="text-[0.7rem] text-subtle">{PILLAR_LINE[g.pillar]}</p>
               </div>
-              <ul className="space-y-2">{g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} workout={workoutLink} />)}</ul>
+              <ul className="space-y-2">
+                {g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} workout={workoutLink} />)}
+                {g.pillar === "body" && meals.map((m) => <li key={`meal-${m.index}`}><TimelineMeal meal={m} showTime /></li>)}
+              </ul>
             </div>
           ))}
       </section>

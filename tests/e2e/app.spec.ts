@@ -1467,6 +1467,31 @@ test.describe("nutrition", () => {
     await expect(page.getByTestId("meal-plan")).toContainText("Salmon, cooked");
   });
 
+  test("meals show on the client's daily timeline at the mentor's times", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/nutrition");
+    // Retry until the page has hydrated and the edit registers.
+    await expect(async () => {
+      await page.getByTestId("meal-times").getByLabel("Dinner time").fill("");
+      await page.getByTestId("meal-times").getByLabel("Dinner time").fill("17:15");
+      await expect(page.getByTestId("save-nutrition")).toBeEnabled({ timeout: 1000 });
+    }).toPass();
+    await page.getByTestId("save-nutrition").click();
+    await expect(page.getByText("Nutrition plan saved.")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client");
+    const dinner = page.getByTestId("timeline-meal").filter({ hasText: "Dinner" });
+    await expect(dinner).toBeVisible();
+    await expect(page.getByRole("button", { name: /Dinner at 5:15 PM/ })).toBeVisible();
+    await expect(page.getByTestId("daily-execution")).toBeVisible(); // meals aren't commitments
+    if (process.env.MEAL_SHOT) await page.screenshot({ path: process.env.MEAL_SHOT, fullPage: true });
+    await dinner.click();
+    await expect(page.getByTestId("timeline-meal-foods")).toContainText("Salmon, cooked");
+  });
+
   test("client nutrition page and workouts/nutrition tabs on a phone @mobile", async ({ page }) => {
     await signIn(page, "Marcus Reed");
     await page.goto("/client/training");

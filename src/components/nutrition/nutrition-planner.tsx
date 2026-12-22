@@ -2,11 +2,12 @@
 
 import { ArrowLeftRight, Leaf, RotateCcw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { formatHhmm } from "@/lib/domain/routine";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { buildPlan, CALORIE_MAX, CALORIE_MIN, effectiveSwaps, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
+import { buildPlan, CALORIE_MAX, CALORIE_MIN, defaultMealTime, effectiveSwaps, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
 import { cn } from "@/lib/utils";
 import { assignNutritionPlan, removeNutritionPlan } from "@/server/nutrition-actions";
 import { AllergenNote, MacroSummary, MealPlanList } from "./meal-plan";
@@ -23,7 +24,13 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const [notes, setNotes] = useState(plan?.notes ?? "");
   const [swaps, setSwaps] = useState<Swaps>(plan ? effectiveSwaps(plan) : {});
   const [swapping, setSwapping] = useState<PlanItem | null>(null);
-  const chooseTemplate = (key: string) => { if (key !== templateKey) { setTemplateKey(key); setSwaps(key === plan?.templateKey ? effectiveSwaps(plan) : {}); } };
+  /** Meal times by meal index; "" = default for that meal. */
+  const [times, setTimes] = useState<string[]>(plan?.mealTimes.map((t) => t ?? "") ?? []);
+  const chooseTemplate = (key: string) => {
+    if (key === templateKey) return;
+    setTemplateKey(key); setSwaps(key === plan?.templateKey ? effectiveSwaps(plan) : {});
+    setTimes(key === plan?.templateKey ? plan.mealTimes.map((t) => t ?? "") : []);
+  };
   const { pending, run } = useAction();
 
   const cal = Number(calories);
@@ -32,7 +39,9 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const swapCount = Object.keys(preview?.swaps ?? swaps).length;
   const sameSwaps = (a: Swaps, b: Swaps) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const waterN = Math.min(20, Math.max(4, Math.round(Number(water) || 8)));
-  const unchanged = !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps);
+  const mealTimes = (preview?.meals ?? []).map((_, i) => times[i] || null);
+  const sameTimes = !!plan && mealTimes.every((t, i) => (plan.mealTimes[i] ?? null) === t);
+  const unchanged = sameTimes && !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -87,10 +96,30 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
           </div>
         </div>
 
+        {preview && (
+          <div className="rounded-2xl border border-line bg-card p-5" data-testid="meal-times">
+            <p className="text-sm font-medium">Meal times</p>
+            <p className="mt-0.5 text-xs text-muted">Meals show on {firstName}&apos;s daily timeline at these times. Leave blank for the default.</p>
+            <ul className="mt-3 space-y-2">
+              {preview.meals.map((m, i) => (
+                <li key={i} className="flex items-center justify-between gap-3">
+                  <Label htmlFor={`meal-time-${i}`} className="text-sm">{m.name}</Label>
+                  <div className="flex items-center gap-2">
+                    <Input id={`meal-time-${i}`} type="time" step={300} value={times[i] ?? ""} aria-label={`${m.name} time`}
+                      onChange={(e) => setTimes((cur) => { const next = [...cur]; next[i] = e.target.value; return next; })} className="h-9 w-32 tabular" />
+                    {!times[i] && <span className="w-20 text-xs text-subtle">{formatHhmm(defaultMealTime(m.name, i, preview.meals))}</span>}
+                    {times[i] && <button type="button" className="w-20 text-left text-xs text-muted hover:text-fg" onClick={() => setTimes((cur) => { const next = [...cur]; next[i] = ""; return next; })}>Use default</button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary" disabled={!valid || pending || unchanged} data-testid="save-nutrition"
-            onClick={() => run(() => assignNutritionPlan({ clientId, templateKey, calories: cal, waterGlasses: waterN, notes: notes.trim() || null, swaps: preview?.swaps ?? {} }))}
+            onClick={() => run(() => assignNutritionPlan({ clientId, templateKey, calories: cal, waterGlasses: waterN, notes: notes.trim() || null, swaps: preview?.swaps ?? {}, mealTimes }))}
           >
             {plan ? "Update plan" : `Assign to ${firstName}`}
           </Button>

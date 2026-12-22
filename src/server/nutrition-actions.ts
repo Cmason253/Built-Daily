@@ -35,6 +35,7 @@ export async function assignNutritionPlan(input: AssignPlanInput): Promise<Actio
     await (await getNutritionStore()).savePlan(viewer.id, {
       clientId: v.clientId, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
       waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: v.notes || null,
+      mealTimes: built.meals.map((_, i) => v.mealTimes[i] ?? null),
     });
     await repo.writeAudit({ actorId: viewer.id, action: "nutrition.plan_assigned", entityType: "nutrition_plans", entityId: v.clientId, clientId: v.clientId });
     notifyPlanUpdated(v.clientId, viewer.profile.fullName, "nutrition plan");

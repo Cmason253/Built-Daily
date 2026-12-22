@@ -35,7 +35,7 @@ function seedDemo(): DemoNutrition {
   const built = buildPlan("balanced", 2400);
   const plan: NutritionPlan = {
     clientId: DEMO_IDS.marcus, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: "Swap salmon for chicken any night you like.", updatedAt: new Date(0).toISOString(),
+    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: "Swap salmon for chicken any night you like.", mealTimes: [], updatedAt: new Date(0).toISOString(),
   };
   const today = toDateKey(getNow(), "America/Los_Angeles");
   const ratings = [4, 5, 3, 4, 2, 4];
@@ -72,6 +72,8 @@ function demoNutritionStore(): NutritionStore {
 type PlanRow = {
   client_id: string; template_key: string; name: string; calories: number; protein_g: number; carbs_g: number; fat_g: number;
   water_glasses: number; meals: unknown; allergens: string[] | null; swaps: unknown; client_swaps: unknown; notes: string | null; updated_at: string;
+  /** Migration 33; absent until it's applied. */
+  meal_times?: unknown;
 };
 const asSwaps = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
 type CheckinRow = { checkin_date: string; plan_rating: number; protein_hit: boolean; water_glasses: number; produce: boolean };
@@ -92,14 +94,24 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
         waterGlasses: r.water_glasses, meals: Array.isArray(r.meals) ? (r.meals as PlanMeal[]) : [],
         allergens: (r.allergens ?? []) as Allergen[], notes: r.notes,
         swaps: asSwaps(r.swaps), clientSwaps: asSwaps(r.client_swaps), updatedAt: r.updated_at,
+        mealTimes: Array.isArray(r.meal_times) ? (r.meal_times as unknown[]).map((t) => (typeof t === "string" ? t : null)) : [],
       };
     },
     async savePlan(by, p) {
-      check(await sb.from("nutrition_plans").upsert({
+      const row = {
         client_id: p.clientId, template_key: p.templateKey, name: p.name, calories: p.calories,
         protein_g: p.targets.protein, carbs_g: p.targets.carbs, fat_g: p.targets.fat, water_glasses: p.waterGlasses,
         meals: p.meals, allergens: p.allergens, swaps: p.swaps, client_swaps: p.clientSwaps, notes: p.notes, created_by: by,
-      }, { onConflict: "client_id" }), "save plan");
+        meal_times: p.mealTimes,
+      };
+      let r = await sb.from("nutrition_plans").upsert(row, { onConflict: "client_id" });
+      // Before migration 33 is applied the column doesn't exist: save without times (defaults apply).
+      if (r.error && /meal_times/.test(r.error.message)) {
+        const { meal_times: _unused, ...rest } = row;
+        void _unused;
+        r = await sb.from("nutrition_plans").upsert(rest, { onConflict: "client_id" });
+      }
+      check(r, "save plan");
     },
     async deletePlan(clientId) { check(await sb.from("nutrition_plans").delete().eq("client_id", clientId), "delete plan"); },
     async saveClientSwaps(clientId, u) {

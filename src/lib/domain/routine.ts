@@ -57,6 +57,23 @@ export function buildTimeline<T extends { habit: Habit }>(items: T[]): TimelineS
   return sections;
 }
 
+export type TimelineRow<T, E> = { kind: "item"; item: T } | { kind: "extra"; extra: E };
+
+/**
+ * Adds timed extras (meals from the nutrition plan) into the timeline's sections, in time order.
+ * A commitment and an extra at the same time: the commitment comes first. Empty sections stay empty.
+ */
+export function withExtras<T extends { habit: Habit }, E extends { time: string }>(sections: TimelineSection<T>[], extras: E[]): (Omit<TimelineSection<T>, "items"> & { rows: TimelineRow<T, E>[] })[] {
+  return sections.map(({ items, ...sec }) => {
+    const mine = extras.filter((e) => sec.key !== "anytime" && blockFor({ dayBlock: null, scheduledTime: e.time }) === sec.key);
+    const rows: { at: number; order: number; row: TimelineRow<T, E> }[] = [
+      ...items.map((item, n) => ({ at: item.habit.scheduledTime ? hhmmToMinutes(item.habit.scheduledTime) : 24 * 60 + n, order: 0, row: { kind: "item" as const, item } })),
+      ...mine.map((extra) => ({ at: hhmmToMinutes(extra.time), order: 1, row: { kind: "extra" as const, extra } })),
+    ];
+    return { ...sec, rows: rows.sort((a, b) => a.at - b.at || a.order - b.order).map((r) => r.row) };
+  });
+}
+
 /** Grace period: something planned for 6:00 is still "up next" at 6:20 if it isn't done. */
 export const NEXT_GRACE_MINUTES = 30;
 

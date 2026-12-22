@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  assignPlanSchema, buildPlan, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
+  assignPlanSchema, buildPlan, defaultMealTime, mealSchedule, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
   onTarget, slotKey, SWAP_GROUPS, swapOptions, validSwaps,
 } from "@/lib/domain/nutrition";
 
@@ -112,5 +112,31 @@ describe("nutrition planner", () => {
   it("flags a swap that pushes the day off target", () => {
     const off = NUTRITION_TEMPLATES.flatMap((t) => t.meals.flatMap((m, mi) => m.items.flatMap((_, ii) => swapOptions(t.key, 1400, {}, slotKey(mi, ii))))).filter((o) => !o.onTarget);
     expect(off.length).toBeGreaterThan(0); // some low-calorie swaps can't fit, and clients never see them
+  });
+});
+
+describe("meal times", () => {
+  it("defaults by meal name, with snacks before or after lunch", () => {
+    const meals = [{ name: "Breakfast" }, { name: "Snack" }, { name: "Lunch" }, { name: "Snack" }, { name: "Dinner" }];
+    expect(meals.map((m, i) => defaultMealTime(m.name, i, meals))).toEqual(["07:30", "10:00", "12:00", "15:00", "18:00"]);
+    expect(defaultMealTime("Pre-workout", 3, meals)).toBe("16:30");
+    expect(defaultMealTime("Evening", 5, meals)).toBe("20:00");
+  });
+  it("uses the mentor's times, falls back to defaults, and sorts by time", () => {
+    const built = buildPlan("balanced", 2400);
+    const times = built.meals.map(() => null as string | null);
+    times[built.meals.findIndex((m) => m.name === "Dinner")] = "06:15"; // odd but allowed: shows first
+    times[0] = "bad";
+    const s = mealSchedule({ meals: built.meals, mealTimes: times });
+    expect(s[0]).toMatchObject({ name: "Dinner", time: "06:15", custom: true });
+    expect(s.find((m) => m.index === 0)).toMatchObject({ custom: false, time: defaultMealTime(built.meals[0].name, 0, built.meals) });
+    expect(s.map((m) => m.time)).toEqual([...s.map((m) => m.time)].sort());
+  });
+  it("accepts HH:MM or null meal times, at most eight", () => {
+    const base = { clientId: "00000000-0000-4000-8000-000000000101", templateKey: "balanced", calories: 2000, waterGlasses: 8, notes: null };
+    expect(assignPlanSchema.safeParse({ ...base, mealTimes: ["07:00", null] }).success).toBe(true);
+    expect(assignPlanSchema.parse(base).mealTimes).toEqual([]);
+    expect(assignPlanSchema.safeParse({ ...base, mealTimes: ["7am"] }).success).toBe(false);
+    expect(assignPlanSchema.safeParse({ ...base, mealTimes: Array(9).fill(null) }).success).toBe(false);
   });
 });

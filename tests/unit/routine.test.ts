@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayItem } from "@/lib/domain/accountability";
-import { blockFor, buildTimeline, formatHhmm, isHhmm, nextUp, reminderDue } from "@/lib/domain/routine";
+import { blockFor, buildTimeline, formatHhmm, withExtras, isHhmm, nextUp, reminderDue } from "@/lib/domain/routine";
 import type { Habit } from "@/lib/domain/types";
 
 const habit = (id: string, over: Partial<Habit> = {}): Habit => ({
@@ -81,5 +81,16 @@ describe("commitment reminder job", () => {
     expect(again.previewed).toBe(0);
     expect(again.alreadySent).toBe(first.previewed);
     expect(finished.every((s) => s === "preview")).toBe(true);
+  });
+});
+
+describe("timeline with meals", () => {
+  it("puts meals in the right section, in time order, after a commitment at the same time", () => {
+    const secs = buildTimeline([item(habit("wake", { scheduledTime: "05:30" })), item(habit("work", { scheduledTime: "07:30" })), item(habit("any"))]);
+    const out = withExtras(secs, [{ time: "07:30", name: "Breakfast" }, { time: "12:00", name: "Lunch" }, { time: "06:00", name: "Shake" }]);
+    const morning = out.find((s) => s.key === "morning")!;
+    expect(morning.rows.map((r) => (r.kind === "item" ? r.item.habit.id : r.extra.name))).toEqual(["wake", "Shake", "work", "Breakfast"]);
+    expect(out.find((s) => s.key === "work")!.rows.map((r) => r.kind)).toEqual(["extra"]);
+    expect(out.find((s) => s.key === "anytime")!.rows).toHaveLength(1);
   });
 });

@@ -447,7 +447,40 @@ export interface NutritionPlan {
   /** Swaps the client made themselves, applied on top of the mentor's. */
   clientSwaps: Swaps;
   notes: string | null;
+  /** Mentor-set meal times ("HH:MM") by meal index; null or missing = default for that meal. */
+  mealTimes: (string | null)[];
   updatedAt: string;
+}
+
+/* ------------------------------- meal times ------------------------------- */
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const mealTimesSchema = z.array(z.string().regex(HHMM, "Use a time like 07:30.").nullable()).max(8).default([]);
+
+/** A sensible default time for a meal from its name and place in the day. */
+export function defaultMealTime(name: string, index: number, meals: { name: string }[]): string {
+  const n = name.toLowerCase();
+  if (n.includes("breakfast")) return "07:30";
+  if (n.includes("lunch")) return "12:00";
+  if (n.includes("dinner") || n.includes("supper")) return "18:00";
+  if (n.includes("pre-workout") || n.includes("pre workout")) return "16:30";
+  if (n.includes("evening") || n.includes("late")) return "20:00";
+  const lunch = meals.findIndex((m) => m.name.toLowerCase().includes("lunch"));
+  if (n.includes("snack")) return lunch >= 0 && index < lunch ? "10:00" : "15:00";
+  return ["07:30", "10:00", "12:00", "15:00", "18:00", "20:00", "21:00", "21:30"][Math.min(index, 7)];
+}
+
+export interface ScheduledMeal { index: number; name: string; time: string; meal: PlanMeal; custom: boolean }
+
+/** The plan's meals with their times (mentor's time, else the default), in time order. */
+export function mealSchedule(plan: Pick<NutritionPlan, "meals" | "mealTimes">): ScheduledMeal[] {
+  return plan.meals
+    .map((meal, index) => {
+      const set = plan.mealTimes?.[index];
+      const custom = !!set && HHMM.test(set);
+      return { index, name: meal.name, time: custom ? set! : defaultMealTime(meal.name, index, plan.meals), meal, custom };
+    })
+    .sort((a, b) => a.time.localeCompare(b.time) || a.index - b.index);
 }
 
 export const assignPlanSchema = z.object({
@@ -458,6 +491,7 @@ export const assignPlanSchema = z.object({
   notes: z.string().trim().max(1000).nullable(),
   swaps: z.record(z.string().regex(/^\d{1,2}\.\d{1,2}$/), z.string().max(40)).default({})
     .refine((r) => Object.keys(r).length <= 40, "Too many swaps."),
+  mealTimes: mealTimesSchema,
 });
 export type AssignPlanInput = z.input<typeof assignPlanSchema>;
 
