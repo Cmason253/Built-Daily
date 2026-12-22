@@ -60,3 +60,9 @@ export async function loadClientWorkouts(viewer: Viewer, clientId: string): Prom
     info: Object.fromEntries(exercises.map((e) => [e.id, { instructions: e.instructions, videoUrl: e.videoUrl }])),
   };
 }
+
+/** Link from a workout commitment to today's planned workout: null = plan has nothing today, undefined = no plan. */
+export function todaysWorkoutLink(view: ClientWorkoutsView, href: string): { name: string; exercises: number; href: string } | null | undefined {
+  if (!view.plan) return undefined;
+  return view.todays ? { name: view.todays.name, exercises: view.todays.items.length, href } : null;
+}

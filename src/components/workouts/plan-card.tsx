@@ -88,7 +88,7 @@ function PlanDialog({ clientId, plan, view, trigger }: { clientId: string; plan:
 }
 
 /** Mentor view of a client's workout plan and recent lifts. */
-export function WorkoutPlanCard({ clientId, view }: { clientId: string; view: ClientWorkoutsView }) {
+export function WorkoutPlanCard({ clientId, view, gaps = [] }: { clientId: string; view: ClientWorkoutsView; gaps?: string[] }) {
   const { pending, run } = useAction();
   const plan = view.plan;
   return (
@@ -107,6 +107,11 @@ export function WorkoutPlanCard({ clientId, view }: { clientId: string; view: Cl
         ) : (
           <div>
             <p className="text-sm font-medium">{plan.name}</p>
+            {gaps.length > 0 && (
+              <p className="mb-3 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-xs text-gold" data-testid="plan-gaps">
+                Their routine has a workout on {gaps.join(", ")}, but this plan has nothing those days, so they&apos;ll see no exercises. Add a workout to those days or change the routine.
+              </p>
+            )}
             <p className="text-xs text-muted">From {formatDateKey(plan.startsOn, { month: "short", day: "numeric", year: "numeric" })}{plan.endsOn ? ` to ${formatDateKey(plan.endsOn, { month: "short", day: "numeric", year: "numeric" })}` : ""}</p>
             <ul className="mt-3 space-y-2">
               {WEEK_ORDER.filter((d) => plan.days[d]).map((d) => {

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { weekdayOf, type DateKey } from "./dates";
+import { itemsForDay } from "./accountability";
+import { addDays, weekdayOf, type DateKey } from "./dates";
+import type { Habit, RestDay } from "./types";
 
 /**
  * Workout programming. Pure: no I/O. A mentor builds reusable templates from the exercise library,
@@ -205,4 +207,20 @@ export function formatSet(s: Pick<SetLog, "reps" | "weightLb">): string {
   if (s.reps !== null) return `${s.reps} reps`;
   if (s.weightLb !== null) return `${s.weightLb} lb`;
   return "—";
+}
+
+/**
+ * Weekdays in the next 7 days where the client's routine has a workout commitment but the workout plan
+ * has nothing assigned, so the client would see "work out" with no exercises. Empty without a plan.
+ */
+export function routineWorkoutGaps(plan: WorkoutPlan | null, habits: Habit[], restDays: RestDay[], today: DateKey): string[] {
+  if (!plan) return [];
+  const workouts = habits.filter((h) => h.isWorkout);
+  const gaps: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(today, i);
+    if (!planIsActive(plan, day) || workoutForDay(plan, day)) continue;
+    if (itemsForDay(workouts, new Map(), restDays, day).some((it) => !it.isRestDay)) gaps.push(weekdayOf(day));
+  }
+  return WEEK_ORDER.filter((d) => gaps.includes(d)).map((d) => WEEKDAYS[d]);
 }

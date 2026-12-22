@@ -20,6 +20,7 @@ import { WorkoutPlanCard } from "@/components/workouts/plan-card";
 import { loadBody } from "@/lib/dal/body";
 import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
+import { routineWorkoutGaps } from "@/lib/domain/workouts";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { ASSESSMENT_KINDS } from "@/lib/domain/assessments";
@@ -181,7 +182,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
 
           <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
 
-          <WorkoutPlanCard clientId={clientId} view={workouts} />
+          <WorkoutPlanCard clientId={clientId} view={workouts} gaps={routineWorkoutGaps(workouts.plan, data.habits, data.restDays, workouts.today)} />
 
           <Card data-testid="nutrition-card">
             <CardHeader>

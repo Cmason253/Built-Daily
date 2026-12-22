@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: workout commitments ("Strength training", "20-minute home workout") now show today's planned workout and link straight to its exercises; days with nothing planned say so. Mentors see a warning on the plan card when the routine has workout days the plan doesn't cover.
 - Workouts: animated how-to demo for all 37 starter exercises — a looping figure with a gold arrow for the push/pull direction and 2–3 form cues. Tap the thumbnail on today's workout (clients) in the exercise library or on a client's workout plan card (mentors). Drawn in code: no uploads or storage; still frames for reduced-motion users.
 - Enrollment form: dim example answers in every question so applicants see what a good answer looks like.
 - **Clients swap foods too.** On their Nutrition page clients tap the swap icon on any food and choose from options that keep the day on the mentor's calories and macros (calories within 4%, each macro within 10% or 8 g); options that wouldn't fit are never shown, and the server re-checks. Each option shows the portion it would get. "Undo my swaps" goes back to the mentor's plan. Mentors see what the client swapped on the nutrition page; saving the plan keeps those swaps. Clients can't change calories, macros, template, water goal or notes: a database trigger blocks it (migration 0032).

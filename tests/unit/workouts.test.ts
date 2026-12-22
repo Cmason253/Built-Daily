@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeItem, formatSet, fromTemplate, lastTime, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  describeItem, formatSet, fromTemplate, lastTime, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
   type WorkoutPlan,
 } from "@/lib/domain/workouts";
+import type { Habit } from "@/lib/domain/types";
 
 const A = "00000000-0000-4000-8000-0000000000a1";
 const B = "00000000-0000-4000-8000-0000000000b2";
@@ -80,5 +81,26 @@ describe("validation and formatting", () => {
     expect(describeItem({ sets: 3, reps: "10", restSeconds: 45 })).toBe("3 × 10 · rest 45s");
     expect(formatSet({ reps: 5, weightLb: 225 })).toBe("225 lb × 5");
     expect(formatSet({ reps: 12, weightLb: null })).toBe("12 reps");
+  });
+});
+
+describe("routine vs workout plan", () => {
+  const habit = (over: Partial<Habit> = {}): Habit => ({
+    id: "h1", clientId: "c", title: "20-minute home workout", description: null, pillar: "body", completionType: "checkbox", targetValue: null, targetUnit: null,
+    isWorkout: true, startDate: "2026-12-01", endDate: null, daysOfWeek: [1, 2, 3, 4, 5], oneTimeDate: null, isActive: true, sortOrder: 0, ...over,
+  });
+  const mwf: WorkoutPlan = { ...plan, days: { 1: plan.days[1]!, 3: plan.days[1]!, 5: plan.days[1]! } };
+
+  it("lists routine workout days that have no planned workout", () => {
+    expect(routineWorkoutGaps(mwf, [habit()], [], "2026-12-15")).toEqual(["Tue", "Thu"]);
+  });
+  it("is empty when the plan covers every routine workout day", () => {
+    expect(routineWorkoutGaps(mwf, [habit({ daysOfWeek: [1, 3, 5] })], [], "2026-12-15")).toEqual([]);
+  });
+  it("ignores non-workout commitments, rest days and clients without a plan", () => {
+    expect(routineWorkoutGaps(mwf, [habit({ isWorkout: false })], [], "2026-12-15")).toEqual([]);
+    expect(routineWorkoutGaps(null, [habit()], [], "2026-12-15")).toEqual([]);
+    const rest = [{ id: "r", clientId: "c", date: "2026-12-15", reason: null }] as never;
+    expect(routineWorkoutGaps(mwf, [habit()], rest, "2026-12-15")).toEqual(["Thu"]);
   });
 });

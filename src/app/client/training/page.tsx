@@ -5,7 +5,7 @@ import { CommitmentItem } from "@/components/client/commitment-item";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WorkoutLogger } from "@/components/workouts/workout-logger";
 import { getClientHome } from "@/lib/dal/client";
-import { loadClientWorkouts } from "@/lib/dal/workouts";
+import { loadClientWorkouts, todaysWorkoutLink } from "@/lib/dal/workouts";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { addDays, dateRange, formatDateKey, startOfWeek } from "@/lib/domain/dates";
 import { formatSet } from "@/lib/domain/workouts";
@@ -19,6 +19,7 @@ export default async function TrainingPage() {
   const week = dateRange(startOfWeek(h.today), addDays(startOfWeek(h.today), 6));
   const todays = itemsForDay(workouts, idx, h.data.restDays, h.today);
   const wv = await loadClientWorkouts(h.viewer, h.viewer.id);
+  const workoutLink = todaysWorkoutLink(wv, "#todays-workout");
   // Logged workouts with sets (workout designer) plus simple logs, newest first, no duplicates.
   const logged = new Map(wv.recent.map((w) => [w.id, w]));
   const history = [
@@ -52,15 +53,15 @@ export default async function TrainingPage() {
       </section>
 
       {wv.todays && (
-        <section aria-labelledby="todays-workout">
-          <h2 id="todays-workout" className="display mb-3 text-sm">Today&apos;s workout</h2>
+        <section id="todays-workout" aria-labelledby="todays-workout-title" className="scroll-mt-20">
+          <h2 id="todays-workout-title" className="display mb-3 text-sm">Today&apos;s workout</h2>
           <WorkoutLogger workout={wv.todays} last={wv.last} loggedToday={wv.loggedToday} info={wv.info} />
         </section>
       )}
 
       <section>
         <h2 className="display mb-3 text-sm">{wv.todays ? "Today's commitments" : "Today"}</h2>
-        {todays.length ? <ul className="space-y-2">{todays.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} />)}</ul> : <p className="text-sm text-muted">No training scheduled today — recovery counts.</p>}
+        {todays.length ? <ul className="space-y-2">{todays.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} workout={workoutLink} />)}</ul> : <p className="text-sm text-muted">No training scheduled today — recovery counts.</p>}
       </section>
 
       <section>

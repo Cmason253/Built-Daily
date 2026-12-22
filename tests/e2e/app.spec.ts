@@ -1112,6 +1112,7 @@ test.describe("workout designer", () => {
     await expect(page.getByText("Workout plan saved.")).toBeVisible();
     await expect(page.getByTestId("plan-day").first()).toContainText("2 × 15");
     await expect(page.getByTestId("plan-day").first().getByRole("button", { name: "How to do Goblet squat" })).toBeVisible();
+    await expect(page.getByTestId("plan-gaps")).toHaveCount(0); // planned every day: no routine gaps
 
     const other = await page.context().browser()!.newContext();
     const cp = await other.newPage();
@@ -1124,6 +1125,12 @@ test.describe("workout designer", () => {
     await expect(cp.getByTestId("exercise-cues")).toContainText("Hold the weight at your chest");
     if (process.env.DEMO_SHOT) await cp.screenshot({ path: process.env.DEMO_SHOT });
     await cp.keyboard.press("Escape");
+    // Workout commitments link to today's planned workout instead of a bare "work out".
+    await expect(cp.getByTestId("commitment-no-workout")).toHaveCount(0);
+    if (await cp.getByTestId("commitment-workout").count()) {
+      await expect(cp.getByTestId("commitment-workout").first()).toContainText(name);
+      if (process.env.LINK_SHOT) await cp.getByTestId("commitment").first().screenshot({ path: process.env.LINK_SHOT });
+    }
     await cp.getByLabel("Goblet squat set 1 weight").fill("50");
     await cp.getByLabel("Goblet squat set 1 reps").fill("15");
     await cp.getByLabel("Goblet squat set 2 weight").fill("55");

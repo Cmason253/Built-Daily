@@ -1,5 +1,6 @@
 "use client";
-import { Bell, Check, Moon, RotateCcw } from "lucide-react";
+import { Bell, Check, ChevronRight, Dumbbell, Moon, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,13 @@ import { AdjustCommitment } from "./adjust-commitment";
  * One commitment on the client's day. `showTime` puts the time inside the card (Pillars view; the
  * Timeline view shows it in its own column). `next` highlights the next thing to do.
  */
-export function CommitmentItem({ item, date, next = false, showTime = false, showPillar = true, as: Tag = "li" }: {
+/** Today's planned workout, shown on workout commitments so "work out" leads to the actual exercises. */
+export interface WorkoutLink { name: string; exercises: number; href: string }
+
+export function CommitmentItem({ item, date, next = false, showTime = false, showPillar = true, as: Tag = "li", workout }: {
   item: DayItem; date: string; next?: boolean; showTime?: boolean; showPillar?: boolean; as?: "li" | "div";
+  /** For workout commitments: the planned workout, or null when the plan has nothing today. Omit when there's no plan. */
+  workout?: WorkoutLink | null;
 }) {
   const { habit, completion, isRestDay } = item;
   const done = completion?.status === "completed";
@@ -52,6 +58,17 @@ export function CommitmentItem({ item, date, next = false, showTime = false, sho
               ? `${completion.valueNumeric} ${habit.targetUnit ?? ""} logged`
               : habit.targetValue ? `Target ${habit.targetValue} ${habit.targetUnit ?? ""}` : habit.description ?? ""}
           </p>
+          {habit.isWorkout && !isRestDay && workout && (
+            <Link href={workout.href} data-testid="commitment-workout"
+              className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-md border border-gold/30 bg-gold-soft px-2 py-1 text-xs text-gold hover:border-gold/60">
+              <Dumbbell className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{workout.name} · {workout.exercises} exercise{workout.exercises === 1 ? "" : "s"}</span>
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+            </Link>
+          )}
+          {habit.isWorkout && !isRestDay && workout === null && !done && (
+            <p className="mt-1 text-xs text-subtle" data-testid="commitment-no-workout">No exercises assigned today. Your own session counts, or message your mentor.</p>
+          )}
           {(showPillar || habit.reminderTime) && (
             <p className="mt-1 flex items-center gap-2 text-[0.7rem]">
               {showPillar && <span className="font-medium tracking-wide text-gold/90">{PILLAR_LABELS[habit.pillar]}</span>}

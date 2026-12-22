@@ -7,6 +7,7 @@ import { EveningCheckin } from "@/components/client/evening-checkin";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { getClientHome } from "@/lib/dal/client";
+import { loadClientWorkouts, todaysWorkoutLink } from "@/lib/dal/workouts";
 import { ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
 import { formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
 import { formatHhmm } from "@/lib/domain/routine";
@@ -19,6 +20,7 @@ const PILLAR_LINE: Record<string, string> = { mind: "Discipline & reflection", b
 export default async function ClientHomePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "pillars" ? "pillars" : "timeline";
   const h = await getClientHome();
+  const workoutLink = todaysWorkoutLink(await loadClientWorkouts(h.viewer, h.viewer.id), "/client/training#todays-workout");
   const s = h.summary;
   const now = new Date(h.now);
   const tz = h.data.profile.timezone;
@@ -74,7 +76,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 {sec.items.map((i) => (
                   <li key={i.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
                     <span className={cn("tabular pt-3.5 text-xs", i.habit.id === h.nextUpId ? "text-gold" : "text-muted")}>{i.habit.scheduledTime ? formatHhmm(i.habit.scheduledTime) : "Anytime"}</span>
-                    <CommitmentItem as="div" item={i} date={h.today} next={i.habit.id === h.nextUpId} />
+                    <CommitmentItem as="div" item={i} date={h.today} next={i.habit.id === h.nextUpId} workout={workoutLink} />
                   </li>
                 ))}
               </ol>
@@ -86,7 +88,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 <h3 className="eyebrow !text-gold">{PILLAR_LABELS[g.pillar]}</h3>
                 <p className="text-[0.7rem] text-subtle">{PILLAR_LINE[g.pillar]}</p>
               </div>
-              <ul className="space-y-2">{g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} />)}</ul>
+              <ul className="space-y-2">{g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} workout={workoutLink} />)}</ul>
             </div>
           ))}
       </section>
