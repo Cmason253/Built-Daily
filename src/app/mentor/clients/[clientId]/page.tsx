@@ -194,6 +194,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
                 <>
                   <p>{nutrition.plan.name} · <span className="tabular">{nutrition.plan.calories.toLocaleString()} kcal</span></p>
                   <p className="tabular text-xs text-muted">P {nutrition.plan.targets.protein} g · C {nutrition.plan.targets.carbs} g · F {nutrition.plan.targets.fat} g · {nutrition.plan.waterGlasses} glasses water</p>
+                  <p className="tabular text-xs text-muted" data-testid="meals-followed">Meals checked off: {nutrition.meals.today} of {nutrition.plan.meals.length} today{nutrition.meals.pct !== null ? ` · ${nutrition.meals.pct}% this week` : ""}</p>
                   <p className="tabular text-xs text-muted">Last 7 days: {nutrition.week.logged}/7 check-ins{nutrition.week.avgRating !== null ? ` · ${nutrition.week.avgRating}/5 on plan · protein ${nutrition.week.proteinDays} days` : ""}</p>
                 </>
               ) : <p className="text-muted">No nutrition plan yet. Type a calorie target and pick a template.</p>}

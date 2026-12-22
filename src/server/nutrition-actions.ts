@@ -6,7 +6,7 @@ import { requireClient } from "@/lib/auth/viewer";
 import { getNow } from "@/lib/config/env";
 import { addDays, toDateKey } from "@/lib/domain/dates";
 import {
-  assignPlanSchema, buildPlan, checkinSchema, clientSwapSchema, getTemplate, onTarget, slotRole, SWAP_GROUPS,
+  assignPlanSchema, buildPlan, mealCheckSchema, checkinSchema, clientSwapSchema, getTemplate, onTarget, slotRole, SWAP_GROUPS,
   type AssignPlanInput, type CheckinInput, type ClientSwapInput, type Swaps,
 } from "@/lib/domain/nutrition";
 import { getNutritionStore } from "@/lib/nutrition/store";
@@ -140,5 +140,27 @@ export async function resetMySwaps(): Promise<ActionResult> {
     return { ok: true, message: "Back to your mentor's plan." };
   } catch (e) {
     return failure(e, "nutrition swap");
+  }
+}
+
+/** Client ticks (or unticks) a meal from their plan as eaten today. Optional; not a commitment. */
+export async function setMealEaten(input: { mealIndex: number; done: boolean }): Promise<ActionResult> {
+  try {
+    const v = mealCheckSchema.parse(input);
+    const viewer = await requireClient();
+    const repo = await getRepository();
+    const profile = await repo.getProfile(viewer.id);
+    if (!profile) throw new UserFacingError("Your profile isn't ready yet.");
+    const store = await getNutritionStore();
+    const plan = await store.getPlan(viewer.id);
+    if (!plan || v.mealIndex >= plan.meals.length) throw new UserFacingError("That meal isn't in your plan.");
+    const today = toDateKey(getNow(), profile.timezone);
+    await store.setMealCheck(viewer.id, today, v.mealIndex, v.done);
+    await repo.writeAudit({ actorId: viewer.id, action: v.done ? "nutrition.meal_checked" : "nutrition.meal_unchecked", entityType: "nutrition_meal_checks", entityId: `${today}:${v.mealIndex}`, clientId: viewer.id });
+    revalidatePath("/client");
+    revalidatePath("/client/nutrition");
+    return { ok: true, message: v.done ? `${plan.meals[v.mealIndex].name} checked off.` : "Unchecked." };
+  } catch (e) {
+    return failure(e, "meal check");
   }
 }

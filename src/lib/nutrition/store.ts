@@ -2,7 +2,7 @@ import "server-only";
 import { dataMode, getNow } from "../config/env";
 import { DEMO_IDS } from "../demo/seed";
 import { addDays, toDateKey } from "../domain/dates";
-import { buildPlan, type Allergen, type NutritionCheckin, type NutritionPlan, type PlanMeal } from "../domain/nutrition";
+import { buildPlan, type Allergen, type MealCheck, type NutritionCheckin, type NutritionPlan, type PlanMeal } from "../domain/nutrition";
 import { createSupabaseServerClient } from "../supabase/server";
 
 /**
@@ -20,6 +20,9 @@ export interface NutritionStore {
   saveCheckin(clientId: string, c: NutritionCheckin): Promise<void>;
   /** The client's own swaps plus the re-built meals; targets are untouched. */
   saveClientSwaps(clientId: string, u: Pick<NutritionPlan, "clientSwaps" | "meals" | "allergens">): Promise<void>;
+  /** Meal check-offs on or after `from` (migration 34). */
+  listMealChecks(clientId: string, from: string): Promise<MealCheck[]>;
+  setMealCheck(clientId: string, date: string, mealIndex: number, done: boolean): Promise<void>;
 }
 
 export async function getNutritionStore(): Promise<NutritionStore> {
@@ -28,7 +31,7 @@ export async function getNutritionStore(): Promise<NutritionStore> {
 
 /* ---------------------------------- demo ---------------------------------- */
 
-interface DemoNutrition { plans: Map<string, NutritionPlan>; checkins: Map<string, NutritionCheckin[]> }
+interface DemoNutrition { plans: Map<string, NutritionPlan>; checkins: Map<string, NutritionCheckin[]>; checks: { clientId: string; date: string; mealIndex: number }[] }
 const g = globalThis as unknown as { __bdNutrition?: DemoNutrition };
 
 function seedDemo(): DemoNutrition {
@@ -40,10 +43,11 @@ function seedDemo(): DemoNutrition {
   const today = toDateKey(getNow(), "America/Los_Angeles");
   const ratings = [4, 5, 3, 4, 2, 4];
   const checkins = ratings.map((r, i) => ({ date: addDays(today, -(i + 1)), planRating: r, proteinHit: r >= 4, waterGlasses: 6 + r, produce: r >= 3 }));
-  return { plans: new Map([[plan.clientId, plan]]), checkins: new Map([[DEMO_IDS.marcus, checkins]]) };
+  return { plans: new Map([[plan.clientId, plan]]), checkins: new Map([[DEMO_IDS.marcus, checkins]]), checks: [] };
 }
 function demo(): DemoNutrition {
   g.__bdNutrition ??= seedDemo();
+  g.__bdNutrition.checks ??= [];
   return g.__bdNutrition;
 }
 
@@ -63,6 +67,13 @@ function demoNutritionStore(): NutritionStore {
     async saveCheckin(clientId, c) {
       const list = (d.checkins.get(clientId) ?? []).filter((x) => x.date !== c.date);
       d.checkins.set(clientId, [...list, { ...c }]);
+    },
+    async listMealChecks(clientId, from) {
+      return d.checks.filter((c) => c.clientId === clientId && c.date >= from).map(({ date, mealIndex }) => ({ date, mealIndex }));
+    },
+    async setMealCheck(clientId, date, mealIndex, done) {
+      d.checks = d.checks.filter((c) => !(c.clientId === clientId && c.date === date && c.mealIndex === mealIndex));
+      if (done) d.checks.push({ clientId, date, mealIndex });
     },
   };
 }
@@ -122,6 +133,14 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
       const rows = check(await sb.from("nutrition_checkins").select("checkin_date, plan_rating, protein_hit, water_glasses, produce")
         .eq("client_id", clientId).gte("checkin_date", from).order("checkin_date", { ascending: false }), "list check-ins") ?? [];
       return (rows as CheckinRow[]).map((r) => ({ date: r.checkin_date, planRating: r.plan_rating, proteinHit: r.protein_hit, waterGlasses: r.water_glasses, produce: r.produce }));
+    },
+    async listMealChecks(clientId, from) {
+      const rows = check(await sb.from("nutrition_meal_checks").select("check_date, meal_index").eq("client_id", clientId).gte("check_date", from), "list meal checks") ?? [];
+      return (rows as { check_date: string; meal_index: number }[]).map((r) => ({ date: r.check_date, mealIndex: r.meal_index }));
+    },
+    async setMealCheck(clientId, date, mealIndex, done) {
+      if (done) check(await sb.from("nutrition_meal_checks").upsert({ client_id: clientId, check_date: date, meal_index: mealIndex }, { onConflict: "client_id,check_date,meal_index", ignoreDuplicates: true }), "tick meal");
+      else check(await sb.from("nutrition_meal_checks").delete().eq("client_id", clientId).eq("check_date", date).eq("meal_index", mealIndex), "untick meal");
     },
     async saveCheckin(clientId, c) {
       check(await sb.from("nutrition_checkins").upsert({

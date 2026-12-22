@@ -1,26 +1,42 @@
 "use client";
 
-import { ChevronRight, Utensils } from "lucide-react";
+import { Check, ChevronRight, Utensils } from "lucide-react";
+import { useOptimistic, useTransition } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { ScheduledMeal } from "@/lib/domain/nutrition";
 import { formatHhmm } from "@/lib/domain/routine";
 import { cn } from "@/lib/utils";
+import { setMealEaten } from "@/server/nutrition-actions";
 
 /**
- * A meal from the client's nutrition plan, on the daily timeline. Informational: meals aren't
- * commitments and don't count toward Daily Execution. Tap to see the foods and portions.
+ * A meal from the client's nutrition plan, on the daily timeline. The client can tick it off as eaten;
+ * that's optional and never counts toward Daily Execution. Tap the meal for foods and portions.
  */
-export function TimelineMeal({ meal, showTime = false, className }: { meal: ScheduledMeal; showTime?: boolean; className?: string }) {
+export function TimelineMeal({ meal, done = false, showTime = false, className }: { meal: ScheduledMeal; done?: boolean; showTime?: boolean; className?: string }) {
   const { macro, items } = meal.meal;
+  const [eaten, setEaten] = useOptimistic(done);
+  const [pending, start] = useTransition();
+  const toggle = () => start(async () => {
+    setEaten(!eaten);
+    const r = await setMealEaten({ mealIndex: meal.index, done: !eaten });
+    if (!r.ok) toast.error(r.error);
+    else if (r.message) toast.success(r.message);
+  });
   return (
+    <div data-testid="timeline-meal" data-eaten={eaten || undefined}
+      className={cn("flex w-full items-center gap-3 rounded-xl border border-dashed bg-surface px-4 py-3 transition-colors", eaten ? "border-gold/40" : "border-line-strong hover:border-gold/50", className)}>
+      <button type="button" onClick={toggle} disabled={pending} aria-pressed={eaten}
+        aria-label={eaten ? `Undo ${meal.name}` : `Ate ${meal.name}`}
+        className={cn("grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors cursor-pointer", eaten ? "border-gold bg-gold text-[#0d0d0d]" : "border-dashed border-line-strong text-gold hover:border-gold")}>
+        {eaten ? <Check className="size-4" strokeWidth={3} /> : <Utensils className="size-3" aria-hidden />}
+      </button>
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" data-testid="timeline-meal" aria-label={`${meal.name} at ${formatHhmm(meal.time)}: see foods`}
-          className={cn("flex w-full items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface px-4 py-3 text-left transition-colors hover:border-gold/50", className)}>
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gold-soft text-gold"><Utensils className="size-3.5" aria-hidden /></span>
+        <button type="button" aria-label={`${meal.name} at ${formatHhmm(meal.time)}: see foods`} className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer">
           <span className="min-w-0 flex-1">
-            <span className="block text-sm">{showTime && <span className="tabular mr-1.5 text-muted">{formatHhmm(meal.time)}</span>}{meal.name}</span>
+            <span className={cn("block text-sm", eaten && "text-muted")}>{showTime && <span className="tabular mr-1.5 text-muted">{formatHhmm(meal.time)}</span>}{meal.name}</span>
             <span className="block truncate text-xs text-muted">{items.map((i) => i.name).join(", ")}</span>
             <span className="tabular mt-1 block text-[0.7rem] font-medium tracking-wide text-gold/90">{macro.kcal} kcal · {macro.protein}g protein</span>
           </span>
@@ -42,5 +58,6 @@ export function TimelineMeal({ meal, showTime = false, className }: { meal: Sche
         </Link>
       </DialogContent>
     </Dialog>
+    </div>
   );
 }

@@ -31,6 +31,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
   // Meals from the nutrition plan sit on the timeline; they aren't commitments and don't count toward execution.
   const meals = nv?.plan ? mealSchedule(nv.plan) : [];
   const timeline = withExtras(h.timeline, meals);
+  const eatenToday = new Set(nv?.mealsToday ?? []);
   const s = h.summary;
   const now = new Date(h.now);
   const tz = h.data.profile.timezone;
@@ -86,7 +87,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 {sec.rows.map((r) => r.kind === "extra" ? (
                   <li key={`meal-${r.extra.index}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
                     <span className="tabular pt-3.5 text-xs text-muted">{formatHhmm(r.extra.time)}</span>
-                    <TimelineMeal meal={r.extra} />
+                    <TimelineMeal meal={r.extra} done={eatenToday.has(r.extra.index)} />
                   </li>
                 ) : (
                   <li key={r.item.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
@@ -105,7 +106,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
               </div>
               <ul className="space-y-2">
                 {g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} workout={workoutLink} />)}
-                {g.pillar === "body" && meals.map((m) => <li key={`meal-${m.index}`}><TimelineMeal meal={m} showTime /></li>)}
+                {g.pillar === "body" && meals.map((m) => <li key={`meal-${m.index}`}><TimelineMeal meal={m} done={eatenToday.has(m.index)} showTime /></li>)}
               </ul>
             </div>
           ))}

@@ -1296,6 +1296,32 @@ d("Row Level Security", () => {
       });
     });
 
+    it("meal check-offs: the client ticks their own recent days; their coach reads; others see nothing", async () => {
+      const tick = (client: string, day = "current_date", meal = 0) => [`insert into public.nutrition_meal_checks (client_id, check_date, meal_index) values ($1, ${day}, ${meal})`, [client]] as [string, unknown[]];
+      await as(U.client1, async (q) => {
+        await q(...tick(U.client1));
+        await q(...tick(U.client1, "current_date", 2));
+        expect((await q("select meal_index from public.nutrition_meal_checks where client_id = $1 order by 1", [U.client1])).rows.map((r) => r.meal_index)).toEqual([0, 2]);
+        expect((await q("delete from public.nutrition_meal_checks where client_id = $1 and meal_index = 2 returning meal_index", [U.client1])).rows).toHaveLength(1);
+      });
+      await as(U.client1, async (q) => { await expect(q(...tick(U.client2))).rejects.toThrow(/row-level security/); });
+      await as(U.client1, async (q) => { await expect(q(...tick(U.client1, "current_date - 10"))).rejects.toThrow(/row-level security/); });
+      await as(U.client1, async (q) => { await expect(q(...tick(U.client1, "current_date", 9))).rejects.toThrow(/check constraint/); });
+      await as(U.mentorA, async (q) => {
+        await q("reset role");
+        await q(...tick(U.client1));
+        await q("set local role authenticated");
+        expect((await q("select * from public.nutrition_meal_checks where client_id = $1", [U.client1])).rows).toHaveLength(1);
+        await expect(q(...tick(U.client1, "current_date", 1))).rejects.toThrow(/row-level security/); // coach can't tick for them
+      });
+      await as(U.mentorB, async (q) => {
+        await q("reset role");
+        await q(...tick(U.client1));
+        await q("set local role authenticated");
+        expect((await q("select * from public.nutrition_meal_checks where client_id = $1", [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
     it("rejects calorie targets outside 1,200–5,000", async () => {
       await as(U.mentorA, async (q) => {
         await expect(q("insert into public.nutrition_plans (client_id, template_key, name, calories, protein_g, carbs_g, fat_g, meals) values ($1, 'balanced', 'Too low', 900, 70, 90, 30, '[{}]')", [U.client1])).rejects.toThrow(/check constraint/);

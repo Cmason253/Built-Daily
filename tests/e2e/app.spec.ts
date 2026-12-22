@@ -1488,8 +1488,31 @@ test.describe("nutrition", () => {
     await expect(page.getByRole("button", { name: /Dinner at 5:15 PM/ })).toBeVisible();
     await expect(page.getByTestId("daily-execution")).toBeVisible(); // meals aren't commitments
     if (process.env.MEAL_SHOT) await page.screenshot({ path: process.env.MEAL_SHOT, fullPage: true });
-    await dinner.click();
+    await dinner.getByRole("button", { name: /see foods/ }).click();
     await expect(page.getByTestId("timeline-meal-foods")).toContainText("Salmon, cooked");
+  });
+
+  test("client checks off a meal; it doesn't touch execution and the mentor sees it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client");
+    const execution = await page.getByTestId("daily-execution").textContent();
+    await page.getByRole("button", { name: "Ate Breakfast" }).click();
+    await expect(page.getByText("Breakfast checked off.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Undo Breakfast" })).toHaveAttribute("aria-pressed", "true");
+    expect(await page.getByTestId("daily-execution").textContent()).toBe(execution);
+
+    await page.context().clearCookies();
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101");
+    await expect(page.getByTestId("meals-followed")).toContainText("1 of 4 today");
+
+    await page.context().clearCookies();
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client");
+    await page.getByRole("button", { name: "Undo Breakfast" }).click();
+    await expect(page.getByText("Unchecked.")).toBeVisible();
   });
 
   test("client nutrition page and workouts/nutrition tabs on a phone @mobile", async ({ page }) => {

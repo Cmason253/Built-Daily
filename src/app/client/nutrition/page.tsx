@@ -39,7 +39,7 @@ export default async function ClientNutritionPage() {
   return (
     <div className="space-y-6 animate-fade-up">
       {header}
-      <NutritionCheckinCard today={nv.todays} yesterday={yesterday} proteinTarget={nv.plan?.targets.protein ?? null} waterGoal={nv.plan?.waterGlasses ?? 8} />
+      <NutritionCheckinCard today={nv.todays} yesterday={yesterday} proteinTarget={nv.plan?.targets.protein ?? null} waterGoal={nv.plan?.waterGlasses ?? 8} meals={nv.plan ? { ticked: nv.meals.today, total: nv.plan.meals.length } : undefined} />
       <NutritionWeek view={nv} />
       {nv.plan ? (
         <section className="space-y-4" aria-label="Your meal plan">

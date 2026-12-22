@@ -547,3 +547,26 @@ export const clientSwapSchema = z.object({
   food: z.string().max(40),
 });
 export type ClientSwapInput = z.input<typeof clientSwapSchema>;
+
+/* ------------------------------ meal check-offs ----------------------------- */
+
+export interface MealCheck { date: string; mealIndex: number }
+
+export const mealCheckSchema = z.object({ mealIndex: z.number().int().min(0).max(7), done: z.boolean() });
+
+/** Meals ticked per day over `dates`, against the plan's meal count. Optional data: no streaks, no judgement. */
+export function mealStats(checks: MealCheck[], dates: string[], mealCount: number, today: string) {
+  const perDay = dates.map((d) => new Set(checks.filter((c) => c.date === d && c.mealIndex < mealCount).map((c) => c.mealIndex)).size);
+  const done = perDay.reduce((a, b) => a + b, 0);
+  const possible = mealCount * dates.length;
+  return {
+    today: new Set(checks.filter((c) => c.date === today && c.mealIndex < mealCount).map((c) => c.mealIndex)).size,
+    done, possible, pct: possible ? Math.round((done / possible) * 100) : null,
+  };
+}
+
+/** A suggested 1–5 plan rating from how many meals were ticked, or null when none were. */
+export function suggestedPlanRating(ticked: number, mealCount: number): number | null {
+  if (!ticked || !mealCount) return null;
+  return Math.max(1, Math.min(5, Math.round(1 + (4 * ticked) / mealCount)));
+}

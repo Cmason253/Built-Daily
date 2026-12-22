@@ -2,7 +2,7 @@ import "server-only";
 import type { Viewer } from "../auth/viewer";
 import { getNow } from "../config/env";
 import { addDays, dateRange, toDateKey } from "../domain/dates";
-import { nutritionStats, type NutritionCheckin, type NutritionPlan, type NutritionStats } from "../domain/nutrition";
+import { mealStats, nutritionStats, type NutritionCheckin, type NutritionPlan, type NutritionStats } from "../domain/nutrition";
 import { getNutritionStore } from "../nutrition/store";
 import { getRepository } from "../repo";
 import { AccessDeniedError, canCoachClient, canViewClient } from "./access";
@@ -17,6 +17,10 @@ export interface ClientNutritionView {
   week: NutritionStats;
   /** The 7 days ending today, oldest first. */
   weekDates: string[];
+  /** Meal indexes ticked today. */
+  mealsToday: number[];
+  /** Meals ticked: today, and over the last 7 days. */
+  meals: ReturnType<typeof mealStats>;
 }
 
 /** The client themself or their coach; anyone else gets "not found". */
@@ -28,12 +32,14 @@ export async function loadClientNutrition(viewer: Viewer, clientId: string): Pro
   const isCoach = viewer.id !== clientId && (await canCoachClient(viewer, clientId, repo));
   const today = toDateKey(getNow(), profile.timezone);
   const store = await getNutritionStore();
-  const [plan, recent] = await Promise.all([store.getPlan(clientId), store.listCheckins(clientId, addDays(today, -13))]);
+  const [plan, recent, checks] = await Promise.all([store.getPlan(clientId), store.listCheckins(clientId, addDays(today, -13)), store.listMealChecks(clientId, addDays(today, -6))]);
   const weekDates = dateRange(addDays(today, -6), today);
   return {
     isCoach, today, plan, recent,
     todays: recent.find((c) => c.date === today) ?? null,
     week: nutritionStats(recent, weekDates, plan?.waterGlasses ?? 8),
     weekDates,
+    mealsToday: checks.filter((c) => c.date === today).map((c) => c.mealIndex),
+    meals: mealStats(checks, weekDates, plan?.meals.length ?? 0, today),
   };
 }

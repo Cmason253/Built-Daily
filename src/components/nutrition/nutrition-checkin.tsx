@@ -5,19 +5,26 @@ import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PLAN_RATING_LABELS, type NutritionCheckin } from "@/lib/domain/nutrition";
+import { PLAN_RATING_LABELS, suggestedPlanRating, type NutritionCheckin } from "@/lib/domain/nutrition";
 import { cn } from "@/lib/utils";
 import { saveNutritionCheckin, setNutritionEnabled } from "@/server/nutrition-actions";
 
 /** The 15-second daily nutrition check-in. Editable for today and yesterday. */
-export function NutritionCheckinCard({ today, yesterday, proteinTarget, waterGoal }: {
+export function NutritionCheckinCard({ today, yesterday, proteinTarget, waterGoal, meals }: {
   today: NutritionCheckin | null; yesterday: NutritionCheckin | null; proteinTarget: number | null; waterGoal: number;
+  /** Meals ticked off today, to pre-fill today's rating when there's no check-in yet. */
+  meals?: { ticked: number; total: number };
 }) {
+  const suggested = meals ? suggestedPlanRating(meals.ticked, meals.total) : null;
+  const toForm = (c: NutritionCheckin | null, isToday = true) => {
+    const f = baseForm(c);
+    return !c && isToday && suggested ? { ...f, planRating: suggested } : f;
+  };
   const [day, setDay] = useState<"today" | "yesterday">("today");
   const saved = day === "today" ? today : yesterday;
   const [form, setForm] = useState(() => toForm(today));
   const { pending, run } = useAction();
-  const switchDay = (d: "today" | "yesterday") => { setDay(d); setForm(toForm(d === "today" ? today : yesterday)); };
+  const switchDay = (d: "today" | "yesterday") => { setDay(d); setForm(toForm(d === "today" ? today : yesterday, d === "today")); };
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
@@ -33,6 +40,7 @@ export function NutritionCheckinCard({ today, yesterday, proteinTarget, waterGoa
       </div>
       {saved && <p className="mt-1 flex items-center gap-1 text-xs text-gold"><Check className="size-3.5" /> Checked in. Change anything and save again.</p>}
 
+      {!saved && day === "today" && meals && meals.ticked > 0 && <p className="mt-1 text-xs text-muted" data-testid="meals-prefill">You checked off {meals.ticked} of {meals.total} meals today, so we filled in your rating. Change it if it&apos;s off.</p>}
       <fieldset className="mt-4">
         <legend className="text-sm">How closely did you follow your plan?</legend>
         <div className="mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Plan rating">
@@ -73,7 +81,7 @@ export function NutritionCheckinCard({ today, yesterday, proteinTarget, waterGoa
   );
 }
 
-function toForm(c: NutritionCheckin | null) {
+function baseForm(c: NutritionCheckin | null) {
   return { planRating: c?.planRating ?? 0, proteinHit: c?.proteinHit ?? false, produce: c?.produce ?? false, waterGlasses: c?.waterGlasses ?? 0 };
 }
 

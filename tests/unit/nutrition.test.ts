@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  assignPlanSchema, buildPlan, defaultMealTime, mealSchedule, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
+  assignPlanSchema, buildPlan, defaultMealTime, mealSchedule, mealCheckSchema, mealStats, suggestedPlanRating, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
   onTarget, slotKey, SWAP_GROUPS, swapOptions, validSwaps,
 } from "@/lib/domain/nutrition";
 
@@ -138,5 +138,23 @@ describe("meal times", () => {
     expect(assignPlanSchema.parse(base).mealTimes).toEqual([]);
     expect(assignPlanSchema.safeParse({ ...base, mealTimes: ["7am"] }).success).toBe(false);
     expect(assignPlanSchema.safeParse({ ...base, mealTimes: Array(9).fill(null) }).success).toBe(false);
+  });
+});
+
+describe("meal check-offs", () => {
+  it("counts ticked meals today and across the week, ignoring meals no longer in the plan", () => {
+    const dates = ["2026-12-20", "2026-12-21", "2026-12-22"];
+    const checks = [{ date: "2026-12-22", mealIndex: 0 }, { date: "2026-12-22", mealIndex: 1 }, { date: "2026-12-21", mealIndex: 3 }, { date: "2026-12-21", mealIndex: 5 }];
+    expect(mealStats(checks, dates, 4, "2026-12-22")).toEqual({ today: 2, done: 3, possible: 12, pct: 25 });
+    expect(mealStats([], dates, 0, "2026-12-22").pct).toBeNull();
+  });
+  it("suggests a rating from meals ticked, or nothing when none were", () => {
+    expect(suggestedPlanRating(0, 4)).toBeNull();
+    expect(suggestedPlanRating(4, 4)).toBe(5);
+    expect(suggestedPlanRating(2, 4)).toBe(3);
+    expect(suggestedPlanRating(1, 5)).toBe(2);
+  });
+  it("only accepts a meal index from 0 to 7", () => {
+    expect(mealCheckSchema.safeParse({ mealIndex: 8, done: true }).success).toBe(false);
   });
 });
