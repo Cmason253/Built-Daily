@@ -1111,6 +1111,7 @@ test.describe("workout designer", () => {
     await page.getByRole("button", { name: "Save plan" }).click();
     await expect(page.getByText("Workout plan saved.")).toBeVisible();
     await expect(page.getByTestId("plan-day").first()).toContainText("2 × 15");
+    await expect(page.getByTestId("plan-day").first().getByRole("button", { name: "How to do Goblet squat" })).toBeVisible();
 
     const other = await page.context().browser()!.newContext();
     const cp = await other.newPage();

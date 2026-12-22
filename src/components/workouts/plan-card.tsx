@@ -12,6 +12,7 @@ import { formatDateKey } from "@/lib/domain/dates";
 import { describeItem, formatSet, fromTemplate, WEEK_ORDER, WEEKDAYS, type PlannedWorkout, type WorkoutPlan } from "@/lib/domain/workouts";
 import type { ClientWorkoutsView } from "@/lib/dal/workouts";
 import { removeWorkoutPlan, saveWorkoutPlan } from "@/server/workout-actions";
+import { ExerciseHowTo } from "./exercise-demo";
 import { ItemsEditor } from "./items-editor";
 
 type Days = Partial<Record<number, PlannedWorkout>>;
@@ -114,7 +115,7 @@ export function WorkoutPlanCard({ clientId, view }: { clientId: string; view: Cl
                   <li key={d} className="rounded-xl border border-line bg-surface p-3" data-testid="plan-day">
                     <p className="text-sm"><span className="mr-2 text-xs font-medium text-gold">{WEEKDAYS[d]}</span>{w.name}</p>
                     <ul className="mt-1.5 space-y-0.5">
-                      {w.items.map((i, n) => <li key={n} className="flex justify-between gap-3 text-xs"><span className="min-w-0 truncate text-muted">{i.name}</span><span className="shrink-0 text-subtle tabular">{describeItem(i)}</span></li>)}
+                      {w.items.map((i, n) => <li key={n} className="flex items-center justify-between gap-3 text-xs"><span className="flex min-w-0 items-center gap-2"><ExerciseHowTo name={i.name} instructions={view.info[i.exerciseId]?.instructions} videoUrl={view.info[i.exerciseId]?.videoUrl} size="sm" /><span className="min-w-0 truncate text-muted">{i.name}</span></span><span className="shrink-0 text-subtle tabular">{describeItem(i)}</span></li>)}
                     </ul>
                   </li>
                 );
