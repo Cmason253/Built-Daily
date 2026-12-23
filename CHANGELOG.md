@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Nutrition: clients can move a meal's time on their own timeline (tap the meal, pick a time) and reset it to the plan's time. The mentor's times stay the plan; the client profile and nutrition builder show what the client moved. Mentor re-saves keep the client's times unless the meals change. Migration 35 adds `nutrition_plans.client_meal_times`.
 - Nutrition: clients can check off meals on their timeline (optional; never counts toward Daily Execution). The mentor's client profile shows meals checked today and this week, and the client's nutrition check-in pre-fills its rating from meals checked. Migration 34 adds `nutrition_meal_checks`.
 - Nutrition: meals from the client's nutrition plan show on their daily timeline (and under Body in Pillars) at set times, with foods, calories and protein; tap for portions. Mentors set meal times in the nutrition builder (blank = default by meal name). Meals aren't commitments and don't count toward Daily Execution. Migration 33 adds `nutrition_plans.meal_times`; until it's applied, defaults are used and custom times aren't saved.
 - Workouts: "Assign workout" on the client profile's Workout plan card: pick a workout and the days (today pre-selected), and it goes straight onto their Today list. Creates the plan if there isn't one; other days stay as they were.

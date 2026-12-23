@@ -20,6 +20,8 @@ import { WorkoutPlanCard } from "@/components/workouts/plan-card";
 import { loadBody } from "@/lib/dal/body";
 import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
+import { mealSchedule } from "@/lib/domain/nutrition";
+import { formatHhmm } from "@/lib/domain/routine";
 import { routineWorkoutGaps } from "@/lib/domain/workouts";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
@@ -194,6 +196,9 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
                 <>
                   <p>{nutrition.plan.name} · <span className="tabular">{nutrition.plan.calories.toLocaleString()} kcal</span></p>
                   <p className="tabular text-xs text-muted">P {nutrition.plan.targets.protein} g · C {nutrition.plan.targets.carbs} g · F {nutrition.plan.targets.fat} g · {nutrition.plan.waterGlasses} glasses water</p>
+                  {mealSchedule(nutrition.plan).filter((m) => m.moved).length > 0 && (
+                    <p className="text-xs text-gold" data-testid="meals-moved">Moved by {firstName}: {mealSchedule(nutrition.plan).filter((m) => m.moved).map((m) => `${m.name} to ${formatHhmm(m.time)}`).join(", ")}</p>
+                  )}
                   <p className="tabular text-xs text-muted" data-testid="meals-followed">Meals checked off: {nutrition.meals.today} of {nutrition.plan.meals.length} today{nutrition.meals.pct !== null ? ` · ${nutrition.meals.pct}% this week` : ""}</p>
                   <p className="tabular text-xs text-muted">Last 7 days: {nutrition.week.logged}/7 check-ins{nutrition.week.avgRating !== null ? ` · ${nutrition.week.avgRating}/5 on plan · protein ${nutrition.week.proteinDays} days` : ""}</p>
                 </>

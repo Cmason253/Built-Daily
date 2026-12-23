@@ -7,7 +7,7 @@ import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { buildPlan, CALORIE_MAX, CALORIE_MIN, defaultMealTime, effectiveSwaps, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
+import { buildPlan, CALORIE_MAX, CALORIE_MIN, defaultMealTime, effectiveSwaps, mealSchedule, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
 import { cn } from "@/lib/utils";
 import { assignNutritionPlan, removeNutritionPlan } from "@/server/nutrition-actions";
 import { AllergenNote, MacroSummary, MealPlanList } from "./meal-plan";
@@ -40,6 +40,10 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const sameSwaps = (a: Swaps, b: Swaps) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const waterN = Math.min(20, Math.max(4, Math.round(Number(water) || 8)));
   const mealTimes = (preview?.meals ?? []).map((_, i) => times[i] || null);
+  // Times the client moved meals to (only shown while the meals are the same ones).
+  const moved = plan && preview && templateKey === plan.templateKey
+    ? mealSchedule(plan).reduce<(string | null)[]>((acc, m) => { acc[m.index] = m.moved ? m.time : null; return acc; }, [])
+    : [];
   const sameTimes = !!plan && mealTimes.every((t, i) => (plan.mealTimes[i] ?? null) === t);
   const unchanged = sameTimes && !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps);
 
@@ -102,7 +106,7 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
             <p className="mt-0.5 text-xs text-muted">Meals show on {firstName}&apos;s daily timeline at these times. Leave blank for the default.</p>
             <ul className="mt-3 space-y-2">
               {preview.meals.map((m, i) => (
-                <li key={i} className="flex items-center justify-between gap-3">
+                <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <Label htmlFor={`meal-time-${i}`} className="text-sm">{m.name}</Label>
                   <div className="flex items-center gap-2">
                     <Input id={`meal-time-${i}`} type="time" step={300} value={times[i] ?? ""} aria-label={`${m.name} time`}
@@ -110,6 +114,7 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
                     {!times[i] && <span className="w-20 text-xs text-subtle">{formatHhmm(defaultMealTime(m.name, i, preview.meals))}</span>}
                     {times[i] && <button type="button" className="w-20 text-left text-xs text-muted hover:text-fg" onClick={() => setTimes((cur) => { const next = [...cur]; next[i] = ""; return next; })}>Use default</button>}
                   </div>
+                  {moved[i] && <p className="basis-full text-right text-xs text-gold" data-testid="client-moved-meal">{firstName} eats this at {formatHhmm(moved[i]!)}</p>}
                 </li>
               ))}
             </ul>

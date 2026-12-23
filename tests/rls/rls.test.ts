@@ -1296,6 +1296,26 @@ d("Row Level Security", () => {
       });
     });
 
+    it("clients move their own meal times but not the mentor's", async () => {
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client1]);
+        const r = await q(`update public.nutrition_plans set client_meal_times = '[null, "13:30"]' where client_id = $1 returning client_meal_times`, [U.client1]);
+        expect(r.rows[0].client_meal_times).toEqual([null, "13:30"]);
+        await expect(q(`update public.nutrition_plans set meal_times = '["06:00"]' where client_id = $1`, [U.client1])).rejects.toThrow(/Only the mentor/);
+      });
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client1]);
+        await expect(q(`update public.nutrition_plans set client_meal_times = '{}' where client_id = $1`, [U.client1])).rejects.toThrow(/check constraint/);
+      });
+      await as(U.mentorA, async (q) => {
+        await q(...plan(U.client1));
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client2]);
+        expect((await q(`update public.nutrition_plans set client_meal_times = '["05:00"]' where client_id = $1 returning 1`, [U.client1])).rows).toHaveLength(0);
+      });
+    });
+
     it("meal check-offs: the client ticks their own recent days; their coach reads; others see nothing", async () => {
       const tick = (client: string, day = "current_date", meal = 0) => [`insert into public.nutrition_meal_checks (client_id, check_date, meal_index) values ($1, ${day}, ${meal})`, [client]] as [string, unknown[]];
       await as(U.client1, async (q) => {

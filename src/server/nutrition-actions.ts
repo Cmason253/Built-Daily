@@ -6,7 +6,7 @@ import { requireClient } from "@/lib/auth/viewer";
 import { getNow } from "@/lib/config/env";
 import { addDays, toDateKey } from "@/lib/domain/dates";
 import {
-  assignPlanSchema, buildPlan, mealCheckSchema, checkinSchema, clientSwapSchema, getTemplate, onTarget, slotRole, SWAP_GROUPS,
+  assignPlanSchema, buildPlan, clientMealTimeSchema, keepClientMealTimes, mealCheckSchema, checkinSchema, clientSwapSchema, getTemplate, onTarget, slotRole, SWAP_GROUPS,
   type AssignPlanInput, type CheckinInput, type ClientSwapInput, type Swaps,
 } from "@/lib/domain/nutrition";
 import { getNutritionStore } from "@/lib/nutrition/store";
@@ -32,10 +32,14 @@ export async function assignNutritionPlan(input: AssignPlanInput): Promise<Actio
     const v = assignPlanSchema.parse(input);
     const { viewer, repo } = await coachGuard(v.clientId);
     const built = buildPlan(v.templateKey, v.calories, v.swaps);
-    await (await getNutritionStore()).savePlan(viewer.id, {
+    const store = await getNutritionStore();
+    const prev = await store.getPlan(v.clientId);
+    await store.savePlan(viewer.id, {
       clientId: v.clientId, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
       waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: v.notes || null,
       mealTimes: built.meals.map((_, i) => v.mealTimes[i] ?? null),
+      // The client's own meal times survive a re-save unless the meals themselves changed.
+      clientMealTimes: keepClientMealTimes(prev, built.meals),
     });
     await repo.writeAudit({ actorId: viewer.id, action: "nutrition.plan_assigned", entityType: "nutrition_plans", entityId: v.clientId, clientId: v.clientId });
     notifyPlanUpdated(v.clientId, viewer.profile.fullName, "nutrition plan");
@@ -162,5 +166,25 @@ export async function setMealEaten(input: { mealIndex: number; done: boolean }):
     return { ok: true, message: v.done ? `${plan.meals[v.mealIndex].name} checked off.` : "Unchecked." };
   } catch (e) {
     return failure(e, "meal check");
+  }
+}
+
+/** Client moves a meal on their own timeline, or puts it back to the plan's time (time = null). */
+export async function setMyMealTime(input: { mealIndex: number; time: string | null }): Promise<ActionResult> {
+  try {
+    const v = clientMealTimeSchema.parse(input);
+    const viewer = await requireClient();
+    const store = await getNutritionStore();
+    const plan = await store.getPlan(viewer.id);
+    if (!plan || v.mealIndex >= plan.meals.length) throw new UserFacingError("That meal isn't in your plan.");
+    const times = plan.meals.map((_, i) => (i === v.mealIndex ? v.time : plan.clientMealTimes?.[i] ?? null));
+    await store.saveClientMealTimes(viewer.id, times);
+    const repo = await getRepository();
+    await repo.writeAudit({ actorId: viewer.id, action: "nutrition.meal_time_moved", entityType: "nutrition_plans", entityId: viewer.id, clientId: viewer.id });
+    refresh(viewer.id);
+    const name = plan.meals[v.mealIndex].name;
+    return { ok: true, message: v.time ? `${name} moved.` : `${name} is back to your plan's time.` };
+  } catch (e) {
+    return failure(e, "meal time");
   }
 }

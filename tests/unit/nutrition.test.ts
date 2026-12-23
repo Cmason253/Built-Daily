@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  assignPlanSchema, buildPlan, defaultMealTime, mealSchedule, mealCheckSchema, mealStats, suggestedPlanRating, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
+  assignPlanSchema, buildPlan, defaultMealTime, mealSchedule, clientMealTimeSchema, keepClientMealTimes, mealCheckSchema, mealStats, suggestedPlanRating, CALORIE_MAX, CALORIE_MIN, FOODS, formatPortion, getTemplate, macroTargets, NUTRITION_TEMPLATES, nutritionStats,
   onTarget, slotKey, SWAP_GROUPS, swapOptions, validSwaps,
 } from "@/lib/domain/nutrition";
 
@@ -156,5 +156,33 @@ describe("meal check-offs", () => {
   });
   it("only accepts a meal index from 0 to 7", () => {
     expect(mealCheckSchema.safeParse({ mealIndex: 8, done: true }).success).toBe(false);
+  });
+});
+
+describe("client meal times", () => {
+  const built = buildPlan("balanced", 2400);
+  const lunch = built.meals.findIndex((m) => m.name === "Lunch");
+  it("uses the client's time over the plan's, and says it moved", () => {
+    const clientMealTimes: (string | null)[] = [];
+    clientMealTimes[lunch] = "13:30";
+    const s = mealSchedule({ meals: built.meals, mealTimes: [], clientMealTimes });
+    const l = s.find((m) => m.index === lunch)!;
+    expect(l).toMatchObject({ time: "13:30", planTime: "12:00", moved: true });
+    expect(s.filter((m) => m.moved)).toHaveLength(1);
+  });
+  it("isn't 'moved' when the client's time matches the plan, or is invalid", () => {
+    const t: (string | null)[] = [];
+    t[lunch] = "12:00"; t[0] = "noon";
+    expect(mealSchedule({ meals: built.meals, mealTimes: [], clientMealTimes: t }).some((m) => m.moved)).toBe(false);
+  });
+  it("keeps the client's times on a re-save only while the meals are the same", () => {
+    const prev = { meals: built.meals, clientMealTimes: [null, "13:30"] };
+    expect(keepClientMealTimes(prev, built.meals).slice(0, 2)).toEqual([null, "13:30"]);
+    expect(keepClientMealTimes(prev, buildPlan("busy-day", 1800).meals.slice(0, 2))).toEqual([]);
+    expect(keepClientMealTimes(null, built.meals)).toEqual([]);
+  });
+  it("accepts a time or null to reset", () => {
+    expect(clientMealTimeSchema.safeParse({ mealIndex: 1, time: null }).success).toBe(true);
+    expect(clientMealTimeSchema.safeParse({ mealIndex: 1, time: "1:30pm" }).success).toBe(false);
   });
 });

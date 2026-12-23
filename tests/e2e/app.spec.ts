@@ -1492,6 +1492,37 @@ test.describe("nutrition", () => {
     await expect(page.getByTestId("timeline-meal-foods")).toContainText("Salmon, cooked");
   });
 
+  test("client moves a meal time; mentor sees it; client resets it", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo state");
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client");
+    await page.getByRole("button", { name: /Lunch at .*: see foods/ }).click();
+    await expect(async () => {
+      await page.getByLabel("My time for Lunch").fill("");
+      await page.getByLabel("My time for Lunch").fill("13:30");
+      await expect(page.getByRole("button", { name: "Save time" })).toBeEnabled({ timeout: 1000 });
+    }).toPass();
+    await page.getByRole("button", { name: "Save time" }).click();
+    await expect(page.getByText("Lunch moved.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lunch at 1:30 PM: see foods" })).toBeVisible();
+    await expect(page.getByTestId("timeline-meal").filter({ hasText: "Lunch" }).getByTestId("meal-moved")).toBeVisible();
+
+    await page.context().clearCookies();
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101");
+    await expect(page.getByTestId("meals-moved")).toContainText("Lunch to 1:30 PM");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101/nutrition");
+    await expect(page.getByTestId("client-moved-meal")).toContainText("Marcus eats this at 1:30 PM");
+
+    await page.context().clearCookies();
+    await signIn(page, "Marcus Reed");
+    await page.goto("/client");
+    await page.getByRole("button", { name: "Lunch at 1:30 PM: see foods" }).click();
+    await page.getByRole("button", { name: /Reset to 12:00 PM/ }).click();
+    await expect(page.getByText("Lunch is back to your plan's time.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Lunch at 12:00 PM: see foods" })).toBeVisible();
+  });
+
   test("client checks off a meal; it doesn't touch execution and the mentor sees it", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo state");
     await signIn(page, "Marcus Reed");

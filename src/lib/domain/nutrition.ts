@@ -449,6 +449,8 @@ export interface NutritionPlan {
   notes: string | null;
   /** Mentor-set meal times ("HH:MM") by meal index; null or missing = default for that meal. */
   mealTimes: (string | null)[];
+  /** Times the client moved meals to on their own timeline; null or missing = the plan's time. */
+  clientMealTimes: (string | null)[];
   updatedAt: string;
 }
 
@@ -470,17 +472,45 @@ export function defaultMealTime(name: string, index: number, meals: { name: stri
   return ["07:30", "10:00", "12:00", "15:00", "18:00", "20:00", "21:00", "21:30"][Math.min(index, 7)];
 }
 
-export interface ScheduledMeal { index: number; name: string; time: string; meal: PlanMeal; custom: boolean }
+export interface ScheduledMeal {
+  index: number; name: string;
+  /** When the meal shows: the client's time if they moved it, else the plan's. */
+  time: string;
+  /** The plan's time: the mentor's, else the default. */
+  planTime: string;
+  meal: PlanMeal;
+  /** The mentor set this meal's time. */
+  custom: boolean;
+  /** The client moved this meal to a different time. */
+  moved: boolean;
+}
 
-/** The plan's meals with their times (mentor's time, else the default), in time order. */
-export function mealSchedule(plan: Pick<NutritionPlan, "meals" | "mealTimes">): ScheduledMeal[] {
+const validTime = (t: string | null | undefined): t is string => !!t && HHMM.test(t);
+
+/** The plan's meals with their times (client's time, else mentor's, else the default), in time order. */
+export function mealSchedule(plan: Pick<NutritionPlan, "meals" | "mealTimes"> & { clientMealTimes?: (string | null)[] }): ScheduledMeal[] {
   return plan.meals
     .map((meal, index) => {
       const set = plan.mealTimes?.[index];
-      const custom = !!set && HHMM.test(set);
-      return { index, name: meal.name, time: custom ? set! : defaultMealTime(meal.name, index, plan.meals), meal, custom };
+      const custom = validTime(set);
+      const planTime = custom ? set : defaultMealTime(meal.name, index, plan.meals);
+      const mine = plan.clientMealTimes?.[index];
+      const moved = validTime(mine) && mine !== planTime;
+      return { index, name: meal.name, time: moved ? mine! : planTime, planTime, meal, custom, moved };
     })
     .sort((a, b) => a.time.localeCompare(b.time) || a.index - b.index);
+}
+
+export const clientMealTimeSchema = z.object({
+  mealIndex: z.number().int().min(0).max(7),
+  /** null = back to the plan's time. */
+  time: z.string().regex(HHMM, "Use a time like 07:30.").nullable(),
+});
+
+/** Client meal times to keep when the mentor re-saves a plan: only if the meals are the same ones. */
+export function keepClientMealTimes(prev: Pick<NutritionPlan, "meals" | "clientMealTimes"> | null, meals: { name: string }[]): (string | null)[] {
+  if (!prev || prev.meals.length !== meals.length || prev.meals.some((m, i) => m.name !== meals[i].name)) return [];
+  return meals.map((_, i) => prev.clientMealTimes?.[i] ?? null);
 }
 
 export const assignPlanSchema = z.object({

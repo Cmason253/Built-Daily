@@ -39,6 +39,7 @@ Never edit an applied migration; add a new one.
 | `…0032_nutrition_client_swaps` | `nutrition_plans.client_swaps` (the client's own swaps, kept apart from the mentor's) and a client update policy on their own plan, with a trigger that lets a client change only `client_swaps`, `meals` and `allergens` — never calories, macros, template, water goal, notes or the mentor's swaps |
 | `…0033_nutrition_meal_times` | `nutrition_plans.meal_times` (jsonb array, one `HH:MM` or null per meal; null = default for that meal) so meals show on the client's daily timeline. The client-update guard now also blocks clients changing meal times. Additive |
 | `…0034_nutrition_meal_checks` | `nutrition_meal_checks` (client, date, meal index): a client ticks a plan meal as eaten. Optional, not a commitment, no free text. Written and removed by the client for recent days only; read by the client and their coach |
+| `…0035_nutrition_client_meal_times` | `nutrition_plans.client_meal_times` (jsonb array, ≤ 8): times the client moved meals to on their own timeline. The client may write it on their own plan row; the guard trigger still blocks every mentor-owned column, `meal_times` included |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 
