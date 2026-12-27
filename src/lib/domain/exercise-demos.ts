@@ -196,6 +196,12 @@ export const LOOP_SECONDS = { hold: 3.6, cycle: 1.6, static: 1 } as const;
 /* ---------------------------------- demos --------------------------------- */
 
 const STAND: Pose["a"] = { torso: 90, thigh: -90, shin: -90 };
+/** Seated on a machine: hips on the seat, thighs forward, feet flat. */
+const SEAT: Pose["a"] = { torso: 94, thigh: 2, shin: -90 };
+const SEAT_PROPS: Prop[] = [{ kind: "box", x: 66, y: 0, w: 40, h: 40 }, { kind: "line", from: [78, 40], to: [72, 132] }];
+/** Facing the viewer (for side-to-side moves like lateral raises): near limbs go left, far limbs right. */
+const FRONT: Pose["a"] = { torso: 90, neck: 90, thigh: -97, shin: -91, foot: 190, thigh2: -83, shin2: -89, foot2: -10 };
+const FRAME: Prop[] = [{ kind: "line", from: [40, 0], to: [40, 192] }, { kind: "line", from: [160, 0], to: [160, 192] }, { kind: "line", from: [40, 192], to: [160, 192] }];
 const rel = (j: Joint, d: Vec): Target => ({ rel: j, d });
 const on = (j: Joint, d: Vec = [0, 0]): Target => rel(j, d);
 
@@ -457,12 +463,155 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     arrow: { on: on("elbow"), toward: "end", offset: [18, 0] },
     cues: ["On hands and knees, hand behind your head", "Rotate your elbow up toward the ceiling", "Move from your upper back, hips stay still"],
   },
+
+  /* ---- machines, cables and accessories ---- */
+  "quad extension": {
+    start: { anchor: "hip", at: [90, 47], a: { torso: 100, thigh: 2, shin: -100, foot: -10 }, arm: { to: rel("hip", [10, 2]) }, arm2: { to: rel("hip", [10, 2]) } },
+    end: { anchor: "hip", at: [90, 47], a: { torso: 100, thigh: 6, shin: 0, foot: 70 }, arm: { to: rel("hip", [10, 2]) }, arm2: { to: rel("hip", [10, 2]) } },
+    props: [{ kind: "box", x: 56, y: 0, w: 52, h: 40 }, { kind: "line", from: [80, 40], to: [66, 128] }, { kind: "plate", on: on("ankle", [3, 5]), r: 6 }],
+    arrow: { on: on("ankle"), toward: "end", offset: [12, -14] },
+    cues: ["Back against the pad, knees at the edge of the seat", "Straighten your legs and squeeze your quads", "Lower slowly; don't let the stack slam"],
+  },
+  "hamstring curl": {
+    start: { anchor: "hip", at: [90, 47], a: { torso: 100, thigh: 2, shin: -2, foot: 70 }, arm: { to: rel("hip", [10, 2]) }, arm2: { to: rel("hip", [10, 2]) } },
+    end: { anchor: "hip", at: [90, 47], a: { torso: 100, thigh: 2, shin: -110, foot: -20 }, arm: { to: rel("hip", [10, 2]) }, arm2: { to: rel("hip", [10, 2]) } },
+    props: [{ kind: "box", x: 56, y: 0, w: 52, h: 40 }, { kind: "line", from: [80, 40], to: [66, 128] }, { kind: "line", from: [102, 61], to: [134, 61] }, { kind: "plate", on: on("ankle", [0, -6]), r: 6 }],
+    arrow: { on: on("ankle"), toward: "end", offset: [6, -14] },
+    cues: ["Pad just above your heels, thigh pad snug", "Curl your heels down and back under the seat", "Control it back up; keep your hips down"],
+  },
+  "step-up": {
+    start: { anchor: "ankle", at: [140, 45], a: { torso: 82, thigh: -12, shin: -100, foot: -8 }, leg2: { to: [104, 7] } },
+    end: { anchor: "ankle", at: [140, 45], a: { torso: 90, thigh: -90, shin: -90, foot: -8, thigh2: -96, shin2: -112 } },
+    props: [{ kind: "box", x: 118, y: 0, w: 56, h: 40 }],
+    arrow: { on: on("hip"), toward: "end", offset: [-28, 0] },
+    cues: ["Whole foot on the box", "Drive through the top heel to stand tall", "Step down slowly with control"],
+  },
+  "chest press machine": {
+    start: { anchor: "hip", at: [90, 47], a: { ...SEAT }, arm: { to: rel("shoulder", [12, -10]) }, arm2: { to: rel("shoulder", [12, -10]) } },
+    end: { anchor: "hip", at: [90, 47], a: { ...SEAT }, arm: { to: rel("shoulder", [56, -6]) }, arm2: { to: rel("shoulder", [56, -6]) } },
+    props: [...SEAT_PROPS, { kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 18] },
+    cues: ["Handles at mid-chest height", "Press straight out until your arms are almost straight", "Back flat on the pad; return slowly"],
+  },
+  "incline chest press machine": {
+    start: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 112 }, arm: { to: rel("shoulder", [12, -6]) }, arm2: { to: rel("shoulder", [12, -6]) } },
+    end: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 112 }, arm: { to: rel("shoulder", [46, 32]) }, arm2: { to: rel("shoulder", [46, 32]) } },
+    props: [{ kind: "box", x: 66, y: 0, w: 40, h: 40 }, { kind: "line", from: [86, 40], to: [56, 126] }, { kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [14, -12] },
+    cues: ["Set the seat so the handles line up with your upper chest", "Press up and out along the incline", "Shoulders down and back the whole time"],
+  },
+  "chest fly machine": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: 178, forearm: 95, upperArm2: 2, forearm2: 85 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: -118, forearm: 80, upperArm2: -62, forearm2: 100 } },
+    props: [...FRAME],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 12] },
+    cues: ["Elbows soft and at chest height", "Squeeze the handles together in front of your chest", "Open slowly until you feel a stretch"],
+  },
+  "cable chest fly": {
+    start: { anchor: "ankle", at: [110, 5], a: { torso: 80, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [-44, 10]), bend: 1 }, arm2: { to: rel("shoulder", [-44, 10]), bend: 1 } },
+    end: { anchor: "ankle", at: [110, 5], a: { torso: 80, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [42, -26]) }, arm2: { to: rel("shoulder", [42, -26]) } },
+    props: [{ kind: "cable", on: on("wrist"), from: [20, 196] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, -16] },
+    cues: ["Staggered stance, slight lean forward", "Bring your hands together in a wide hugging arc", "Soft elbows; let the cables stretch your chest on the way back"],
+  },
+  "biceps curl machine": {
+    start: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 80, upperArm: -40, forearm: -52 } },
+    end: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 80, upperArm: -40, forearm: 96 } },
+    props: [{ kind: "box", x: 66, y: 0, w: 40, h: 40 }, { kind: "line", from: [102, 93], to: [128, 71] }, { kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [18, 4] },
+    cues: ["Armpits snug against the top of the pad", "Curl up without lifting your elbows", "Lower until your arms are nearly straight"],
+  },
+  dips: {
+    start: { anchor: "wrist", at: [100, 110], a: { forearm: -90, upperArm: -90, torso: 74, neck: 72, thigh: -105, shin: -150, foot: -120 } },
+    end: { anchor: "wrist", at: [100, 110], a: { forearm: -75, upperArm: 160, torso: 70, neck: 68, thigh: -112, shin: -158, foot: -125 } },
+    props: [{ kind: "line", from: [64, 108], to: [138, 108] }, { kind: "line", from: [136, 108], to: [136, 0] }],
+    arrow: { on: on("shoulder"), toward: "end", offset: [26, 0] },
+    cues: ["Arms straight, shoulders down away from your ears", "Lean slightly forward and lower until your elbows reach about 90 degrees", "Press back up to straight arms"],
+  },
+  "dumbbell hammer curl": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: -94, forearm: -84 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: -96, forearm: 72 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [22, 0] },
+    cues: ["Palms facing each other, thumbs up", "Elbows pinned at your sides", "Curl up, then lower slowly"],
+  },
+  "cable biceps curl": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, torso: 92, upperArm: -92, forearm: -70 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND, torso: 92, upperArm: -94, forearm: 74 } },
+    props: [{ kind: "cable", on: on("wrist"), from: [156, 8] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [-20, 0] },
+    cues: ["Stand tall facing the low pulley", "Curl the handle up, elbows at your sides", "Lower slowly against the cable"],
+  },
+  "overhead triceps extension": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, neck: 84, upperArm: 104, forearm: -112 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND, neck: 84, upperArm: 100, forearm: 94 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [-20, 0] },
+    cues: ["Elbows point up and stay close to your head", "Lower the weight behind your head", "Straighten your arms overhead; don't arch your back"],
+  },
+  "single-arm cable triceps extension": {
+    start: { anchor: "ankle", at: [90, 5], a: { ...STAND, torso: 84, upperArm: -96, forearm: 40, upperArm2: -92, forearm2: -88 } },
+    end: { anchor: "ankle", at: [90, 5], a: { ...STAND, torso: 84, upperArm: -96, forearm: -88, upperArm2: -92, forearm2: -88 } },
+    props: [{ kind: "cable", on: on("wrist"), from: [124, 205] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [22, 0] },
+    cues: ["One hand on the handle, elbow at your side", "Push down until your arm is straight", "Control it back up; switch arms"],
+  },
+  "shoulder press machine": {
+    start: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 92 }, arm: { to: rel("shoulder", [14, 8]) }, arm2: { to: rel("shoulder", [14, 8]) } },
+    end: { anchor: "hip", at: [90, 47], a: { ...SEAT, torso: 92 }, arm: { to: rel("shoulder", [6, 57]) }, arm2: { to: rel("shoulder", [6, 57]) } },
+    props: [...SEAT_PROPS, { kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [26, 0] },
+    cues: ["Handles at shoulder height, back on the pad", "Press straight up without shrugging", "Lower with control to shoulder height"],
+  },
+  "dumbbell lateral raise": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: -100, forearm: -96, upperArm2: -80, forearm2: -84 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: 178, forearm: 182, upperArm2: 2, forearm2: -2 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }, { kind: "dumbbell", on: on("wrist2") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [-8, 10] },
+    cues: ["Slight bend in your elbows", "Raise out to your sides to shoulder height", "Lead with your elbows; lower slowly"],
+  },
+  "dumbbell front raise": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: -86, forearm: -84 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: 2, forearm: 4 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [16, -10] },
+    cues: ["Stand tall, core braced", "Raise the weights in front to shoulder height", "No swinging; lower slowly"],
+  },
+  "rear delt machine": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT }, arm: { to: rel("shoulder", [-6, -16]) }, arm2: { to: rel("shoulder", [6, -16]), bend: 1 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: 180, forearm: 180, upperArm2: 0, forearm2: 0 } },
+    props: [...FRAME],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 12] },
+    cues: ["Chest against the pad, handles at shoulder height", "Sweep your arms out and back in a wide arc", "Squeeze between your shoulder blades; return slowly"],
+  },
+};
+
+/** Other names people use for the same exercise. */
+const DEMO_ALIASES: Record<string, string> = {
+  "leg extension": "quad extension", "leg extensions": "quad extension", "quad extensions": "quad extension",
+  "hamstring curls": "hamstring curl", "leg curl": "hamstring curl", "leg curls": "hamstring curl", "seated leg curl": "hamstring curl",
+  "step up": "step-up", "step ups": "step-up", "step-ups": "step-up",
+  "chest press": "chest press machine", "machine chest press": "chest press machine",
+  "incline machine": "incline chest press machine", "incline press machine": "incline chest press machine", "incline chest press": "incline chest press machine",
+  "pec deck": "chest fly machine", "chest fly": "chest fly machine", "machine fly": "chest fly machine",
+  "cable fly": "cable chest fly", "cable flys": "cable chest fly", "cable flyes": "cable chest fly", "cable chest flys": "cable chest fly",
+  "bicep curl machine": "biceps curl machine", "machine curl": "biceps curl machine",
+  dip: "dips", "parallel bar dips": "dips",
+  "hammer curl": "dumbbell hammer curl", "hammer curls": "dumbbell hammer curl",
+  "cable curl": "cable biceps curl", "bicep cable curls": "cable biceps curl", "cable bicep curl": "cable biceps curl",
+  "overhead skull crusher": "overhead triceps extension", "overhead skull crushers": "overhead triceps extension", "overhead tricep extension": "overhead triceps extension",
+  "single arm cable tricep extension": "single-arm cable triceps extension", "single-arm cable tricep extension": "single-arm cable triceps extension",
+  "overhead shoulder press machine": "shoulder press machine", "machine shoulder press": "shoulder press machine",
+  "lateral raise": "dumbbell lateral raise", "lateral raises": "dumbbell lateral raise", "side raise": "dumbbell lateral raise",
+  "front raise": "dumbbell front raise", "front raises": "dumbbell front raise",
+  "reverse pec deck": "rear delt machine", "rear delt fly": "rear delt machine", "reverse fly machine": "rear delt machine",
 };
 
 export const normalizeExerciseName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ").replace(/[’]/g, "'");
 
 export function demoFor(name: string): ExerciseDemo | null {
-  return EXERCISE_DEMOS[normalizeExerciseName(name)] ?? null;
+  const n = normalizeExerciseName(name);
+  return EXERCISE_DEMOS[n] ?? EXERCISE_DEMOS[DEMO_ALIASES[n]] ?? null;
 }
 
 /** The point an arrow or a prop follows, at a given moment. */

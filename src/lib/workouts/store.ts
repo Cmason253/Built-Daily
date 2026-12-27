@@ -54,6 +54,24 @@ export const STARTER_EXERCISES: [string, ExerciseCategory, string | null][] = [
   ["Kettlebell swing", "conditioning", "Kettlebell"], ["Rower intervals", "conditioning", "Rower"], ["Assault bike intervals", "conditioning", "Air bike"],
   ["Incline walk", "cardio", "Treadmill"], ["Easy run", "cardio", null], ["Zone 2 bike", "cardio", "Bike"],
   ["Hip flexor stretch", "mobility", null], ["World's greatest stretch", "mobility", null], ["Thoracic rotation", "mobility", null],
+  // Migration 36
+  ["Quad extension", "strength", "Machine"],
+  ["Hamstring curl", "strength", "Machine"],
+  ["Step-up", "strength", "Box"],
+  ["Chest press machine", "strength", "Machine"],
+  ["Incline chest press machine", "strength", "Machine"],
+  ["Chest fly machine", "strength", "Machine"],
+  ["Cable chest fly", "strength", "Cable"],
+  ["Biceps curl machine", "strength", "Machine"],
+  ["Dips", "strength", "Dip bars"],
+  ["Dumbbell hammer curl", "strength", "Dumbbells"],
+  ["Cable biceps curl", "strength", "Cable"],
+  ["Overhead triceps extension", "strength", "Dumbbell"],
+  ["Single-arm cable triceps extension", "strength", "Cable"],
+  ["Shoulder press machine", "strength", "Machine"],
+  ["Dumbbell lateral raise", "strength", "Dumbbells"],
+  ["Dumbbell front raise", "strength", "Dumbbells"],
+  ["Rear delt machine", "strength", "Machine"],
 ];
 
 interface DemoWorkouts {

@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: 17 new library exercises with written steps and animated demos — quad extension, hamstring curl, step-up, chest press / incline chest press / chest fly machines, cable chest fly, biceps curl machine, dips, dumbbell hammer curl, cable biceps curl, overhead triceps extension, single-arm cable triceps extension, shoulder press machine, dumbbell lateral and front raises, rear delt machine. Demos also match common other names (leg extension, pec deck, hammer curl, skull crusher, reverse pec deck…). Migration 36.
 - Mentor Clients page: clients still in onboarding now show in an Onboarding card at the top (they were only on the Command Center), and the header counts them.
 - Nutrition: clients can move a meal's time on their own timeline (tap the meal, pick a time) and reset it to the plan's time. The mentor's times stay the plan; the client profile and nutrition builder show what the client moved. Mentor re-saves keep the client's times unless the meals change. Migration 35 adds `nutrition_plans.client_meal_times`.
 - Nutrition: clients can check off meals on their timeline (optional; never counts toward Daily Execution). The mentor's client profile shows meals checked today and this week, and the client's nutrition check-in pre-fills its rating from meals checked. Migration 34 adds `nutrition_meal_checks`.

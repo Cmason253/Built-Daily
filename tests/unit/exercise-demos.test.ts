@@ -16,6 +16,13 @@ describe("exercise demos", () => {
     }
   });
 
+  it("finds demos under the other names people use", () => {
+    for (const [alias, name] of [["Leg extension", "quad extension"], ["Hamstring curls", "hamstring curl"], ["Pec deck", "chest fly machine"], ["Hammer curls", "dumbbell hammer curl"], ["Overhead skull crushers", "overhead triceps extension"], ["Lateral raise", "dumbbell lateral raise"], ["Reverse pec deck", "rear delt machine"], ["Cable chest flys", "cable chest fly"]]) {
+      expect(demoFor(alias), alias).toBe(demoFor(name));
+      expect(demoFor(alias), alias).not.toBeNull();
+    }
+  });
+
   it("finds demos regardless of case and spacing", () => {
     expect(demoFor("  Back   SQUAT ")).toBe(EXERCISE_DEMOS["back squat"]);
     expect(demoFor("World’s greatest stretch")).not.toBeNull();
