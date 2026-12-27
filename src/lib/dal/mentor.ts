@@ -267,6 +267,6 @@ export async function getClientDetail(clientId: string): Promise<ClientDetail> {
 
 export async function getClientsOverview() {
   const d = await getMentorDashboard();
-  return { clients: d.clients, now: d.now, timezone: d.timezone, priorities: d.priorities };
+  return { clients: d.clients, now: d.now, timezone: d.timezone, priorities: d.priorities, onboarding: d.onboarding };
 }
 

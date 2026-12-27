@@ -24,7 +24,7 @@ export function OnboardingCard({ rows, now }: { rows: OnboardingRow[]; now: stri
               </div>
               <ProgressBar value={(r.done / r.total) * 100} className="mt-2" label={`${r.name} onboarding progress`} />
               <p className="mt-1.5 text-xs text-muted">
-                {r.nextStep ? <>Next: {r.nextStep}</> : "Ready to begin"} · paid {formatElapsed(r.startedAt, new Date(now))} ago
+                {r.nextStep ? <>Next: {r.nextStep}</> : "Ready to begin"} · joined {formatElapsed(r.startedAt, new Date(now))} ago
                 {r.programStart && <> · starts {formatDateKey(r.programStart)}</>}
               </p>
             </li>

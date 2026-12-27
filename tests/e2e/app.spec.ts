@@ -296,6 +296,10 @@ test.describe("onboarding", () => {
     await signIn(pp, "Corey Mason");
     await expect(pp.getByText("1/10 steps")).toBeVisible();
     await expect(pp.getByRole("link", { name: "Alex Morgan" }).first()).toBeVisible();
+    // The Clients page lists onboarding clients too, so a new client is never invisible.
+    await pp.goto("/mentor/clients");
+    await expect(pp.getByText(/1 onboarding/)).toBeVisible();
+    await expect(pp.getByText("1/10 steps")).toBeVisible();
     await pre.close();
 
     await signIn(page, "Alex Morgan");
