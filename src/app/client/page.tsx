@@ -13,7 +13,7 @@ import { mealSchedule } from "@/lib/domain/nutrition";
 import { loadClientWorkouts, todaysWorkoutLink } from "@/lib/dal/workouts";
 import { ASSESSMENT_KINDS, currentAssessment } from "@/lib/domain/assessments";
 import { formatDateKey, formatDayLabel, formatTime } from "@/lib/domain/dates";
-import { formatHhmm, withExtras } from "@/lib/domain/routine";
+import { formatHhmm, nextUpWithMeals, withExtras } from "@/lib/domain/routine";
 import { PILLAR_LABELS } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Today" };
@@ -32,6 +32,8 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
   const meals = nv?.plan ? mealSchedule(nv.plan) : [];
   const timeline = withExtras(h.timeline, meals);
   const eatenToday = new Set(nv?.mealsToday ?? []);
+  const next = nextUpWithMeals(h.timeline.flatMap((s) => s.items), meals, eatenToday, h.nowMinutes);
+  const nextId = next?.kind === "item" ? next.id : null;
   const s = h.summary;
   const now = new Date(h.now);
   const tz = h.data.profile.timezone;
@@ -86,13 +88,13 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
               <ol className="space-y-2">
                 {sec.rows.map((r) => r.kind === "extra" ? (
                   <li key={`meal-${r.extra.index}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
-                    <span className="tabular pt-3.5 text-xs text-muted">{formatHhmm(r.extra.time)}</span>
-                    <TimelineMeal meal={r.extra} done={eatenToday.has(r.extra.index)} />
+                    <span className={cn("tabular pt-3.5 text-xs", next?.kind === "meal" && next.index === r.extra.index ? "text-gold" : "text-muted")}>{formatHhmm(r.extra.time)}</span>
+                    <TimelineMeal meal={r.extra} done={eatenToday.has(r.extra.index)} next={next?.kind === "meal" && next.index === r.extra.index} />
                   </li>
                 ) : (
                   <li key={r.item.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
-                    <span className={cn("tabular pt-3.5 text-xs", r.item.habit.id === h.nextUpId ? "text-gold" : "text-muted")}>{r.item.habit.scheduledTime ? formatHhmm(r.item.habit.scheduledTime) : "Anytime"}</span>
-                    <CommitmentItem as="div" item={r.item} date={h.today} next={r.item.habit.id === h.nextUpId} workout={workoutLink} />
+                    <span className={cn("tabular pt-3.5 text-xs", r.item.habit.id === nextId ? "text-gold" : "text-muted")}>{r.item.habit.scheduledTime ? formatHhmm(r.item.habit.scheduledTime) : "Anytime"}</span>
+                    <CommitmentItem as="div" item={r.item} date={h.today} next={r.item.habit.id === nextId} workout={workoutLink} />
                   </li>
                 ))}
               </ol>
@@ -105,7 +107,7 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 <p className="text-[0.7rem] text-subtle">{PILLAR_LINE[g.pillar]}</p>
               </div>
               <ul className="space-y-2">
-                {g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === h.nextUpId} showTime showPillar={false} workout={workoutLink} />)}
+                {g.items.map((i) => <CommitmentItem key={i.habit.id} item={i} date={h.today} next={i.habit.id === nextId} showTime showPillar={false} workout={workoutLink} />)}
                 {g.pillar === "body" && meals.map((m) => <li key={`meal-${m.index}`}><TimelineMeal meal={m} done={eatenToday.has(m.index)} showTime /></li>)}
               </ul>
             </div>

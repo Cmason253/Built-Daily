@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayItem } from "@/lib/domain/accountability";
-import { blockFor, buildTimeline, formatHhmm, withExtras, isHhmm, nextUp, reminderDue } from "@/lib/domain/routine";
+import { blockFor, buildTimeline, formatHhmm, withExtras, isHhmm, nextUp, nextUpWithMeals, reminderDue } from "@/lib/domain/routine";
 import type { Habit } from "@/lib/domain/types";
 
 const habit = (id: string, over: Partial<Habit> = {}): Habit => ({
@@ -92,5 +92,24 @@ describe("timeline with meals", () => {
     expect(morning.rows.map((r) => (r.kind === "item" ? r.item.habit.id : r.extra.name))).toEqual(["wake", "Shake", "work", "Breakfast"]);
     expect(out.find((s) => s.key === "work")!.rows.map((r) => r.kind)).toEqual(["extra"]);
     expect(out.find((s) => s.key === "anytime")!.rows).toHaveLength(1);
+  });
+});
+
+describe("nextUpWithMeals", () => {
+  const items = [item(habit("mit", { scheduledTime: "09:00" })), item(habit("walk", { scheduledTime: "13:15" })), item(habit("read"))];
+  const meals = [{ index: 0, time: "07:30" }, { index: 1, time: "12:00" }, { index: 2, time: "15:00" }];
+  it("highlights lunch at 10:53 instead of the 1:15 walk", () => {
+    expect(nextUpWithMeals(items, meals, new Set(), 10 * 60 + 53)).toEqual({ kind: "meal", index: 1 });
+  });
+  it("skips a meal already checked off", () => {
+    expect(nextUpWithMeals(items, meals, new Set([1]), 10 * 60 + 53)).toEqual({ kind: "item", id: "walk" });
+  });
+  it("prefers the commitment on a tie and keeps the grace period", () => {
+    expect(nextUpWithMeals([item(habit("w", { scheduledTime: "12:00" }))], meals, new Set(), 11 * 60)).toEqual({ kind: "item", id: "w" });
+    expect(nextUpWithMeals([], meals, new Set(), 12 * 60 + 20)).toEqual({ kind: "meal", index: 1 });
+  });
+  it("falls back to an anytime commitment, then nothing", () => {
+    expect(nextUpWithMeals(items, meals, new Set(), 16 * 60)).toEqual({ kind: "item", id: "read" });
+    expect(nextUpWithMeals([], meals, new Set(), 16 * 60)).toBeNull();
   });
 });

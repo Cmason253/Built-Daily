@@ -21,6 +21,8 @@ export interface ClientHome {
   timeline: TimelineSection[];
   /** The next open commitment, by the client's local time. */
   nextUpId: string | null;
+  /** The client's local minutes past midnight, for picking "up next" across commitments and meals. */
+  nowMinutes: number;
   /** Trailing 7 days (a calendar week would read 100% on Monday morning). */
   weekPct: number | null;
   todayCheckin: DailyCheckin | null;
@@ -67,6 +69,7 @@ export async function getClientHome(): Promise<ClientHome> {
     todayByPillar: PILLAR_ORDER.map((pillar) => ({ pillar, items: buildTimeline(items.filter((i) => i.habit.pillar === pillar)).flatMap((s) => s.items) })).filter((g) => g.items.length > 0),
     timeline: buildTimeline(items),
     nextUpId: nextUp(items, minutesOfDay(now, data.profile.timezone)),
+    nowMinutes: minutesOfDay(now, data.profile.timezone),
     weekPct: pct(tallyRange({ ...base, from: addDays(today, -6), to: today })),
     todayCheckin: data.checkins.find((c) => c.date === today) ?? null,
     weeklySeries,

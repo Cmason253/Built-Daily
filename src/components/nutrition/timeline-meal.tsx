@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
  * A meal from the client's nutrition plan, on the daily timeline. The client can tick it off as eaten;
  * that's optional and never counts toward Daily Execution. Tap the meal for foods and portions.
  */
-export function TimelineMeal({ meal, done = false, showTime = false, className }: { meal: ScheduledMeal; done?: boolean; showTime?: boolean; className?: string }) {
+export function TimelineMeal({ meal, done = false, next = false, showTime = false, className }: { meal: ScheduledMeal; done?: boolean; next?: boolean; showTime?: boolean; className?: string }) {
   const { macro, items } = meal.meal;
   const [eaten, setEaten] = useOptimistic(done);
   const [pending, start] = useTransition();
@@ -36,8 +36,8 @@ export function TimelineMeal({ meal, done = false, showTime = false, className }
     else if (r.message) toast.success(r.message);
   });
   return (
-    <div data-testid="timeline-meal" data-eaten={eaten || undefined}
-      className={cn("flex w-full items-center gap-3 rounded-xl border border-dashed bg-surface px-4 py-3 transition-colors", eaten ? "border-gold/40" : "border-line-strong hover:border-gold/50", className)}>
+    <div data-testid="timeline-meal" data-eaten={eaten || undefined} data-next={(next && !eaten) || undefined} aria-current={next && !eaten ? "step" : undefined}
+      className={cn("flex w-full items-center gap-3 rounded-xl border bg-surface px-4 py-3 transition-colors", eaten ? "border-dashed border-gold/40" : next ? "border-gold/70 bg-card shadow-[0_0_0_1px_rgba(197,167,109,0.35)]" : "border-dashed border-line-strong hover:border-gold/50", className)}>
       <button type="button" onClick={toggle} disabled={pending} aria-pressed={eaten}
         aria-label={eaten ? `Undo ${meal.name}` : `Ate ${meal.name}`}
         className={cn("grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors cursor-pointer", eaten ? "border-gold bg-gold text-[#0d0d0d]" : "border-dashed border-line-strong text-gold hover:border-gold")}>
@@ -47,6 +47,7 @@ export function TimelineMeal({ meal, done = false, showTime = false, className }
       <DialogTrigger asChild>
         <button type="button" aria-label={`${meal.name} at ${formatHhmm(meal.time)}: see foods`} className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer">
           <span className="min-w-0 flex-1">
+            {next && !eaten && <span className="eyebrow mb-0.5 block !text-[0.6rem] !text-gold">Up next</span>}
             <span className={cn("block text-sm", eaten && "text-muted")}>{showTime && <span className="tabular mr-1.5 text-muted">{formatHhmm(meal.time)}</span>}{meal.name}</span>
             <span className="block truncate text-xs text-muted">{items.map((i) => i.name).join(", ")}</span>
             <span className="tabular mt-1 block text-[0.7rem] font-medium tracking-wide text-gold/90">{macro.kcal} kcal · {macro.protein}g protein{meal.moved && <span className="ml-1.5 font-normal text-subtle" data-testid="meal-moved">· your time</span>}</span>

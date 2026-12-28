@@ -89,6 +89,24 @@ export function nextUp(items: DayItem[], nowMinutes: number): string | null {
   return open.find((i) => !i.habit.scheduledTime)?.habit.id ?? null;
 }
 
+export type NextUp = { kind: "item"; id: string } | { kind: "meal"; index: number } | null;
+
+/**
+ * The same as nextUp, but meals on the timeline count too: whichever open commitment or meal not yet
+ * eaten comes first from (now − grace) in the client's local time. A tie goes to the commitment.
+ */
+export function nextUpWithMeals(items: DayItem[], meals: { index: number; time: string }[], eaten: ReadonlySet<number>, nowMinutes: number): NextUp {
+  const cutoff = nowMinutes - NEXT_GRACE_MINUTES;
+  const item = items.filter(isOpen).filter((i) => i.habit.scheduledTime && hhmmToMinutes(i.habit.scheduledTime) >= cutoff)
+    .sort((a, b) => byTime(a.habit, b.habit))[0];
+  const meal = meals.filter((m) => !eaten.has(m.index) && hhmmToMinutes(m.time) >= cutoff)
+    .sort((a, b) => hhmmToMinutes(a.time) - hhmmToMinutes(b.time))[0];
+  if (meal && (!item || hhmmToMinutes(meal.time) < hhmmToMinutes(item.habit.scheduledTime!))) return { kind: "meal", index: meal.index };
+  if (item) return { kind: "item", id: item.habit.id };
+  const anytime = items.filter(isOpen).find((i) => !i.habit.scheduledTime);
+  return anytime ? { kind: "item", id: anytime.habit.id } : null;
+}
+
 /** Reminder is due when local time is within [reminder, reminder + window). */
 export function reminderDue(reminderTime: string, nowMinutes: number, windowMinutes = 15): boolean {
   const r = hhmmToMinutes(reminderTime);

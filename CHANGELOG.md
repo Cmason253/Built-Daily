@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Today timeline: "Up next" now includes meals. Whichever open commitment or meal not yet checked off comes next in the client's own time zone gets the gold highlight, so Lunch at 12:00 wins over a 1:15 walk at 10:53 AM.
 - Workouts: 17 new library exercises with written steps and animated demos — quad extension, hamstring curl, step-up, chest press / incline chest press / chest fly machines, cable chest fly, biceps curl machine, dips, dumbbell hammer curl, cable biceps curl, overhead triceps extension, single-arm cable triceps extension, shoulder press machine, dumbbell lateral and front raises, rear delt machine. Demos also match common other names (leg extension, pec deck, hammer curl, skull crusher, reverse pec deck…). Migration 36.
 - Mentor Clients page: clients still in onboarding now show in an Onboarding card at the top (they were only on the Command Center), and the header counts them.
 - Nutrition: clients can move a meal's time on their own timeline (tap the meal, pick a time) and reset it to the plan's time. The mentor's times stay the plan; the client profile and nutrition builder show what the client moved. Mentor re-saves keep the client's times unless the meals change. Migration 35 adds `nutrition_plans.client_meal_times`.
