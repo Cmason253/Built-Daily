@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Home page headline now reads "Become the best person you're capable of being."
 - Discount codes: Settings → Discount codes (administrator only) creates percent-off or dollars-off codes with optional max uses and end date, lists uses, and turns codes off or on. Codes live in Stripe as promotion codes; the Stripe payment page now shows an "Add promotion code" field and the enroll page mentions it. Percent codes come off every payment on a payment plan; dollar codes come off once.
 - Today timeline: "Up next" now includes meals. Whichever open commitment or meal not yet checked off comes next in the client's own time zone gets the gold highlight, so Lunch at 12:00 wins over a 1:15 walk at 10:53 AM.
 - Workouts: 17 new library exercises with written steps and animated demos — quad extension, hamstring curl, step-up, chest press / incline chest press / chest fly machines, cable chest fly, biceps curl machine, dips, dumbbell hammer curl, cable biceps curl, overhead triceps extension, single-arm cable triceps extension, shoulder press machine, dumbbell lateral and front raises, rear delt machine. Demos also match common other names (leg extension, pec deck, hammer curl, skull crusher, reverse pec deck…). Migration 36.

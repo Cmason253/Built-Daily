@@ -38,7 +38,7 @@ export default function HomePage() {
           <div className="relative z-10 mx-auto max-w-6xl px-5 pb-24 pt-[19rem] md:px-8 md:pb-32 md:pt-28">
             <div className="animate-fade-up max-w-2xl">
               <p className="eyebrow !text-gold">Private mentorship · Founded by Corey Mason</p>
-              <h1 className="display mt-5 text-[2.6rem] leading-[1.02] drop-shadow-[0_2px_24px_rgba(0,0,0,0.6)] md:text-[4.8rem]">BECOME THE PERSON YOU&apos;RE CAPABLE OF BEING.</h1>
+              <h1 className="display mt-5 text-[2.6rem] leading-[1.02] drop-shadow-[0_2px_24px_rgba(0,0,0,0.6)] md:text-[4.8rem]">BECOME THE BEST PERSON YOU&apos;RE CAPABLE OF BEING.</h1>
               <p className="mt-6 max-w-xl text-base leading-relaxed text-muted md:text-lg">
                 An exclusive eight-week private mentorship designed to elevate your mindset, physical fitness, discipline and professional life.
               </p>
