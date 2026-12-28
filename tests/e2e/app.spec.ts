@@ -30,6 +30,28 @@ test.describe("public & auth", () => {
 test.describe("mentor command center", () => {
   test.beforeEach(async ({ page }) => signIn(page, "Corey Mason"));
 
+  test("admin creates a discount code and turns it off", async ({ page }) => {
+    await page.goto("/mentor/settings");
+    const form = page.getByTestId("discount-form");
+    await expect(form).toBeVisible();
+    await expect(async () => {
+      await form.getByLabel("Code").fill("");
+      await form.getByLabel("Code").fill("newyear 200");
+      await expect(form.getByLabel("Code")).toHaveValue("NEWYEAR200");
+    }).toPass();
+    await form.getByLabel("Type").selectOption("amount");
+    await form.getByLabel("Dollars").fill("200");
+    await form.getByLabel(/Max uses/).fill("5");
+    await form.getByRole("button", { name: /create code/i }).click();
+    await expect(page.getByText("NEWYEAR200 is live: $200 off.")).toBeVisible();
+    const row = page.getByTestId("discount-code").filter({ hasText: "NEWYEAR200" });
+    await expect(row).toContainText("Used 0 of 5 times");
+    await expect(row).toContainText("Active");
+    await row.getByRole("button", { name: "Turn off NEWYEAR200" }).click();
+    await expect(row).toContainText("Off");
+    await expect(row.getByRole("button", { name: "Turn on NEWYEAR200" })).toBeVisible();
+  });
+
   test("shows five clients and a priority queue", async ({ page }) => {
     await expect(page).toHaveURL(/\/mentor$/);
     await expect(page.getByRole("heading", { name: /priorit/i }).first()).toBeVisible();

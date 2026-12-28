@@ -82,6 +82,8 @@ export async function createEnrollmentCheckout(input: {
         ? { subscription_data: { metadata, description: `${PROGRAM_PRODUCT_NAME}: ${plan.installmentCount} payments` } }
         : { payment_intent_data: { metadata, description: PROGRAM_PRODUCT_NAME } }),
       ...tax.session,
+      // Discount codes created in Settings → Discount codes (Stripe promotion codes).
+      allow_promotion_codes: true,
       integration_identifier: `enrollment-${plan.kind === "one_time" ? "full" : "installments"}-${INTEGRATION_SUFFIX}`,
       success_url: `${origin}/enroll/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/enroll?canceled=1`,
