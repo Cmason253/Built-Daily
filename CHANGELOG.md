@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Coaches page: Ike's background now says "Basketball coach".
 - Talk to a coach form: optional "Preferred coach" dropdown (Ike Ohanson, Corey Mason, or no preference). The chosen coach owns the new lead and gets the call task; "Apply to work with …" on the coaches page preselects them (migration 38).
 - New public page: Meet the coaches (/coaches), with profiles for Ike Ohanson and Corey Mason, each with photo, background, Instagram link and an "Apply to work with" button. Linked in the top menu and footer.
 - Website is now BUILT DAILY the brand, not one person: removed the About page (old /about links redirect home) and every mention of the founder's name on public pages, the apply form and the Terms. Photos stay. "Talk to Corey first" is now "Talk to a coach first".

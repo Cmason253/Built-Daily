@@ -30,11 +30,11 @@ const COACHES: Coach[] = [
     focus: "Leadership, discipline and athletic performance",
     photo: { src: "/photos/ike-curl.webp", alt: "Ike Ohanson training with a curl bar", position: "50% 30%" },
     bio: [
-      "Ike knows what it takes to compete. He played semi-pro basketball, still coaches youth basketball, and has spent more than seven years as a personal trainer, helping people build strength, conditioning and the habits that make them stick.",
+      "Ike knows what it takes to compete. He played semi-pro basketball, still coaches basketball, and has spent more than seven years as a personal trainer, helping people build strength, conditioning and the habits that make them stick.",
       "Off the court, he's a senior leader in the insurance industry, where he manages people, results and pressure every day. At home, he's a husband and a father of two. He knows how hard it is to protect your own health and growth when everyone is counting on you, and he knows it can be done.",
       "Ike coaches the whole person: mind, body and leadership. His clients get honest accountability, training that fits a real schedule, and someone in their corner who has lived it.",
     ],
-    background: ["Former semi-pro basketball player", "Youth basketball coach", "7+ years as a personal trainer", "Senior management, insurance industry", "Husband and father of two"],
+    background: ["Former semi-pro basketball player", "Basketball coach", "7+ years as a personal trainer", "Senior management, insurance industry", "Husband and father of two"],
     quote: "Built by discipline. Driven by purpose.",
     instagram: "kingomeni747",
   },
