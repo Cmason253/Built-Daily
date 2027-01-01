@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { dataMode } from "@/lib/config/env";
 import { DEMO_IDS } from "@/lib/demo/seed";
 import { demoDb } from "@/lib/repo/demo";
-import type { Application } from "@/lib/domain/application";
+import { PREFERRED_COACHES, type Application } from "@/lib/domain/application";
 import type { ContactMessage } from "@/lib/domain/contact";
 import { toDateKey } from "@/lib/domain/dates";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -46,6 +46,7 @@ export async function saveApplication(a: Application): Promise<void> {
       p_name: a.name, p_email: a.email, p_phone: a.phone, p_occupation: a.occupation || null,
       p_is_business_owner: a.isBusinessOwner === "" ? null : a.isBusinessOwner === "yes",
       p_goal: a.goal, p_obstacle: a.obstacle || null, p_heard_from: a.heardFrom || null, p_best_time: a.bestTime,
+      p_preferred_coach: a.preferredCoach || null,
     });
     if (error) {
       if (error.code === "P0001") throw new ContactUserError(error.message);
@@ -65,14 +66,14 @@ export async function saveApplication(a: Application): Promise<void> {
   db.leads.push({
     id: leadId, ownerId: DEMO_IDS.mentor, fullName: a.name, email: a.email, phone: a.phone, occupation: a.occupation || null,
     isBusinessOwner: a.isBusinessOwner === "" ? null : a.isBusinessOwner === "yes", referralSource: source, primaryGoals: a.goal,
-    notes: ["Applied on the website.", `Best time to call: ${a.bestTime}`, a.obstacle && `Biggest obstacle: ${a.obstacle}`, a.heardFrom && `Heard about BUILT DAILY from: ${a.heardFrom}`].filter(Boolean).join("\n"),
+    notes: ["Applied on the website.", `Best time to call: ${a.bestTime}`, a.preferredCoach && `Preferred coach: ${PREFERRED_COACHES[a.preferredCoach]}`, a.obstacle && `Biggest obstacle: ${a.obstacle}`, a.heardFrom && `Heard about BUILT DAILY from: ${a.heardFrom}`].filter(Boolean).join("\n"),
     stage: "new_lead", stagePosition: -1, estimatedValueCents: 80000, nextFollowUpOn: today, discoverySessionAt: null,
     convertedClientId: null, createdAt: now.toISOString(), updatedAt: now.toISOString(),
   });
   db.leadActivities.push({ id: randomUUID(), leadId, actorId: null, kind: "note", summary: "Applied for mentorship on the website", occurredAt: now.toISOString() });
   db.mentorTasks.push({
     id: randomUUID(), mentorId: DEMO_IDS.mentor, clientId: null, title: `Call ${a.name} (mentorship application)`.slice(0, 200),
-    notes: [`${a.phone} · ${a.email} · best time: ${a.bestTime}`, "", `Goal: ${a.goal}`, a.obstacle ? `Obstacle: ${a.obstacle}` : null].filter((x) => x !== null).join("\n").slice(0, 2000),
+    notes: [`${a.phone} · ${a.email} · best time: ${a.bestTime}`, a.preferredCoach ? `Preferred coach: ${PREFERRED_COACHES[a.preferredCoach]}` : null, "", `Goal: ${a.goal}`, a.obstacle ? `Obstacle: ${a.obstacle}` : null].filter((x) => x !== null).join("\n").slice(0, 2000),
     priority: "high", showInPriorities: true, dueDate: today, completedAt: null, createdAt: now.toISOString(),
   });
   db.auditLogs.push({ actorId: "system", action: "application.submitted", entityType: "lead", entityId: leadId, clientId: null, createdAt: now.toISOString() });

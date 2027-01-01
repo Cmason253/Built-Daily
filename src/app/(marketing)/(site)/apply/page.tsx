@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { ApplyForm } from "@/components/marketing/apply-form";
 import { PageIntro } from "@/components/marketing/site-chrome";
+import { isPreferredCoach } from "@/lib/domain/application";
 
 export const metadata: Metadata = {
   title: "Apply for mentorship",
   description: "Not ready to enroll yet? Tell us a little about you and a coach will call you to talk through the eight-week mentorship.",
 };
 
-export default function ApplyPage() {
+export default async function ApplyPage({ searchParams }: { searchParams: Promise<{ coach?: string | string[] }> }) {
+  const { coach } = await searchParams;
   return (
     <div className="grid gap-12 md:grid-cols-[0.9fr_1.1fr]">
       <div>
@@ -23,7 +25,7 @@ export default function ApplyPage() {
           or call <strong className="text-muted">911</strong>.
         </p>
       </div>
-      <ApplyForm />
+      <ApplyForm defaultCoach={isPreferredCoach(coach) ? coach : ""} />
     </div>
   );
 }

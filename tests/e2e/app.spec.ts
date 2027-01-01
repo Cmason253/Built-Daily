@@ -853,6 +853,15 @@ test.describe("sales pipeline", () => {
 });
 
 test.describe("apply for mentorship", () => {
+  test("Apply to work with a coach preselects that coach on the form", async ({ page }) => {
+    await page.goto("/coaches");
+    await page.getByRole("link", { name: "Apply to work with Ike" }).click();
+    await expect(page).toHaveURL(/\/apply\?coach=ike/);
+    await expect(page.getByLabel(/Preferred coach/)).toHaveValue("ike");
+    await page.goto("/apply?coach=someone-else");
+    await expect(page.getByLabel(/Preferred coach/)).toHaveValue("");
+  });
+
   test("visitor applies without paying; the lead lands in the pipeline with a call task @mobile", async ({ page }, testInfo) => {
     const name = `Casey ${testInfo.project.name === "mobile" ? "Mobile" : "Desktop"} ${Date.now() % 100000}`;
     await page.goto("/");
@@ -863,6 +872,8 @@ test.describe("apply for mentorship", () => {
     await page.getByLabel("Email", { exact: true }).fill(`casey.${Date.now()}@demo.builtdaily.test`);
     await page.getByLabel("Phone", { exact: true }).fill("(206) 555-0199");
     await page.getByLabel("Best time to call").selectOption("afternoon");
+    await expect(page.getByLabel(/Preferred coach/)).toHaveValue("");
+    await page.getByLabel(/Preferred coach/).selectOption({ label: "Corey Mason" });
     await page.getByLabel(/What do you do/).fill("Restaurant owner");
     await page.getByLabel(/main thing you want to change/).fill("Get my evenings back and train three times a week.");
     await page.getByRole("button", { name: "Request a call" }).click();

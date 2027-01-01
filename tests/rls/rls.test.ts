@@ -777,9 +777,9 @@ d("Row Level Security", () => {
       try { const r = await q(sql, params); await q("release savepoint t"); return r; }
       catch (e) { await q("rollback to savepoint t"); throw e; }
     };
-    const apply = (q: Q, email: string, over: Partial<Record<"phone" | "goal" | "time", string>> = {}) =>
-      tryQ(q, "select public.submit_mentorship_application($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        ["Applicant Example", email, over.phone ?? "(206) 555-0142", "Contractor", true, over.goal ?? "Get consistent with training and run my crew better.", "Long days", "Instagram", over.time ?? "morning"]);
+    const apply = (q: Q, email: string, over: Partial<Record<"phone" | "goal" | "time" | "coach", string>> = {}) =>
+      tryQ(q, "select public.submit_mentorship_application($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        ["Applicant Example", email, over.phone ?? "(206) 555-0142", "Contractor", true, over.goal ?? "Get consistent with training and run my crew better.", "Long days", "Instagram", over.time ?? "morning", over.coach ?? null]);
 
     it("a signed-out visitor can apply: lead valued at the paid-in-full price, follow-up today, call task; no table access", async () => {
       await as(null, async (q) => {
@@ -808,6 +808,35 @@ d("Row Level Security", () => {
         await expect(apply(q, "a@example.test", { time: "midnight" })).rejects.toThrow(/best time/);
         await apply(q, "again@example.test");
         await expect(apply(q, "AGAIN@example.test")).rejects.toThrow(/already have your application/);
+      });
+    });
+
+    it("a preferred coach owns the lead and gets the call task; unknown coaches are refused; visitors can't read the coach list", async () => {
+      await as(null, async (q) => {
+        await q("reset role");
+        await q("insert into public.public_coaches (slug, mentor_id, display_name) values ('test-coach', $1, 'Mentor A') on conflict do nothing", [U.mentorA]);
+        await q("set local role anon");
+        await expect(apply(q, "coach@example.test", { coach: "nobody" })).rejects.toThrow(/choose a coach/);
+        await apply(q, "coach@example.test", { coach: "Test-Coach" });
+        await expect(tryQ(q, "select * from public.public_coaches")).rejects.toThrow(/permission denied/);
+        await q("reset role");
+        const lead = (await q("select id, owner_id, notes from public.leads where email = 'coach@example.test'")).rows[0];
+        expect(lead.owner_id).toBe(U.mentorA);
+        expect(lead.notes).toContain("Preferred coach: Mentor A");
+        const task = (await q("select mentor_id from public.mentor_tasks where notes like '%coach@example.test%'")).rows;
+        expect(task).toEqual([{ mentor_id: U.mentorA }]);
+        // The chosen coach sees the lead; a client sees no coach mappings.
+        await q("set local role authenticated");
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.mentorA]);
+        expect((await q("select count(*)::int n from public.leads where email = 'coach@example.test'")).rows[0].n).toBe(1);
+        await q("select set_config('request.jwt.claim.sub', $1, true)", [U.client1]);
+        expect((await q("select count(*)::int n from public.public_coaches")).rows[0].n).toBe(0);
+      });
+    });
+
+    it("the nine-argument form still works for pages open on the previous release", async () => {
+      await as(null, async (q) => {
+        await tryQ(q, "select public.submit_mentorship_application('Old Page', 'oldpage@example.test', '(206) 555-0100', null, null, 'Still works after the update.', null, null, 'any')");
       });
     });
 

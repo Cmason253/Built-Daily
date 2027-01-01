@@ -42,6 +42,7 @@ Never edit an applied migration; add a new one.
 | `…0035_nutrition_client_meal_times` | `nutrition_plans.client_meal_times` (jsonb array, ≤ 8): times the client moved meals to on their own timeline. The client may write it on their own plan row; the guard trigger still blocks every mentor-owned column, `meal_times` included |
 | `…0036_more_exercises` | Adds 17 shared starter exercises (machines, cables, accessories) with written steps. Data only, idempotent |
 | `…0037_home_workouts` | Adds 13 no-equipment exercises and five "Home:" workout templates built from them. Data only, idempotent |
+| `…0038_preferred_coach` | `public_coaches` (public slug → coach account; RLS on, staff read only). The "Talk to a coach" form takes an optional preferred coach, who then owns the lead and gets the call task |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

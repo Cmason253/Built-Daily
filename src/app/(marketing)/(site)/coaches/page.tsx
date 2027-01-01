@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnrollCta, FadeHero, PageIntro, SitePhoto } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
+import type { PreferredCoach } from "@/lib/domain/application";
 
 export const metadata: Metadata = {
   title: "Meet the coaches",
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 interface Coach {
+  slug: PreferredCoach;
   name: string;
   first: string;
   focus: string;
@@ -22,6 +24,7 @@ interface Coach {
 /** Public coach profiles. Only facts each coach has approved go here. */
 const COACHES: Coach[] = [
   {
+    slug: "ike",
     name: "Ike Ohanson",
     first: "Ike",
     focus: "Leadership, discipline and athletic performance",
@@ -36,6 +39,7 @@ const COACHES: Coach[] = [
     instagram: "kingomeni747",
   },
   {
+    slug: "corey",
     name: "Corey Mason",
     first: "Corey",
     focus: "Business owners, strength and daily structure",
@@ -79,7 +83,7 @@ export default function CoachesPage() {
                 ))}
               </ul>
               <p className="mt-6 font-serif text-xl italic text-gold/90">&ldquo;{c.quote}&rdquo;</p>
-              <Button asChild variant="outline" size="lg" className="mt-6"><Link href="/apply">Apply to work with {c.first}</Link></Button>
+              <Button asChild variant="outline" size="lg" className="mt-6"><Link href={`/apply?coach=${c.slug}`}>Apply to work with {c.first}</Link></Button>
             </div>
           </section>
         ))}

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
-import { BEST_TIMES, type BestTime } from "@/lib/domain/application";
+import { BEST_TIMES, PREFERRED_COACHES, type BestTime, type PreferredCoach } from "@/lib/domain/application";
 import { submitApplication } from "@/server/contact-actions";
 
-export function ApplyForm() {
+export function ApplyForm({ defaultCoach = "" }: { defaultCoach?: PreferredCoach | "" }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -35,7 +35,7 @@ export function ApplyForm() {
         const r = await submitApplication({
           name: v(fd, "name"), email: v(fd, "email"), phone: v(fd, "phone"), occupation: v(fd, "occupation"),
           isBusinessOwner: v(fd, "isBusinessOwner") as "yes" | "no" | "", goal: v(fd, "goal"), obstacle: v(fd, "obstacle"),
-          heardFrom: v(fd, "heardFrom"), bestTime: v(fd, "bestTime") as BestTime, consent: fd.get("consent") === "on",
+          heardFrom: v(fd, "heardFrom"), bestTime: v(fd, "bestTime") as BestTime, preferredCoach: v(fd, "preferredCoach") as PreferredCoach | "", consent: fd.get("consent") === "on",
           website: v(fd, "website"),
         });
         if (r.ok) setSent(true);
@@ -52,6 +52,14 @@ export function ApplyForm() {
             <option value="" disabled>Choose one</option>
             {Object.entries(BEST_TIMES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </NativeSelect>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="a-coach">Preferred coach <span className="text-subtle">(optional)</span></Label>
+          <NativeSelect id="a-coach" name="preferredCoach" defaultValue={defaultCoach}>
+            <option value="">No preference: match me with the best fit</option>
+            {Object.entries(PREFERRED_COACHES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </NativeSelect>
+          <p className="text-xs text-subtle">Not sure? <a href="/coaches" className="text-gold underline-offset-4 hover:underline">Meet the coaches</a>.</p>
         </div>
         <div className="space-y-1.5"><Label htmlFor="a-occ">What do you do? <span className="text-subtle">(optional)</span></Label><Input id="a-occ" name="occupation" maxLength={120} autoComplete="organization-title" /></div>
         <div className="space-y-1.5">
