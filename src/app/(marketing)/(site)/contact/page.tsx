@@ -12,7 +12,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
     <div className="grid gap-12 md:grid-cols-[0.9fr_1.1fr]">
       <div>
         <PageIntro eyebrow="Contact" title="Let's talk.">
-          <p>Questions about the mentorship, enrolling, a payment, or your data. Send a message and you&apos;ll hear back from Corey.</p>
+          <p>Questions about the mentorship, enrolling, a payment, or your data. Send a message and you&apos;ll hear back from our team.</p>
         </PageIntro>
         <dl className="mt-10 space-y-5 text-sm">
           <div><dt className="eyebrow">Replies</dt><dd className="mt-1 text-muted">Within 1–2 business days, Monday to Friday. No replies on Saturdays.</dd></div>

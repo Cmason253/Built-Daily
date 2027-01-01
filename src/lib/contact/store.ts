@@ -57,7 +57,7 @@ export async function saveApplication(a: Application): Promise<void> {
   const now = new Date();
   const source = "Website application";
   if (db.leads.some((l) => l.email === a.email && l.referralSource === source && now.getTime() - new Date(l.createdAt).getTime() < 86_400_000)) {
-    throw new ContactUserError("We already have your application. Corey will be in touch soon.");
+    throw new ContactUserError("We already have your application. A coach will be in touch soon.");
   }
   const owner = db.profiles.find((p) => p.id === DEMO_IDS.mentor);
   const today = toDateKey(now, owner?.timezone ?? "America/Los_Angeles");

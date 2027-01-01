@@ -19,7 +19,7 @@ export function ApplyForm() {
         <CheckCircle2 className="size-7 text-gold" />
         <h2 className="display text-2xl">Application received.</h2>
         <p className="text-sm leading-relaxed text-muted">
-          Thanks. Corey will call you at the time you picked, usually within 1–2 business days. Ready sooner? You can enroll any time.
+          Thanks. A BUILT DAILY coach will call you at the time you picked, usually within 1–2 business days. Ready sooner? You can enroll any time.
         </p>
         <Button asChild variant="outline"><Link href="/enroll">See enrollment options</Link></Button>
       </div>
@@ -69,7 +69,7 @@ export function ApplyForm() {
       <label className="flex items-start gap-3 text-sm text-muted">
         <input type="checkbox" name="consent" required className="mt-0.5 size-4 shrink-0 accent-[#c5a76d]" />
         <span>
-          Corey can call, text or email me about the mentorship. I&apos;ve read the <a href="/privacy" className="underline underline-offset-4">Privacy Policy</a> and{" "}
+          BUILT DAILY can call, text or email me about the mentorship. I&apos;ve read the <a href="/privacy" className="underline underline-offset-4">Privacy Policy</a> and{" "}
           <a href="/consumer-health-data" className="underline underline-offset-4">Consumer Health Data Privacy Policy</a>.
         </span>
       </label>

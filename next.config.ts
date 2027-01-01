@@ -27,6 +27,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The founder About page was retired (BUILT DAILY is a brand, not one person): send old links home.
+  async redirects() { return [{ source: "/about", destination: "/", permanent: true }]; },
   // ADR-001: Cache Components disabled — all authenticated pages render per request.
   poweredByHeader: false,
   // Never echo server-action arguments (check-ins, messages, notes) to the terminal, even in dev.

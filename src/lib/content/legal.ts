@@ -33,7 +33,7 @@ export const TERMS: LegalDoc = {
   summary: "The agreement between you and BUILT DAILY when you use this website, enroll in a program, or use the client app.",
   sections: [
     { id: "who", heading: "1. Who we are", body: [
-      "BUILT DAILY (\"BUILT DAILY\", \"we\", \"us\") is a private mentorship and personal development business founded by Corey Mason and based in Washington State. These Terms apply to the BUILT DAILY website, the BUILT DAILY client and mentor app, and every program we sell.",
+      "BUILT DAILY (\"BUILT DAILY\", \"we\", \"us\") is a private mentorship and personal development business based in Washington State. These Terms apply to the BUILT DAILY website, the BUILT DAILY client and mentor app, and every program we sell.",
       "By creating an account, enrolling, or using the app you agree to these Terms and to our Privacy Policy. If you don't agree, please don't use the service.",
     ] },
     { id: "eligibility", heading: "2. Who can use BUILT DAILY", body: [

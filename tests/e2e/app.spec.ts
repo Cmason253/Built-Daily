@@ -717,7 +717,7 @@ test.describe("public site pages", () => {
 
   test("every public page loads with the crisis notice and legal links in the footer @mobile", async ({ page }) => {
     const pages: [string, RegExp][] = [
-      ["/about", /Corey Mason/], ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],
+      ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],
       ["/mentorship", /Eight weeks\. One mentor/], ["/faq", /Questions, answered/], ["/contact", /Let's talk/],
       ["/terms", /Terms of Service/], ["/privacy", /Privacy Policy/], ["/consumer-health-data", /Consumer Health Data Privacy Policy/],
     ];
@@ -856,8 +856,8 @@ test.describe("apply for mentorship", () => {
   test("visitor applies without paying; the lead lands in the pipeline with a call task @mobile", async ({ page }, testInfo) => {
     const name = `Casey ${testInfo.project.name === "mobile" ? "Mobile" : "Desktop"} ${Date.now() % 100000}`;
     await page.goto("/");
-    await page.getByRole("link", { name: "Talk to Corey first" }).first().click();
-    await expect(page.getByRole("heading", { name: "Talk to Corey first." })).toBeVisible();
+    await page.getByRole("link", { name: "Talk to a coach first" }).first().click();
+    await expect(page.getByRole("heading", { name: "Talk to a coach first." })).toBeVisible();
 
     await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByLabel("Email", { exact: true }).fill(`casey.${Date.now()}@demo.builtdaily.test`);

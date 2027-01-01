@@ -19,7 +19,7 @@ export default function HomePage() {
 
       <main>
         <section className="relative overflow-hidden">
-          {/* Full-bleed founder photo: no frame, edges fade into the page so the headline can sit over it. */}
+          {/* Full-bleed hero photo: no frame, edges fade into the page so the headline can sit over it. */}
           <div
             className="absolute inset-x-0 top-0 h-[34rem] md:inset-y-0 md:left-auto md:right-0 md:h-auto md:w-[62%]"
             style={{
@@ -29,7 +29,7 @@ export default function HomePage() {
               WebkitMaskComposite: "source-in",
             }}
           >
-            <Image src="/photos/founder-gym-bw.webp" alt="Corey Mason in the gym, black and white" fill priority sizes="(min-width: 768px) 62vw, 100vw" className="object-cover object-[50%_20%]" />
+            <Image src="/photos/founder-gym-bw.webp" alt="Training in the gym, black and white" fill priority sizes="(min-width: 768px) 62vw, 100vw" className="object-cover object-[50%_20%]" />
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-24 bg-[linear-gradient(180deg,#0d0d0d_0%,transparent_100%)] md:block" />
           {/* Phones: darken under the text so it stays readable over the photo. */}
@@ -37,7 +37,7 @@ export default function HomePage() {
 
           <div className="relative z-10 mx-auto max-w-6xl px-5 pb-24 pt-[19rem] md:px-8 md:pb-32 md:pt-28">
             <div className="animate-fade-up max-w-2xl">
-              <p className="eyebrow !text-gold">Private mentorship · Founded by Corey Mason</p>
+              <p className="eyebrow !text-gold">Private mentorship · Eight weeks</p>
               <h1 className="display mt-5 text-[2.6rem] leading-[1.02] drop-shadow-[0_2px_24px_rgba(0,0,0,0.6)] md:text-[4.8rem]">BECOME THE BEST VERSION YOU&apos;RE CAPABLE OF BEING.</h1>
               <p className="mt-6 max-w-xl text-base leading-relaxed text-muted md:text-lg">
                 An exclusive eight-week private mentorship designed to elevate your mindset, physical fitness, discipline and professional life.
@@ -75,7 +75,7 @@ export default function HomePage() {
               <p className="mt-5 text-sm leading-relaxed text-muted">
                 Weekly 45-minute one-on-one sessions, daily commitments across all three pillars, and a mentor who knows exactly where you stand. Your full eight-week plan is built around you when you enroll.
               </p>
-              <SitePhoto src="/photos/training-press.webp" alt="Corey Mason training on a seated press" className="mt-6 aspect-[4/3] md:mt-8 md:aspect-[4/5]" position="50% 35%" />
+              <SitePhoto src="/photos/training-press.webp" alt="Training on a seated press" className="mt-6 aspect-[4/3] md:mt-8 md:aspect-[4/5]" position="50% 35%" />
             </div>
             <ol className="grid gap-3 self-center sm:grid-cols-2">
               {PROGRAM_OUTCOMES.map((o) => (
@@ -111,9 +111,9 @@ export default function HomePage() {
             </ul>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now <ArrowRight /></Link></Button>
-              <Button asChild variant="outline" size="lg"><Link href="/apply">Talk to Corey first</Link></Button>
+              <Button asChild variant="outline" size="lg"><Link href="/apply">Talk to a coach first</Link></Button>
             </div>
-            <p className="mt-3 text-xs text-subtle">Not ready to pay? Apply in a minute and Corey will call you.</p>
+            <p className="mt-3 text-xs text-subtle">Not ready to pay? Apply in a minute and a coach will call you.</p>
           </div>
         </section>
       </main>

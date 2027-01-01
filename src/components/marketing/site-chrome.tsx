@@ -7,7 +7,6 @@ import { MobileMenu } from "./mobile-menu";
 export const SITE_NAV = [
   { href: "/method", label: "The Method" },
   { href: "/mentorship", label: "Mentorship" },
-  { href: "/about", label: "About" },
   { href: "/faq", label: "FAQ" },
 ];
 
@@ -31,7 +30,7 @@ export function SiteHeader() {
 
 const FOOTER_LINKS = [
   { heading: "Program", links: [{ href: "/method", label: "The BUILT DAILY Method" }, { href: "/mentorship", label: "Private Mentorship" }, { href: "/philosophy", label: "Our Philosophy" }, { href: "/enroll", label: "Enroll" }, { href: "/apply", label: "Apply for a call" }] },
-  { heading: "Company", links: [{ href: "/about", label: "About Corey Mason" }, { href: "/faq", label: "FAQ" }, { href: "/contact", label: "Contact" }, { href: "/login", label: "Client login" }] },
+  { heading: "Company", links: [{ href: "/faq", label: "FAQ" }, { href: "/contact", label: "Contact" }, { href: "/login", label: "Client login" }] },
   { heading: "Legal", links: [{ href: "/terms", label: "Terms of Service" }, { href: "/privacy", label: "Privacy Policy" }, { href: "/consumer-health-data", label: "Consumer Health Data Privacy Policy" }] },
 ];
 
@@ -122,7 +121,7 @@ export function EnrollCta({ title = "Ready to start?", line = "Fill out a short 
       <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">{line}</p>
       <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild variant="primary" size="lg"><Link href="/enroll">Enroll now</Link></Button>
-        <Button asChild variant="outline" size="lg"><Link href="/apply">Talk to Corey first</Link></Button>
+        <Button asChild variant="outline" size="lg"><Link href="/apply">Talk to a coach first</Link></Button>
       </div>
     </section>
   );
