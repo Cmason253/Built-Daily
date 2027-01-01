@@ -717,7 +717,7 @@ test.describe("public site pages", () => {
 
   test("every public page loads with the crisis notice and legal links in the footer @mobile", async ({ page }) => {
     const pages: [string, RegExp][] = [
-      ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],
+      ["/coaches", /Meet the coaches/], ["/philosophy", /Automate the administration/], ["/method", /MIND\. BODY\. PURPOSE\./],
       ["/mentorship", /Eight weeks\. One mentor/], ["/faq", /Questions, answered/], ["/contact", /Let's talk/],
       ["/terms", /Terms of Service/], ["/privacy", /Privacy Policy/], ["/consumer-health-data", /Consumer Health Data Privacy Policy/],
     ];

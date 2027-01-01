@@ -7,6 +7,7 @@ import { MobileMenu } from "./mobile-menu";
 export const SITE_NAV = [
   { href: "/method", label: "The Method" },
   { href: "/mentorship", label: "Mentorship" },
+  { href: "/coaches", label: "Coaches" },
   { href: "/faq", label: "FAQ" },
 ];
 
@@ -30,7 +31,7 @@ export function SiteHeader() {
 
 const FOOTER_LINKS = [
   { heading: "Program", links: [{ href: "/method", label: "The BUILT DAILY Method" }, { href: "/mentorship", label: "Private Mentorship" }, { href: "/philosophy", label: "Our Philosophy" }, { href: "/enroll", label: "Enroll" }, { href: "/apply", label: "Apply for a call" }] },
-  { heading: "Company", links: [{ href: "/faq", label: "FAQ" }, { href: "/contact", label: "Contact" }, { href: "/login", label: "Client login" }] },
+  { heading: "Company", links: [{ href: "/coaches", label: "Meet the coaches" }, { href: "/faq", label: "FAQ" }, { href: "/contact", label: "Contact" }, { href: "/login", label: "Client login" }] },
   { heading: "Legal", links: [{ href: "/terms", label: "Terms of Service" }, { href: "/privacy", label: "Privacy Policy" }, { href: "/consumer-health-data", label: "Consumer Health Data Privacy Policy" }] },
 ];
 

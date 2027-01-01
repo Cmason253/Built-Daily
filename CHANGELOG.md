@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- New public page: Meet the coaches (/coaches), with profiles for Ike Ohanson and Corey Mason, each with photo, background, Instagram link and an "Apply to work with" button. Linked in the top menu and footer.
 - Website is now BUILT DAILY the brand, not one person: removed the About page (old /about links redirect home) and every mention of the founder's name on public pages, the apply form and the Terms. Photos stay. "Talk to Corey first" is now "Talk to a coach first".
 - Home page headline now reads "Become the best version you're capable of being."
 - Workouts: at-home training. 13 no-equipment exercises, each with an animated figure and form cues (bodyweight squat, reverse lunge, glute bridge, jumping jacks, mountain climbers, superman, pike push-up, wall sit, bird dog, calf raise, chair dip, knee push-up, high knees), plus five ready-made templates: Home: Beginner Full Body, Full Body, Lower Body, Upper Body & Core, and 20-Minute HIIT (migration 37).
