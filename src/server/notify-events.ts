@@ -40,6 +40,22 @@ export function notifyClientActivity(mentorId: string, clientId: string, clientN
   });
 }
 
+/** A paid enrollment → the assigned coach and every administrator (push + email, no payment details). */
+export function notifyNewEnrollment(clientId: string, name: string, mentorId: string | null) {
+  runLater(async () => {
+    const ids = new Set(await getAutomationJobStore().adminIds());
+    if (mentorId) ids.add(mentorId);
+    for (const id of ids) {
+      await deliver({
+        rule: "event_client_activity", recipientId: id, audience: "mentor",
+        title: `New client enrolled: ${name}`,
+        body: id === mentorId ? `${first(name)} paid and is your client. They're finishing onboarding now.` : `${first(name)} paid and is finishing onboarding now.`,
+        path: `/mentor/clients/${clientId}`, dedupeKey: `enrolled:${clientId}`, pushEveryTime: true,
+      });
+    }
+  });
+}
+
 /** Website application or contact message → every administrator. */
 export function notifyNewLead(kind: "application" | "contact", name: string) {
   const now = getNow();

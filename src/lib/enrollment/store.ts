@@ -46,7 +46,8 @@ export interface EnrollmentStore {
   getApplication(applicationId: string): Promise<ApplicationRecord | null>;
   /** Find or create the applicant's login. `inviteRedirect` is where the set-password email lands. */
   ensureAccount(app: ApplicationRecord, inviteRedirect: string): Promise<{ userId: string; invited: boolean }>;
-  provision(p: PaidCheckout & { userId: string }): Promise<{ enrollmentId: string }>;
+  /** mentorId: the coach the client was assigned (null when an earlier call already provisioned it). */
+  provision(p: PaidCheckout & { userId: string }): Promise<{ enrollmentId: string; mentorId?: string | null }>;
   markFailed(applicationId: string, reason: string): Promise<void>;
   recordInstallment(p: InstallmentPaid): Promise<{ paid: number; total: number } | null>;
   recordInstallmentFailure(subscriptionId: string, invoiceId: string, reason: string): Promise<void>;

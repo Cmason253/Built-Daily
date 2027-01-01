@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, TicketPercent } from "lucide-react";
+import { Plus, TicketPercent, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
 import { describeDiscount, discountScope, discountState, type DiscountCode, type DiscountKind } from "@/lib/domain/discounts";
 import { formatDateKey } from "@/lib/domain/dates";
-import { createDiscountCode, setDiscountActive } from "@/server/discount-actions";
+import { createDiscountCode, deleteDiscountCode, setDiscountActive } from "@/server/discount-actions";
 
 const STATE = {
   active: { label: "Active", tone: "success" },
@@ -19,6 +19,7 @@ const STATE = {
 
 function CodeRow({ d, now }: { d: DiscountCode; now: Date }) {
   const { pending, run } = useAction();
+  const [confirming, setConfirming] = useState(false);
   const state = discountState(d, now);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" data-testid="discount-code">
@@ -29,11 +30,22 @@ function CodeRow({ d, now }: { d: DiscountCode; now: Date }) {
         Used {d.timesRedeemed}{d.maxRedemptions ? ` of ${d.maxRedemptions}` : ""} time{(d.maxRedemptions ?? d.timesRedeemed) === 1 ? "" : "s"}
         {d.expiresOn ? ` · Ends ${formatDateKey(d.expiresOn)}` : ""}
       </span>
-      <span className="ml-auto">
-        <Button size="sm" variant={d.active ? "ghost" : "outline"} disabled={pending} aria-label={d.active ? `Turn off ${d.code}` : `Turn on ${d.code}`}
-          onClick={() => run(() => setDiscountActive({ id: d.id, active: !d.active }))}>
-          {d.active ? "Turn off" : "Turn on"}
-        </Button>
+      <span className="ml-auto flex items-center gap-1.5">
+        {confirming ? (
+          <>
+            <span className="text-xs text-muted">Delete {d.code}?</span>
+            <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => deleteDiscountCode({ id: d.id }))}>{pending ? "Deleting…" : "Delete"}</Button>
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>Cancel</Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant={d.active ? "ghost" : "outline"} disabled={pending} aria-label={d.active ? `Turn off ${d.code}` : `Turn on ${d.code}`}
+              onClick={() => run(() => setDiscountActive({ id: d.id, active: !d.active }))}>
+              {d.active ? "Turn off" : "Turn on"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={pending} aria-label={`Delete ${d.code}`} onClick={() => setConfirming(true)}><Trash2 /></Button>
+          </>
+        )}
       </span>
     </li>
   );

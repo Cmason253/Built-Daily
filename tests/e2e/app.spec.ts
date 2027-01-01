@@ -30,7 +30,7 @@ test.describe("public & auth", () => {
 test.describe("mentor command center", () => {
   test.beforeEach(async ({ page }) => signIn(page, "Corey Mason"));
 
-  test("admin creates a discount code and turns it off", async ({ page }) => {
+  test("admin creates a discount code, turns it off and deletes it", async ({ page }) => {
     await page.goto("/mentor/settings");
     const form = page.getByTestId("discount-form");
     await expect(form).toBeVisible();
@@ -50,6 +50,13 @@ test.describe("mentor command center", () => {
     await row.getByRole("button", { name: "Turn off NEWYEAR200" }).click();
     await expect(row).toContainText("Off");
     await expect(row.getByRole("button", { name: "Turn on NEWYEAR200" })).toBeVisible();
+    await row.getByRole("button", { name: "Delete NEWYEAR200" }).click();
+    await row.getByRole("button", { name: "Cancel" }).click();
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "Delete NEWYEAR200" }).click();
+    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText(/Code deleted/)).toBeVisible();
+    await expect(page.getByTestId("discount-code").filter({ hasText: "NEWYEAR200" })).toHaveCount(0);
   });
 
   test("shows five clients and a priority queue", async ({ page }) => {

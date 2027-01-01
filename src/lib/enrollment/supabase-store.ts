@@ -94,7 +94,8 @@ export function supabaseEnrollmentStore(): EnrollmentStore {
         }),
         "provision",
       );
-      return { enrollmentId: id as string };
+      const { data: e } = await sb.from("program_enrollments").select("mentor_id").eq("id", id as string).maybeSingle();
+      return { enrollmentId: id as string, mentorId: (e?.mentor_id as string | undefined) ?? null };
     },
 
     async markFailed(id, reason) {

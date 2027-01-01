@@ -3,6 +3,8 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Discount codes can be deleted (Settings). Deleting switches the code off in Stripe, hides it, and deletes its coupon; clients already paying with it keep their discount.
+- New paid enrollments now send a push notification and email ("New client enrolled: name") to the assigned coach and every administrator, not just an in-app alert.
 - Enroll form: optional "Preferred coach" dropdown. When the payment clears, that coach becomes the client's mentor and gets the welcome task; /enroll?coach=ike preselects (migration 39).
 - Coaches page: Ike's background now says "Basketball coach".
 - Talk to a coach form: optional "Preferred coach" dropdown (Ike Ohanson, Corey Mason, or no preference). The chosen coach owns the new lead and gets the call task; "Apply to work with …" on the coaches page preselects them (migration 38).

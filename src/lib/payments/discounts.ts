@@ -14,6 +14,8 @@ export interface DiscountStore {
   list(): Promise<DiscountCode[]>;
   create(input: DiscountCodeInput): Promise<DiscountCode>;
   setActive(id: string, active: boolean): Promise<void>;
+  /** Removes the code from the list for good. Clients already paying with it keep their discount. */
+  remove(id: string): Promise<void>;
 }
 
 const CURRENCY = "usd";
@@ -37,7 +39,7 @@ function stripeStore(): DiscountStore {
     mode: stripeKeyMode() === "live" ? "stripe-live" : "stripe-test",
     async list() {
       const res = await stripe.promotionCodes.list({ limit: 100, expand: ["data.promotion.coupon"] });
-      return res.data.map(fromStripe).filter((d): d is DiscountCode => d !== null);
+      return res.data.filter((p) => p.metadata?.deleted !== "1").map(fromStripe).filter((d): d is DiscountCode => d !== null);
     },
     async create(v) {
       const existing = await stripe.promotionCodes.list({ code: v.code, active: true, limit: 1 });
@@ -66,6 +68,13 @@ function stripeStore(): DiscountStore {
     async setActive(id, active) {
       await stripe.promotionCodes.update(id, { active });
     },
+    async remove(id) {
+      // Stripe can't delete a promotion code: switch it off, hide it, then delete its coupon so it can never be used again.
+      const p = await stripe.promotionCodes.update(id, { active: false, metadata: { deleted: "1" } });
+      const coupon = p.promotion.coupon;
+      const couponId = typeof coupon === "string" ? coupon : coupon?.id;
+      if (couponId) await stripe.coupons.del(couponId).catch(() => {});
+    },
   };
 }
 
@@ -87,6 +96,9 @@ function demoStore(): DiscountStore {
       const d = s.codes.find((c) => c.id === id);
       if (!d) throw new DiscountUserError("That code no longer exists.");
       d.active = active;
+    },
+    async remove(id) {
+      s.codes = s.codes.filter((c) => c.id !== id);
     },
   };
 }

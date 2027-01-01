@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { installmentCancelAt } from "@/lib/domain/enrollment";
 import type { EnrollmentStore, PaidCheckout } from "@/lib/enrollment/store";
 import { getStripe } from "@/lib/payments/stripe";
+import { notifyNewEnrollment } from "@/server/notify-events";
 
 /**
  * What happens after money moves. Called by the verified Stripe webhook (and by the simulated
@@ -18,7 +19,8 @@ export async function fulfillPaidCheckout(store: EnrollmentStore, paid: PaidChec
   if (app.status === "provisioned" && app.clientId) return { clientId: app.clientId, invited: false };
   try {
     const { userId, invited } = await store.ensureAccount(app, inviteRedirect(origin));
-    await store.provision({ ...paid, userId });
+    const { mentorId } = await store.provision({ ...paid, userId });
+    notifyNewEnrollment(userId, app.fullName, mentorId ?? null);
     return { clientId: userId, invited };
   } catch (e) {
     await store.markFailed(paid.applicationId, e instanceof Error ? e.message : "provisioning failed");

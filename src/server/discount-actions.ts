@@ -45,3 +45,16 @@ export async function setDiscountActive(input: { id: string; active: boolean }):
     return fail(e, "discount toggle");
   }
 }
+
+export async function deleteDiscountCode(input: { id: string }): Promise<ActionResult> {
+  try {
+    const { id } = z.object({ id: z.string().regex(/^promo_[A-Za-z0-9-]+$/) }).parse(input);
+    const { viewer, store, repo } = await adminGuard();
+    await store.remove(id);
+    await repo.writeAudit({ actorId: viewer.id, action: "discount.deleted", entityType: "stripe_promotion_code", entityId: id, clientId: null });
+    revalidatePath("/mentor/settings");
+    return { ok: true, message: "Code deleted. Anyone already paying with it keeps their discount." };
+  } catch (e) {
+    return fail(e, "discount delete");
+  }
+}

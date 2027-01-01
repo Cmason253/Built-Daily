@@ -119,7 +119,7 @@ export const demoEnrollmentStore: EnrollmentStore = {
       priority: "high", showInPriorities: true, dueDate: paidOn, completedAt: null, createdAt: new Date().toISOString(),
     });
     db.auditLogs.push({ actorId: "system", action: "enrollment.provisioned", entityType: "enrollment", entityId: enrollmentId, clientId: p.userId, createdAt: new Date().toISOString() });
-    return { enrollmentId };
+    return { enrollmentId, mentorId };
   },
 
   async markFailed(id) {

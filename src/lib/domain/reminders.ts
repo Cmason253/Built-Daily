@@ -89,7 +89,7 @@ export const EVENT_INFO: Record<EventKey, { name: string; description: string }>
   event_new_message: { name: "New message", description: "When you or a client sends a direct message, the other person gets a push and a short email (at most one email per 30 minutes per conversation)." },
   event_portal_update: { name: "Plan updated", description: "When you change a client's commitments, goals, program week or shared notes, they get a heads-up (at most one every 2 hours)." },
   event_commitment_reminder: { name: "Commitment reminders", description: "A push notification at the time of a commitment that has a reminder set (by you or the client), if it isn't done yet. Once per commitment per day." },
-  event_client_activity: { name: "Client activity", description: "You get notified when a client asks for a check-in, finishes an assessment, or someone applies on the website." },
+  event_client_activity: { name: "Client activity", description: "You get notified when a client asks for a check-in, finishes an assessment, someone applies on the website, or a new client pays and enrolls." },
 };
 export type RuleKey = ReminderKey | EventKey;
 export const ALL_RULE_KEYS: RuleKey[] = [...REMINDER_KEYS, ...EVENT_KEYS];
