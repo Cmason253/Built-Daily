@@ -1260,6 +1260,41 @@ test.describe("team", () => {
   });
 });
 
+test.describe("remove client", () => {
+  test("admin removes a client, they drop off every list and can't sign in, then restores them", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo clients: run once");
+    test.setTimeout(90_000);
+    const ALEX = "00000000-0000-4000-8000-000000000106";
+    await signIn(page, "Corey Mason");
+    await page.goto(`/mentor/clients/${ALEX}`);
+    await page.getByRole("button", { name: "Remove client" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Remove client" }).click();
+    await page.getByRole("button", { name: "Yes, remove" }).click();
+    await expect(page.getByText(/Client removed/)).toBeVisible();
+    await expect(page).toHaveURL(/\/mentor$/);
+
+    await page.goto(`/mentor/clients/${ALEX}`);
+    await expect(page.getByRole("button", { name: "Remove client" })).toHaveCount(0);
+    await page.goto("/mentor/team");
+    await expect(page.getByLabel("Mentor for Alex Morgan")).toHaveCount(0);
+    await expect(page.getByTestId("removed-clients")).toContainText("Alex Morgan");
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await cp.goto("/login");
+    await cp.getByRole("button", { name: /Alex Morgan/ }).click();
+    await cp.waitForTimeout(1500);
+    await cp.goto("/client");
+    await expect(cp).toHaveURL(/\/login/);
+    await other.close();
+
+    await page.getByRole("button", { name: "Restore Alex" }).click();
+    await expect(page.getByText(/Client restored/)).toBeVisible();
+    await expect(page.getByLabel("Mentor for Alex Morgan")).toBeVisible();
+  });
+});
+
 test.describe("messages inbox", () => {
   test("client message shows unread in the inbox; mentor opens the thread and replies", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo messages: run once");

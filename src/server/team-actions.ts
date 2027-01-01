@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/auth/viewer";
 import { env } from "@/lib/config/env";
 import { getRepository } from "@/lib/repo";
+import { getStripe, stripeConfigured } from "@/lib/payments/stripe";
 import { getTeamStore, TeamUserError } from "@/lib/team/store";
 import { failure, UserFacingError, type ActionResult } from "./shared";
 
@@ -77,5 +78,30 @@ export async function setMentorActive(input: { userId: string; active: boolean }
     return { ok: true, message: moved ? `Access turned off. ${moved} client${moved === 1 ? "" : "s"} moved back to you.` : "Access turned off." };
   } catch (e) {
     return fail(e, "team access");
+  }
+}
+
+/**
+ * Remove a client: login off, hidden everywhere, unpaid installments cancelled (in the database and in
+ * Stripe). Records and payment history stay. Restore turns the login back on; cancelled billing stays off.
+ */
+export async function setClientRemoved(input: { clientId: string; removed: boolean }): Promise<ActionResult> {
+  try {
+    const { clientId, removed } = z.object({ clientId: z.uuid(), removed: z.boolean() }).parse(input);
+    const { store } = await adminGuard();
+    const subs = await store.setClientActive(clientId, !removed);
+    let stripeFailed = 0;
+    if (removed && subs.length && stripeConfigured()) {
+      const stripe = getStripe();
+      for (const id of subs) {
+        try { await stripe.subscriptions.cancel(id); } catch { stripeFailed++; }
+      }
+    }
+    refresh();
+    if (!removed) return { ok: true, message: "Client restored. They can sign in again. Set up a new plan if they're paying again." };
+    if (stripeFailed) return { ok: true, message: `Client removed, but ${stripeFailed} Stripe payment plan couldn't be cancelled. Cancel it in your Stripe dashboard.` };
+    return { ok: true, message: subs.length ? "Client removed. Their remaining payments are cancelled and they can no longer sign in." : "Client removed. They can no longer sign in." };
+  } catch (e) {
+    return fail(e, "client remove");
   }
 }

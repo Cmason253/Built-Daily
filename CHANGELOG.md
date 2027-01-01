@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Remove client (administrator, bottom of the client profile): login off, hidden from every list, reminders and Crew chat, unpaid installments cancelled in Stripe. Records and payment history are kept; restore from Team → Removed clients (migration 40).
 - Discount codes can be deleted (Settings). Deleting switches the code off in Stripe, hides it, and deletes its coupon; clients already paying with it keep their discount.
 - New paid enrollments now send a push notification and email ("New client enrolled: name") to the assigned coach and every administrator, not just an in-app alert.
 - Enroll form: optional "Preferred coach" dropdown. When the payment clears, that coach becomes the client's mentor and gets the welcome task; /enroll?coach=ike preselects (migration 39).

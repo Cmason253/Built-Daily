@@ -20,7 +20,7 @@ export async function loadTeam(): Promise<TeamView> {
   return {
     viewerId: viewer.id,
     members: members
-      .map((m) => ({ ...m, avatarUrl: photos.get(m.id) ?? null, clientCount: clients.filter((c) => c.mentorId === m.id).length }))
+      .map((m) => ({ ...m, avatarUrl: photos.get(m.id) ?? null, clientCount: clients.filter((c) => c.mentorId === m.id && !c.removed).length }))
       .sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || Number(b.active) - Number(a.active) || a.fullName.localeCompare(b.fullName)),
     clients,
   };

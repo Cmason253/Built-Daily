@@ -33,10 +33,12 @@ export const demoRepository: Repository = {
     return clone(demoDb().profiles.find((p) => p.id === userId) ?? null);
   },
   async listClientIdsForMentor(mentorId) {
-    return demoDb().assignments.filter((a) => a.mentorId === mentorId).map((a) => a.clientId);
+    const db = demoDb();
+    return db.assignments.filter((a) => a.mentorId === mentorId && !db.profiles.find((p) => p.id === a.clientId)?.deactivatedAt).map((a) => a.clientId);
   },
   async listAllClientIds() {
-    return demoDb().clientProfiles.map((c) => c.clientId);
+    const db = demoDb();
+    return db.clientProfiles.filter((c) => !db.profiles.find((p) => p.id === c.clientId)?.deactivatedAt).map((c) => c.clientId);
   },
   async getMentorIdForClient(clientId) {
     return demoDb().assignments.find((a) => a.clientId === clientId)?.mentorId ?? null;

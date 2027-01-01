@@ -21,6 +21,8 @@ export interface TeamClient {
   id: string;
   fullName: string;
   mentorId: string | null;
+  /** Removed by the administrator (migration 40): login off, hidden from lists, records kept. */
+  removed: boolean;
 }
 
 /**
@@ -36,6 +38,8 @@ export interface TeamStore {
   assignClient(clientId: string, mentorId: string): Promise<void>;
   /** Returns how many clients came back to the administrator when turning access off. */
   setActive(by: string, userId: string, active: boolean): Promise<number>;
+  /** Remove (active=false) or restore a client. Returns Stripe subscription ids to cancel. */
+  setClientActive(clientId: string, active: boolean): Promise<string[]>;
 }
 
 export class TeamUserError extends Error {}
@@ -59,7 +63,7 @@ function demoTeamStore(): TeamStore {
     },
     async listClients() {
       return db.profiles.filter((p) => p.roles.includes("client")).map((p) => ({
-        id: p.id, fullName: p.fullName, mentorId: db.assignments.find((a) => a.clientId === p.id)?.mentorId ?? null,
+        id: p.id, fullName: p.fullName, mentorId: db.assignments.find((a) => a.clientId === p.id)?.mentorId ?? null, removed: !!p.deactivatedAt,
       }));
     },
     async inviteMentor(_by, input) {
@@ -91,6 +95,13 @@ function demoTeamStore(): TeamStore {
       let moved = 0;
       for (const a of db.assignments) if (a.mentorId === userId) { a.mentorId = by; moved++; }
       return moved;
+    },
+    async setClientActive(clientId, active) {
+      const c = member(clientId);
+      if (!c || !c.roles.includes("client")) throw new TeamUserError("That person isn't a client.");
+      if (isStaff(c.roles)) throw new TeamUserError("Team members can't be removed here. Use the Team page.");
+      c.deactivatedAt = active ? null : (c.deactivatedAt ?? new Date().toISOString());
+      return [];
     },
   };
 }
@@ -141,11 +152,11 @@ async function supabaseTeamStore(): Promise<TeamStore> {
       if (!cps.length) return [];
       const ids = cps.map((c) => c.client_id);
       const [profiles, assigns] = await Promise.all([
-        sb.from("profiles").select("id, full_name").in("id", ids).order("full_name"),
+        sb.from("profiles").select("id, full_name, deactivated_at").in("id", ids).order("full_name"),
         sb.from("mentor_client_assignments").select("client_id, mentor_id").in("client_id", ids).is("ended_at", null).eq("is_primary", true),
       ]);
       const a = check(assigns, "assignments") ?? [];
-      return (check(profiles, "client names") ?? []).map((p) => ({ id: p.id, fullName: p.full_name, mentorId: a.find((x) => x.client_id === p.id)?.mentor_id ?? null }));
+      return (check(profiles, "client names") ?? []).map((p) => ({ id: p.id, fullName: p.full_name, mentorId: a.find((x) => x.client_id === p.id)?.mentor_id ?? null, removed: !!p.deactivated_at }));
     },
     async inviteMentor(by, input) {
       const email = input.email.toLowerCase();
@@ -172,6 +183,9 @@ async function supabaseTeamStore(): Promise<TeamStore> {
     },
     async setActive(_by, userId, active) {
       return Number(check(await sb.rpc("set_staff_active", { p_user: userId, p_active: active }), "set active") ?? 0);
+    },
+    async setClientActive(clientId, active) {
+      return ((check(await sb.rpc("set_client_active", { p_client: clientId, p_active: active }), "client access") ?? []) as string[]);
     },
   };
 }

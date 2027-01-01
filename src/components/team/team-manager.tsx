@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input, Label, NativeSelect } from "@/components/ui/input";
 import type { TeamView } from "@/lib/dal/team";
 import { initialsOf } from "@/lib/domain/community";
-import { assignClientMentor, inviteMentor, setMentorActive } from "@/server/team-actions";
+import { assignClientMentor, inviteMentor, setClientRemoved, setMentorActive } from "@/server/team-actions";
 
 function InviteDialog() {
   const [open, setOpen] = useState(false);
@@ -40,6 +40,8 @@ function InviteDialog() {
 export function TeamManager({ view }: { view: TeamView }) {
   const { pending, run } = useAction();
   const active = view.members.filter((m) => m.active);
+  const clients = view.clients.filter((c) => !c.removed);
+  const removed = view.clients.filter((c) => c.removed);
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section aria-labelledby="team-title" className="min-w-0 space-y-3">
@@ -78,9 +80,9 @@ export function TeamManager({ view }: { view: TeamView }) {
 
       <section aria-labelledby="assign-title" className="min-w-0 space-y-3">
         <h2 id="assign-title" className="display">Client assignments</h2>
-        {view.clients.length === 0 ? <p className="rounded-2xl border border-line bg-card p-5 text-sm text-muted">No clients yet.</p> : (
+        {clients.length === 0 ? <p className="rounded-2xl border border-line bg-card p-5 text-sm text-muted">No clients yet.</p> : (
           <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
-            {view.clients.map((c) => (
+            {clients.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-0 truncate text-sm">{c.fullName}</span>
                 <NativeSelect aria-label={`Mentor for ${c.fullName}`} className="w-48 max-w-full" value={c.mentorId ?? ""} disabled={pending}
@@ -94,6 +96,20 @@ export function TeamManager({ view }: { view: TeamView }) {
           </ul>
         )}
         <p className="text-xs text-subtle">Moving a client takes effect immediately: the new mentor sees their full history, and the old one loses access.</p>
+        {removed.length > 0 && (
+          <div className="space-y-2 pt-3">
+            <h3 className="text-sm font-semibold">Removed clients</h3>
+            <ul className="divide-y divide-line rounded-2xl border border-line bg-card" data-testid="removed-clients">
+              {removed.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <span className="min-w-0 truncate text-sm text-muted">{c.fullName}</span>
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setClientRemoved({ clientId: c.id, removed: false }))}>Restore {c.fullName.split(/\s+/)[0]}</Button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-subtle">Restoring turns their login back on. Cancelled payments stay cancelled.</p>
+          </div>
+        )}
       </section>
     </div>
   );

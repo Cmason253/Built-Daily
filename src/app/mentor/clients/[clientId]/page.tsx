@@ -1,4 +1,5 @@
 import { ArrowLeft, BookOpen, CalendarClock, CalendarRange, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Salad, Target, Video } from "lucide-react";
+import { RemoveClient } from "@/components/mentor/remove-client";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentCompare } from "@/components/assessments/assessment-compare";
@@ -293,6 +294,7 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
           )}
         </div>
       </div>
+      {d.viewer.isAdmin && <RemoveClient clientId={s.id} name={s.name} />}
     </div>
   );
 }

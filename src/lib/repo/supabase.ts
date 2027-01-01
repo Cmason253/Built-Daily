@@ -60,6 +60,7 @@ const mapHabit = (h: any): Habit => {
     oneTimeDate: v.frequency === "one_time" ? v.one_time_date : null,
   }));
   const current = schedules[schedules.length - 1];
+
   return {
     id: h.id,
     clientId: h.client_id,
@@ -164,7 +165,13 @@ const mapTask = (t: any): MentorTask => ({
 export async function createSupabaseRepository(client?: SupabaseClient): Promise<Repository> {
   const sb: SupabaseClient = client ?? (await createSupabaseServerClient());
 
-  const repo: Repository = {
+  /** Removed clients (migration 40) keep their records but drop out of every list and access check. */
+  const withoutRemoved = async (ids: string[]): Promise<string[]> => {
+    if (!ids.length) return ids;
+    const res = await sb.from("profiles").select("id").in("id", ids).is("deactivated_at", null);
+    const keep = new Set(rows(res, "active clients").map((r: any) => r.id as string));
+    return ids.filter((id) => keep.has(id));
+  };  const repo: Repository = {
     async getProfile(userId) {
       const [p, r] = await Promise.all([
         sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
@@ -176,11 +183,11 @@ export async function createSupabaseRepository(client?: SupabaseClient): Promise
     },
     async listClientIdsForMentor(mentorId) {
       const res = await sb.from("mentor_client_assignments").select("client_id").eq("mentor_id", mentorId).is("ended_at", null);
-      return rows(res, "assignments").map((r: any) => r.client_id);
+      return withoutRemoved(rows(res, "assignments").map((r: any) => r.client_id));
     },
     async listAllClientIds() {
       const res = await sb.from("client_profiles").select("client_id");
-      return rows(res, "clients").map((r: any) => r.client_id);
+      return withoutRemoved(rows(res, "clients").map((r: any) => r.client_id));
     },
     async getMentorIdForClient(clientId) {
       const res = await sb.from("mentor_client_assignments").select("mentor_id").eq("client_id", clientId).is("ended_at", null).eq("is_primary", true).maybeSingle();

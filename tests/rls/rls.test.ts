@@ -1155,6 +1155,23 @@ d("Row Level Security", () => {
       });
     });
 
+    it("only the administrator can remove or restore a client; removing turns the login off and keeps the records", async () => {
+      for (const uid of [U.mentorA, U.client1]) {
+        await as(uid, (q) => expect(q("select public.set_client_active($1, false)", [U.client2])).rejects.toThrow(/not permitted/));
+      }
+      await as(null, (q) => expect(q("select public.set_client_active($1, false)", [U.client2])).rejects.toThrow(/permission denied/));
+      await as(U.admin, (q) => expect(q("select public.set_client_active($1, false)", [U.mentorA])).rejects.toThrow(/isn't a client/));
+      await as(U.admin, async (q) => {
+        const subs = (await q("select public.set_client_active($1, false) as s", [U.client2])).rows[0].s;
+        expect(subs).toEqual([]);
+        expect((await q("select deactivated_at is not null as off from public.profiles where id = $1", [U.client2])).rows[0].off).toBe(true);
+        expect((await q("select count(*)::int n from public.client_profiles where client_id = $1", [U.client2])).rows[0].n).toBe(1);
+        expect((await q("select count(*)::int n from public.audit_logs where action = 'client.removed' and client_id = $1", [U.client2])).rows[0].n).toBe(1);
+        await q("select public.set_client_active($1, true)", [U.client2]);
+        expect((await q("select deactivated_at is null as on from public.profiles where id = $1", [U.client2])).rows[0].on).toBe(true);
+      });
+    });
+
     it("turning a mentor off hands their clients to the administrator and cuts their access", async () => {
       await as(U.admin, async (q) => {
         expect((await q("select public.set_staff_active($1, false) as n", [U.mentorA])).rows[0].n).toBe(1);
