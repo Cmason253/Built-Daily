@@ -608,6 +608,26 @@ d("Row Level Security", () => {
       expect(r.part).toEqual({ status: "partially_refunded", refunded_amount_cents: 50000 });
       expect(r.full.status).toBe("refunded");
     });
+
+    it("a preferred coach on the application becomes the mentor; an unknown one falls back to the default", async () => {
+      const provision = (coach: string | null) => asService(async (q) => {
+        await q("reset role");
+        await q("insert into public.public_coaches (slug, mentor_id, display_name) values ('test-coach', $1, 'Mentor B') on conflict do nothing", [U.mentorB]);
+        if (coach) await q("update public.enrollment_applications set answers = answers || jsonb_build_object('preferredCoach', $2::text) where id = $1", [app, coach]);
+        await q("set local role service_role");
+        const enr = (await q("select public.provision_enrollment($1, $2, now(), 27500, 'pi_c', 'cs_c', 'sub_c', 'in_c') as id", [app, NEW])).rows[0].id;
+        const mentor = (await q("select mentor_id from public.program_enrollments where id = $1", [enr])).rows[0].mentor_id;
+        const assigned = (await q("select mentor_id from public.mentor_client_assignments where client_id = $1 and ended_at is null", [NEW])).rows;
+        const task = (await q("select mentor_id from public.mentor_tasks where client_id = $1 and title like 'Welcome%'", [NEW])).rows;
+        return { mentor, assigned, task };
+      });
+      const picked = await provision("test-coach");
+      expect(picked).toEqual({ mentor: U.mentorB, assigned: [{ mentor_id: U.mentorB }], task: [{ mentor_id: U.mentorB }] });
+      const none = await provision(null);
+      const unknown = await provision("nobody");
+      expect(unknown.mentor).toBe(none.mentor);
+      expect(none.mentor).not.toBeNull();
+    });
   });
 
   describe("community group chat", () => {

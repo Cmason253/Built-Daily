@@ -853,6 +853,14 @@ test.describe("sales pipeline", () => {
 });
 
 test.describe("apply for mentorship", () => {
+  test("the Enroll form offers a preferred coach, preselected from the link", async ({ page }) => {
+    await page.goto("/enroll?coach=corey");
+    await expect(page.getByLabel("Preferred coach")).toHaveValue("corey");
+    await page.goto("/enroll");
+    await expect(page.getByLabel("Preferred coach")).toHaveValue("");
+    await expect(page.getByLabel("Preferred coach").locator("option")).toHaveText(["No preference: match me with the best fit", "Ike Ohanson", "Corey Mason"]);
+  });
+
   test("Apply to work with a coach preselects that coach on the form", async ({ page }) => {
     await page.goto("/coaches");
     await page.getByRole("link", { name: "Apply to work with Ike" }).click();

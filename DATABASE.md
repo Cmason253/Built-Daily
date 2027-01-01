@@ -43,6 +43,7 @@ Never edit an applied migration; add a new one.
 | `…0036_more_exercises` | Adds 17 shared starter exercises (machines, cables, accessories) with written steps. Data only, idempotent |
 | `…0037_home_workouts` | Adds 13 no-equipment exercises and five "Home:" workout templates built from them. Data only, idempotent |
 | `…0038_preferred_coach` | `public_coaches` (public slug → coach account; RLS on, staff read only). The "Talk to a coach" form takes an optional preferred coach, who then owns the lead and gets the call task |
+| `…0039_enroll_preferred_coach` | `provision_enrollment` assigns the coach picked on the Enroll form (`answers.preferredCoach`) as mentor; unknown or inactive coaches fall back to the default |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

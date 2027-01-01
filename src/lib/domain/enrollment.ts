@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ACTIVITY_LEVELS, type ActivityLevel } from "./onboarding";
 import { addDays, weekdayOf, type DateKey } from "./dates";
+import { PREFERRED_COACHES, type PreferredCoach } from "./application";
 
 /** A purchasable way to pay for the mentorship (from payment_plans; prices are configurable). */
 export interface MentorshipPlan {
@@ -62,6 +63,8 @@ export const applicationSchema = z.object({
   phone: text(32).regex(/^[0-9+().\-\s]*$/, "Use digits, spaces and + ( ) - only.").optional().default(""),
   timezone: text(64).min(1).default("America/Los_Angeles"),
   referralSource: text(120).optional().default(""),
+  /** Optional coach from the /coaches page; becomes the client's mentor when payment clears (migration 39). */
+  preferredCoach: z.union([z.enum(Object.keys(PREFERRED_COACHES) as [PreferredCoach, ...PreferredCoach[]]), z.literal("")], { message: "Choose a coach from the list." }).optional().default(""),
   personal: z.object({
     occupation: required(120, "Tell us what you do."),
     isBusinessOwner: z.boolean(),
@@ -95,5 +98,5 @@ export type Application = z.output<typeof applicationSchema>;
 export function applicationAnswers(a: Application) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the acknowledgement is recorded by onboarding, not stored as an answer
   const { professionalReviewAcknowledged: _ack, ...fitness } = a.fitness;
-  return { personal: a.personal, fitness, referralSource: a.referralSource || null };
+  return { personal: a.personal, fitness, referralSource: a.referralSource || null, preferredCoach: a.preferredCoach || null };
 }

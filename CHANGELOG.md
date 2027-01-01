@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Enroll form: optional "Preferred coach" dropdown. When the payment clears, that coach becomes the client's mentor and gets the welcome task; /enroll?coach=ike preselects (migration 39).
 - Coaches page: Ike's background now says "Basketball coach".
 - Talk to a coach form: optional "Preferred coach" dropdown (Ike Ohanson, Corey Mason, or no preference). The chosen coach owns the new lead and gets the call task; "Apply to work with …" on the coaches page preselects them (migration 38).
 - New public page: Meet the coaches (/coaches), with profiles for Ike Ohanson and Corey Mason, each with photo, background, Instagram link and an "Apply to work with" button. Linked in the top menu and footer.

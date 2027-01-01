@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { EnrollForm } from "@/components/enroll/enroll-form";
 import { getEnrollmentStore } from "@/lib/enrollment/store";
 import { enrollmentOpen } from "@/server/enrollment/availability";
+import { isPreferredCoach } from "@/lib/domain/application";
 
 export const metadata: Metadata = { title: "Enroll · Eight-Week Private Mentorship" };
 export const dynamic = "force-dynamic";
 
-export default async function EnrollPage({ searchParams }: { searchParams: Promise<{ canceled?: string }> }) {
-  const { canceled } = await searchParams;
+export default async function EnrollPage({ searchParams }: { searchParams: Promise<{ canceled?: string; coach?: string | string[] }> }) {
+  const { canceled, coach } = await searchParams;
   const open = await enrollmentOpen();
   const plans = open ? await (await getEnrollmentStore()).listPlans() : [];
 
@@ -23,7 +24,7 @@ export default async function EnrollPage({ searchParams }: { searchParams: Promi
       </div>
       {canceled && <p role="status" className="rounded-lg border border-line bg-card px-4 py-3 text-sm text-muted">Payment was cancelled and nothing was charged. You can submit again below whenever you&apos;re ready.</p>}
       {open && plans.length > 0 ? (
-        <EnrollForm plans={plans} />
+        <EnrollForm plans={plans} defaultCoach={isPreferredCoach(coach) ? coach : ""} />
       ) : (
         <p className="inline-block rounded-full border border-gold/30 bg-gold-soft px-4 py-2 text-xs text-gold">Online enrollment opens soon.</p>
       )}

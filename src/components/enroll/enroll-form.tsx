@@ -4,13 +4,14 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import { PREFERRED_COACHES, type PreferredCoach } from "@/lib/domain/application";
 import { planDetail, planHeadline, type MentorshipPlan } from "@/lib/domain/enrollment";
 import { ACTIVITY_LEVELS, type ActivityLevel } from "@/lib/domain/onboarding";
 import { MENTORSHIP_PRICING } from "@/lib/content/pricing";
 import { cn } from "@/lib/utils";
 import { submitApplication } from "@/server/enrollment-actions";
 
-function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
+function Field({ id, label, hint, children }: { id: string; label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -34,7 +35,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 const noop = () => () => {};
 const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
 
-export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
+export function EnrollForm({ plans, defaultCoach = "" }: { plans: MentorshipPlan[]; defaultCoach?: PreferredCoach | "" }) {
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
   const [owner, setOwner] = useState(false);
   const [limits, setLimits] = useState(false);
@@ -57,6 +58,7 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
         phone: str(fd, "phone"),
         timezone,
         referralSource: str(fd, "referral"),
+        preferredCoach: str(fd, "preferredCoach") as PreferredCoach | "",
         personal: {
           occupation: str(fd, "occupation"),
           isBusinessOwner: owner,
@@ -121,6 +123,12 @@ export function EnrollForm({ plans }: { plans: MentorshipPlan[] }) {
           <Field id="phone" label="Phone" hint="Optional."><Input id="phone" name="phone" type="tel" autoComplete="tel" maxLength={32} placeholder="e.g. (253) 555-0142" /></Field>
         </div>
         <p className="text-xs text-muted">Time zone: <span className="text-fg">{timezone}</span> (detected from your device)</p>
+        <Field id="preferredCoach" label="Preferred coach" hint={<>Optional. Your coach is your one-to-one mentor for all eight weeks. <a href="/coaches" className="text-gold underline-offset-4 hover:underline">Meet the coaches</a></>}>
+          <NativeSelect id="preferredCoach" name="preferredCoach" defaultValue={defaultCoach}>
+            <option value="">No preference: match me with the best fit</option>
+            {Object.entries(PREFERRED_COACHES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </NativeSelect>
+        </Field>
         <Field id="referral" label="How did you hear about BUILT DAILY?" hint="Optional."><Input id="referral" name="referral" maxLength={120} placeholder="e.g. Instagram, a friend, Google" /></Field>
         {/* Honeypot: hidden from people, filled by bots. */}
         <div aria-hidden className="hidden">
