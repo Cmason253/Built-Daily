@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Home page headline now reads "Become the best version you're capable of being."
 - Workouts: at-home training. 13 no-equipment exercises, each with an animated figure and form cues (bodyweight squat, reverse lunge, glute bridge, jumping jacks, mountain climbers, superman, pike push-up, wall sit, bird dog, calf raise, chair dip, knee push-up, high knees), plus five ready-made templates: Home: Beginner Full Body, Full Body, Lower Body, Upper Body & Core, and 20-Minute HIIT (migration 37).
 - Nutrition: English muffin added to the food list (134 kcal, 4.4 g protein, 26.2 g carbs, 1 g fat per muffin; halves allowed), as a carb swap next to bread and tortillas.
 - Home page headline now reads "Become the best person you're capable of being."
