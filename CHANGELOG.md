@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: at-home training. 13 no-equipment exercises, each with an animated figure and form cues (bodyweight squat, reverse lunge, glute bridge, jumping jacks, mountain climbers, superman, pike push-up, wall sit, bird dog, calf raise, chair dip, knee push-up, high knees), plus five ready-made templates: Home: Beginner Full Body, Full Body, Lower Body, Upper Body & Core, and 20-Minute HIIT (migration 37).
 - Nutrition: English muffin added to the food list (134 kcal, 4.4 g protein, 26.2 g carbs, 1 g fat per muffin; halves allowed), as a carb swap next to bread and tortillas.
 - Home page headline now reads "Become the best person you're capable of being."
 - Discount codes: Settings → Discount codes (administrator only) creates percent-off or dollars-off codes with optional max uses and end date, lists uses, and turns codes off or on. Codes live in Stripe as promotion codes; the Stripe payment page now shows an "Add promotion code" field and the enroll page mentions it. Percent codes come off every payment on a payment plan; dollar codes come off once.

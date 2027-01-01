@@ -584,6 +584,90 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     arrow: { on: on("wrist"), toward: "end", offset: [0, 12] },
     cues: ["Chest against the pad, handles at shoulder height", "Sweep your arms out and back in a wide arc", "Squeeze between your shoulder blades; return slowly"],
   },
+  /* ----------------------------- at home, no equipment ----------------------------- */
+  "bodyweight squat": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [54, -8]) }, arm2: { to: rel("shoulder", [54, -8]) } },
+    end: { anchor: "ankle", at: [100, 5], a: { torso: 66, thigh: -6, shin: -122 }, arm: { to: rel("shoulder", [56, 2]) }, arm2: { to: rel("shoulder", [56, 2]) } },
+    arrow: { on: on("hip"), toward: "start", offset: [-30, 0] },
+    cues: ["Feet shoulder-width, arms out in front", "Sit back and down like there's a chair behind you", "Heels stay down; stand all the way up"],
+  },
+  "reverse lunge": {
+    start: { anchor: "ankle", at: [130, 5], a: { ...STAND }, arm: { to: rel("hip", [8, 4]), bend: 1 }, arm2: { to: rel("hip", [8, 4]), bend: 1 } },
+    end: { anchor: "ankle", at: [130, 5], a: { torso: 88, thigh: 0, shin: -90, foot2: 20 }, leg2: { to: rel("hip", [-46, -42]) }, arm: { to: rel("hip", [8, 4]), bend: 1 }, arm2: { to: rel("hip", [8, 4]), bend: 1 } },
+    arrow: { on: on("knee2"), toward: "end", offset: [-18, 0] },
+    cues: ["Step one foot back, not forward", "Drop your back knee toward the floor", "Push through the front heel to come back up"],
+  },
+  "glute bridge": {
+    start: { anchor: "shoulder", at: [50, 12], a: { torso: 180, neck: 180 }, leg: { to: [140, 4], bend: 1 }, leg2: { to: [140, 4], bend: 1 }, arm: { to: [107, 4] }, arm2: { to: [107, 4] } },
+    end: { anchor: "shoulder", at: [50, 12], a: { torso: 203, neck: 186 }, leg: { to: [140, 4], bend: 1 }, leg2: { to: [140, 4], bend: 1 }, arm: { to: [107, 4] }, arm2: { to: [107, 4] } },
+    arrow: { on: on("hip"), toward: "end", offset: [0, 24] },
+    cues: ["Lie on your back, knees bent, feet flat", "Drive through your heels to lift your hips", "Squeeze your glutes at the top; lower slowly"],
+  },
+  "jumping jacks": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: -100, forearm: -98, upperArm2: -80, forearm2: -82 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, thigh: -112, shin: -108, foot: 200, thigh2: -68, shin2: -72, foot2: -20, upperArm: 118, forearm: 100, upperArm2: 62, forearm2: 80 } },
+    motion: "cycle",
+    arrow: { on: on("wrist"), toward: "end", offset: [-14, 0] },
+    cues: ["Jump your feet out wide as your arms go overhead", "Jump back together, arms down", "Land softly on the balls of your feet"],
+  },
+  "mountain climbers": {
+    start: { anchor: "hip", at: [107, 45], a: { torso: 18, neck: 23, foot: -60, foot2: -60 }, leg: { to: [24, 14], bend: 1 }, leg2: { to: [100, 14], bend: 1 }, arm: { to: [166, 2] }, arm2: { to: [166, 2] } },
+    end: { anchor: "hip", at: [107, 45], a: { torso: 18, neck: 23, foot: -60, foot2: -60 }, leg: { to: [100, 14], bend: 1 }, leg2: { to: [24, 14], bend: 1 }, arm: { to: [166, 2] }, arm2: { to: [166, 2] } },
+    motion: "cycle",
+    arrow: { on: on("knee"), toward: "end", offset: [0, -16] },
+    cues: ["Start in a high plank, hands under shoulders", "Drive one knee toward your chest, then switch", "Keep your hips low and move fast"],
+  },
+  superman: {
+    start: { anchor: "hip", at: [96, 8], a: { torso: 0, neck: 0, thigh: 180, shin: 180, foot: 180, upperArm: 0, forearm: 0 } },
+    end: { anchor: "hip", at: [96, 8], a: { torso: 12, neck: 16, thigh: 170, shin: 168, foot: 170, upperArm: 20, forearm: 20 } },
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 14] },
+    cues: ["Lie face down, arms reaching forward", "Lift your arms, chest and legs off the floor", "Hold for a second, then lower slowly"],
+  },
+  "pike push-up": {
+    start: { anchor: "toe", at: [40, 0], a: { foot: -30, shin: -120, thigh: -120, torso: -55, neck: -60 }, arm: { to: [118, 2], bend: 1 }, arm2: { to: [118, 2], bend: 1 } },
+    end: { anchor: "toe", at: [40, 0], a: { foot: -30, shin: -124, thigh: -124, torso: -62, neck: -70 }, arm: { to: [118, 2], bend: 1 }, arm2: { to: [118, 2], bend: 1 } },
+    arrow: { on: on("head"), toward: "end", offset: [20, 0] },
+    cues: ["Hips high, body in an upside-down V", "Bend your elbows to bring your head toward the floor", "Press back up; it works your shoulders"],
+  },
+  "wall sit": {
+    start: { anchor: "ankle", at: [106, 5], a: { torso: 90, thigh: 0, shin: -90 }, arm: { to: rel("hip", [32, 8]) }, arm2: { to: rel("hip", [32, 8]) } },
+    end: { anchor: "ankle", at: [106, 5], a: { torso: 90, thigh: 0, shin: -90 }, arm: { to: rel("hip", [32, 8]) }, arm2: { to: rel("hip", [32, 8]) } },
+    props: [{ kind: "line", from: [52, 0], to: [52, 170] }],
+    motion: "static",
+    cues: ["Back flat against the wall", "Slide down until your knees are at 90 degrees", "Knees over ankles; hold and breathe"],
+  },
+  "bird dog": {
+    start: { anchor: "knee", at: [60, 4], a: { thigh: -90, shin: 180, foot: 180, torso: 0, neck: 10 }, arm: { to: [114, 3] }, arm2: { to: [114, 3] } },
+    end: { anchor: "knee", at: [60, 4], a: { thigh: -90, shin: 180, foot: 180, thigh2: 180, shin2: 180, foot2: 180, torso: 0, neck: 10, upperArm: 4, forearm: 4 }, arm2: { to: [114, 3] } },
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 16] },
+    cues: ["Hands under shoulders, knees under hips", "Reach one arm forward and the opposite leg back", "Keep your back flat; switch sides each rep"],
+  },
+  "calf raise": {
+    start: { anchor: "toe", at: [112, 0], a: { ...STAND, foot: -12 }, arm: { to: rel("shoulder", [0, -56]) }, arm2: { to: rel("shoulder", [0, -56]) } },
+    end: { anchor: "toe", at: [112, 0], a: { ...STAND, foot: -62 }, arm: { to: rel("shoulder", [0, -56]) }, arm2: { to: rel("shoulder", [0, -56]) } },
+    arrow: { on: on("head"), toward: "end", offset: [-24, 0] },
+    cues: ["Stand tall, feet hip-width", "Rise up onto the balls of your feet", "Pause at the top, lower slowly"],
+  },
+  "chair dip": {
+    start: { anchor: "wrist", at: [60, 42], a: { upperArm: -90, forearm: -90, torso: 102, neck: 96 }, leg: { to: [146, 5], bend: 1 }, leg2: { to: [146, 5], bend: 1 } },
+    end: { anchor: "wrist", at: [60, 42], a: { upperArm: -140, forearm: -40, torso: 102, neck: 96 }, leg: { to: [146, 5], bend: 1 }, leg2: { to: [146, 5], bend: 1 } },
+    props: [{ kind: "box", x: 14, y: 0, w: 46, h: 40 }],
+    arrow: { on: on("shoulder"), toward: "end", offset: [-26, 0] },
+    cues: ["Hands on the edge of a sturdy chair, fingers forward", "Bend your elbows straight back to lower", "Press up until your arms are straight"],
+  },
+  "knee push-up": {
+    start: { anchor: "knee", at: [60, 4], a: { thigh: 200, torso: 20, neck: 24, shin: 160, foot: 160 }, arm: { to: [160, 2], bend: 1 }, arm2: { to: [160, 2], bend: 1 } },
+    end: { anchor: "knee", at: [60, 4], a: { thigh: 190, torso: 10, neck: 14, shin: 160, foot: 160 }, arm: { to: [160, 2], bend: 1 }, arm2: { to: [160, 2], bend: 1 } },
+    arrow: { on: on("shoulder"), toward: "end", offset: [20, 10] },
+    cues: ["Knees down, body straight from knees to head", "Lower your chest toward the floor", "Push back up; move to full push-ups when it gets easy"],
+  },
+  "high knees": {
+    start: { anchor: "hip", at: [100, 92], a: { torso: 90, thigh: -90, shin: -92, thigh2: 0, shin2: -95 }, arm: { to: rel("shoulder", [18, -30]), bend: 1 }, arm2: { to: rel("shoulder", [-12, -40]), bend: -1 } },
+    end: { anchor: "hip", at: [100, 92], a: { torso: 90, thigh: 0, shin: -95, thigh2: -90, shin2: -92 }, arm: { to: rel("shoulder", [-12, -40]), bend: -1 }, arm2: { to: rel("shoulder", [18, -30]), bend: 1 } },
+    motion: "cycle",
+    arrow: { on: on("knee2"), toward: "start", offset: [0, 16] },
+    cues: ["Run in place, driving your knees to hip height", "Pump your arms", "Stay light on the balls of your feet"],
+  },
 };
 
 /** Other names people use for the same exercise. */
@@ -604,6 +688,13 @@ const DEMO_ALIASES: Record<string, string> = {
   "overhead shoulder press machine": "shoulder press machine", "machine shoulder press": "shoulder press machine",
   "lateral raise": "dumbbell lateral raise", "lateral raises": "dumbbell lateral raise", "side raise": "dumbbell lateral raise",
   "front raise": "dumbbell front raise", "front raises": "dumbbell front raise",
+  "air squat": "bodyweight squat", "air squats": "bodyweight squat", "bodyweight squats": "bodyweight squat", squats: "bodyweight squat",
+  "reverse lunges": "reverse lunge", lunges: "reverse lunge", lunge: "reverse lunge",
+  "glute bridges": "glute bridge", "hip bridge": "glute bridge", bridge: "glute bridge",
+  "jumping jack": "jumping jacks", "mountain climber": "mountain climbers", supermans: "superman",
+  "pike push up": "pike push-up", "pike pushup": "pike push-up", "wall sits": "wall sit",
+  "bird dogs": "bird dog", "calf raises": "calf raise", "bench dip": "chair dip", "chair dips": "chair dip", "tricep dips": "chair dip",
+  "knee push up": "knee push-up", "knee pushups": "knee push-up", "modified push-up": "knee push-up", "high knee": "high knees",
   "reverse pec deck": "rear delt machine", "rear delt fly": "rear delt machine", "reverse fly machine": "rear delt machine",
 };
 

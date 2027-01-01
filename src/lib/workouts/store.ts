@@ -72,6 +72,21 @@ export const STARTER_EXERCISES: [string, ExerciseCategory, string | null][] = [
   ["Dumbbell lateral raise", "strength", "Dumbbells"],
   ["Dumbbell front raise", "strength", "Dumbbells"],
   ["Rear delt machine", "strength", "Machine"],
+  // At home, no equipment (migration 37)
+  ["Bodyweight squat", "strength", "Bodyweight"], ["Reverse lunge", "strength", "Bodyweight"], ["Glute bridge", "strength", "Bodyweight"],
+  ["Jumping jacks", "cardio", "Bodyweight"], ["Mountain climbers", "conditioning", "Bodyweight"], ["Superman", "core", "Bodyweight"],
+  ["Pike push-up", "strength", "Bodyweight"], ["Wall sit", "strength", "Bodyweight"], ["Bird dog", "core", "Bodyweight"],
+  ["Calf raise", "strength", "Bodyweight"], ["Chair dip", "strength", "Chair"], ["Knee push-up", "strength", "Bodyweight"],
+  ["High knees", "cardio", "Bodyweight"],
+];
+
+/** Ready-made at-home workouts (the same five migration 37 adds live): [name, description, [exercise, sets, reps, rest]]. */
+export const HOME_TEMPLATES: [string, string, [string, number, string, number][]][] = [
+  ["Home: Beginner Full Body", "No equipment. A gentle start for the first few weeks: about 25 minutes.", [["Bodyweight squat", 3, "10", 60], ["Knee push-up", 3, "8", 60], ["Glute bridge", 3, "12", 60], ["Bird dog", 3, "8 each side", 45], ["Wall sit", 3, "20s", 45], ["Calf raise", 2, "15", 45]]],
+  ["Home: Full Body", "No equipment. Legs, push, core and a cardio finisher: about 30 minutes.", [["Bodyweight squat", 3, "15", 60], ["Push-up", 3, "AMRAP", 60], ["Reverse lunge", 3, "10 each leg", 60], ["Glute bridge", 3, "15", 60], ["Plank", 3, "30s", 45], ["Mountain climbers", 3, "30s", 45]]],
+  ["Home: Lower Body", "No equipment. Squats, lunges and glutes: about 30 minutes.", [["Bodyweight squat", 4, "15", 60], ["Reverse lunge", 3, "12 each leg", 60], ["Glute bridge", 3, "20", 60], ["Wall sit", 3, "45s", 60], ["Calf raise", 3, "20", 45]]],
+  ["Home: Upper Body & Core", "Just a chair. Push, shoulders, triceps and core: about 30 minutes.", [["Push-up", 4, "AMRAP", 75], ["Pike push-up", 3, "8", 75], ["Chair dip", 3, "12", 60], ["Superman", 3, "12", 45], ["Dead bug", 3, "10 each side", 45], ["Plank", 3, "45s", 45]]],
+  ["Home: 20-Minute HIIT", "No equipment. Work hard for the time shown, rest 20 seconds, go again.", [["Jumping jacks", 4, "40s", 20], ["Mountain climbers", 4, "30s", 20], ["Bodyweight squat", 4, "20", 20], ["High knees", 4, "30s", 20], ["Push-up", 4, "10", 20]]],
 ];
 
 interface DemoWorkouts {
@@ -93,7 +108,8 @@ function seedDemo(): DemoWorkouts {
     id: randomUUID(), clientId: DEMO_IDS.marcus, name: "Strength foundation", startsOn: "2020-01-01", endsOn: null, createdAt: 0,
     days: { 1: { name: upper.name, templateId: upper.id, items: upper.items.map((i) => ({ ...i })) }, 3: { name: lower.name, templateId: lower.id, items: lower.items.map((i) => ({ ...i })) }, 5: { name: full.name, templateId: full.id, items: full.items.map((i) => ({ ...i })) } },
   };
-  return { exercises, templates: [upper, lower, full], plans: [plan], logged: [] };
+  const home: WorkoutTemplate[] = HOME_TEMPLATES.map(([name, description, items]) => ({ id: randomUUID(), name, description, items: items.map(([n, sets, reps, rest]) => item(n, sets, reps, rest)) }));
+  return { exercises, templates: [upper, lower, full, ...home], plans: [plan], logged: [] };
 }
 function demo(): DemoWorkouts {
   g.__bdWorkouts ??= seedDemo();
