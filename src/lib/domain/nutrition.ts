@@ -22,7 +22,7 @@ export interface Food {
   name: string;
   /** Macros for one `per` of `unit`: per 100 g for gram foods, per 1 for counted foods. */
   per: number;
-  unit: "g" | "egg" | "slice" | "scoop" | "tbsp" | "tortilla" | "medium" | "cup";
+  unit: "g" | "egg" | "slice" | "scoop" | "tbsp" | "tortilla" | "muffin" | "medium" | "cup";
   macro: Macro;
   /** Rounding step for portions, in `unit`s. */
   step: number;
@@ -72,6 +72,7 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
   f("blackbeans", "Black beans, cooked", "g", 100, [132, 8.9, 23.7, 0.5], 10, 60, { household: { label: "cup", grams: 172 } }),
   f("lentils", "Lentils, cooked", "g", 100, [116, 9, 20, 0.4], 10, 60, { household: { label: "cup", grams: 198 } }),
   f("bread", "Whole wheat bread", "slice", 1, [80, 4, 14, 1], 1, 1, { allergens: ["gluten"] }),
+  f("englishmuffin", "English muffin", "muffin", 1, [134, 4.4, 26.2, 1], 0.5, 0.5, { allergens: ["gluten"] }),
   f("tortilla", "Whole wheat tortilla (8 in)", "tortilla", 1, [130, 4, 22, 3], 1, 1, { allergens: ["gluten"] }),
   f("corntortilla", "Corn tortilla (6 in)", "tortilla", 1, [52, 1.4, 10.7, 0.7], 1, 1),
   f("banana", "Banana", "medium", 1, [105, 1.3, 27, 0.4], 0.5, 0.5),
@@ -100,7 +101,7 @@ export const FOODS: Record<string, Food> = Object.fromEntries([
 /** Which foods can stand in for which: a swap stays inside its group. */
 export const SWAP_GROUPS: Record<FoodRole, string[]> = {
   protein: ["chicken", "turkey93", "beef93", "sirloin", "pork", "salmon", "cod", "tuna", "shrimp", "egg", "eggwhite", "greekyog", "cottage", "whey", "tofu", "tempeh"],
-  carb: ["oats", "rice", "brownrice", "quinoa", "pasta", "sweetpotato", "potato", "blackbeans", "lentils", "bread", "tortilla", "corntortilla", "banana", "apple", "berries"],
+  carb: ["oats", "rice", "brownrice", "quinoa", "pasta", "sweetpotato", "potato", "blackbeans", "lentils", "bread", "englishmuffin", "tortilla", "corntortilla", "banana", "apple", "berries"],
   fat: ["oliveoil", "avocado", "almonds", "walnuts", "pb", "cheddar", "chia", "hummus"],
   fixed: ["broccoli", "greens", "vegmix", "greenbeans", "asparagus", "spinach"],
 };
@@ -291,7 +292,7 @@ function friendly(n: number): string {
 
 const UNIT_WORDS: Record<Exclude<Food["unit"], "g">, [string, string]> = {
   egg: ["egg", "eggs"], slice: ["slice", "slices"], scoop: ["scoop", "scoops"], tbsp: ["tbsp", "tbsp"],
-  tortilla: ["tortilla", "tortillas"], medium: ["", ""], cup: ["cup", "cups"],
+  tortilla: ["tortilla", "tortillas"], muffin: ["muffin", "muffins"], medium: ["", ""], cup: ["cup", "cups"],
 };
 
 export function formatPortion(food: Food, amount: number): string {

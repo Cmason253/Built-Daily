@@ -186,3 +186,13 @@ describe("client meal times", () => {
     expect(clientMealTimeSchema.safeParse({ mealIndex: 1, time: "1:30pm" }).success).toBe(false);
   });
 });
+
+describe("English muffin", () => {
+  it("is a carb swap with its own portion words", async () => {
+    const { FOODS, SWAP_GROUPS, formatPortion } = await import("@/lib/domain/nutrition");
+    expect(FOODS.englishmuffin.macro).toEqual({ kcal: 134, protein: 4.4, carbs: 26.2, fat: 1 });
+    expect(SWAP_GROUPS.carb).toContain("englishmuffin");
+    expect(formatPortion(FOODS.englishmuffin, 1)).toContain("muffin");
+    expect(formatPortion(FOODS.englishmuffin, 2)).toContain("muffins");
+  });
+});
