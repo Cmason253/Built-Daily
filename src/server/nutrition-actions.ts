@@ -31,12 +31,12 @@ export async function assignNutritionPlan(input: AssignPlanInput): Promise<Actio
   try {
     const v = assignPlanSchema.parse(input);
     const { viewer, repo } = await coachGuard(v.clientId);
-    const built = buildPlan(v.templateKey, v.calories, v.swaps);
+    const built = buildPlan(v.templateKey, v.calories, v.swaps, v.edits);
     const store = await getNutritionStore();
     const prev = await store.getPlan(v.clientId);
     await store.savePlan(viewer.id, {
       clientId: v.clientId, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: v.notes || null,
+      waterGlasses: v.waterGlasses, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, edits: built.edits, notes: v.notes || null,
       mealTimes: built.meals.map((_, i) => v.mealTimes[i] ?? null),
       // The client's own meal times survive a re-save unless the meals themselves changed.
       clientMealTimes: keepClientMealTimes(prev, built.meals),
@@ -119,7 +119,7 @@ export async function swapMyFood(input: ClientSwapInput): Promise<ActionResult> 
     const base = plan.swaps[v.slot] ?? t.meals[mi].items[ii].food; // what the mentor set for this slot
     const clientSwaps: Swaps = { ...plan.clientSwaps };
     if (v.food === base) delete clientSwaps[v.slot]; else clientSwaps[v.slot] = v.food;
-    const built = buildPlan(plan.templateKey, plan.calories, { ...plan.swaps, ...clientSwaps });
+    const built = buildPlan(plan.templateKey, plan.calories, { ...plan.swaps, ...clientSwaps }, plan.edits);
     if (v.food !== base && !onTarget(built)) throw new UserFacingError("That swap would take you off your targets. Pick another option.");
     await store.saveClientSwaps(viewer.id, { clientSwaps, meals: built.meals, allergens: built.allergens });
     await (await getRepository()).writeAudit({ actorId: viewer.id, action: "nutrition.client_swap", entityType: "nutrition_plans", entityId: viewer.id, clientId: viewer.id });
@@ -137,7 +137,7 @@ export async function resetMySwaps(): Promise<ActionResult> {
     const store = await getNutritionStore();
     const plan = await store.getPlan(viewer.id);
     if (!plan) throw new UserFacingError("You don't have a meal plan yet.");
-    const built = buildPlan(plan.templateKey, plan.calories, plan.swaps);
+    const built = buildPlan(plan.templateKey, plan.calories, plan.swaps, plan.edits);
     await store.saveClientSwaps(viewer.id, { clientSwaps: {}, meals: built.meals, allergens: built.allergens });
     await (await getRepository()).writeAudit({ actorId: viewer.id, action: "nutrition.client_swaps_reset", entityType: "nutrition_plans", entityId: viewer.id, clientId: viewer.id });
     revalidatePath("/client/nutrition");

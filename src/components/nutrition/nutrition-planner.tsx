@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeftRight, Leaf, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Leaf, Minus, Pencil, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatHhmm } from "@/lib/domain/routine";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
-import { buildPlan, CALORIE_MAX, CALORIE_MIN, defaultMealTime, effectiveSwaps, mealSchedule, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { buildPlan, FOODS, formatPortion, maxAmount, type Edits, CALORIE_MAX, CALORIE_MIN, defaultMealTime, effectiveSwaps, mealSchedule, getTemplate, NUTRITION_TEMPLATES, slotRole, swapOptions, type NutritionPlan, type PlanItem, type Swaps } from "@/lib/domain/nutrition";
 import { cn } from "@/lib/utils";
 import { assignNutritionPlan, removeNutritionPlan } from "@/server/nutrition-actions";
 import { AllergenNote, MacroSummary, MealPlanList } from "./meal-plan";
@@ -24,18 +25,24 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
   const [notes, setNotes] = useState(plan?.notes ?? "");
   const [swaps, setSwaps] = useState<Swaps>(plan ? effectiveSwaps(plan) : {});
   const [swapping, setSwapping] = useState<PlanItem | null>(null);
+  const [edits, setEdits] = useState<Edits>(plan?.edits ?? {});
+  const [editing, setEditing] = useState<PlanItem | null>(null);
   /** Meal times by meal index; "" = default for that meal. */
   const [times, setTimes] = useState<string[]>(plan?.mealTimes.map((t) => t ?? "") ?? []);
   const chooseTemplate = (key: string) => {
     if (key === templateKey) return;
     setTemplateKey(key); setSwaps(key === plan?.templateKey ? effectiveSwaps(plan) : {});
+    setEdits(key === plan?.templateKey ? plan.edits : {});
     setTimes(key === plan?.templateKey ? plan.mealTimes.map((t) => t ?? "") : []);
   };
   const { pending, run } = useAction();
 
   const cal = Number(calories);
   const valid = Number.isInteger(cal) && cal >= CALORIE_MIN && cal <= CALORIE_MAX;
-  const preview = useMemo(() => (valid ? buildPlan(templateKey, cal, swaps) : null), [valid, templateKey, cal, swaps]);
+  const preview = useMemo(() => (valid ? buildPlan(templateKey, cal, swaps, edits) : null), [valid, templateKey, cal, swaps, edits]);
+  const editCount = Object.keys(preview?.edits ?? {}).length;
+  const removed = Object.entries(preview?.edits ?? {}).filter(([, e]) => e.removed).map(([slot, e]) => ({ slot, name: FOODS[e.food]?.name ?? e.food }));
+  const sameEdits = (a: Edits, b: Edits) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
   const swapCount = Object.keys(preview?.swaps ?? swaps).length;
   const sameSwaps = (a: Swaps, b: Swaps) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const waterN = Math.min(20, Math.max(4, Math.round(Number(water) || 8)));
@@ -45,7 +52,7 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
     ? mealSchedule(plan).reduce<(string | null)[]>((acc, m) => { acc[m.index] = m.moved ? m.time : null; return acc; }, [])
     : [];
   const sameTimes = !!plan && mealTimes.every((t, i) => (plan.mealTimes[i] ?? null) === t);
-  const unchanged = sameTimes && !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps);
+  const unchanged = sameTimes && !!plan && plan.calories === cal && plan.templateKey === templateKey && plan.waterGlasses === waterN && (plan.notes ?? "") === notes.trim() && sameSwaps(effectiveSwaps(plan), preview?.swaps ?? swaps) && sameEdits(plan.edits, preview?.edits ?? edits);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -124,7 +131,7 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary" disabled={!valid || pending || unchanged} data-testid="save-nutrition"
-            onClick={() => run(() => assignNutritionPlan({ clientId, templateKey, calories: cal, waterGlasses: waterN, notes: notes.trim() || null, swaps: preview?.swaps ?? {}, mealTimes }))}
+            onClick={() => run(() => assignNutritionPlan({ clientId, templateKey, calories: cal, waterGlasses: waterN, notes: notes.trim() || null, swaps: preview?.swaps ?? {}, edits: preview?.edits ?? {}, mealTimes }))}
           >
             {plan ? "Update plan" : `Assign to ${firstName}`}
           </Button>
@@ -149,12 +156,29 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
             </div>
             <MacroSummary targets={preview.targets} totals={preview.totals} />
             <div className="flex items-center justify-between gap-3 text-xs text-muted">
-              <span>Tap <ArrowLeftRight className="inline size-3" /> to swap a food. Portions re-balance to stay on target.</span>
-              {swapCount > 0 && <Button size="sm" variant="ghost" onClick={() => setSwaps({})}><RotateCcw /> Undo {swapCount} swap{swapCount === 1 ? "" : "s"}</Button>}
+              <span>Tap <Pencil className="inline size-3" /> to change an amount or remove a food, <ArrowLeftRight className="inline size-3" /> to swap it. The rest re-balances to stay on target.</span>
+              <span className="flex shrink-0 gap-1">
+                {editCount > 0 && <Button size="sm" variant="ghost" onClick={() => setEdits({})}><RotateCcw /> Undo {editCount} edit{editCount === 1 ? "" : "s"}</Button>}
+                {swapCount > 0 && <Button size="sm" variant="ghost" onClick={() => setSwaps({})}><RotateCcw /> Undo {swapCount} swap{swapCount === 1 ? "" : "s"}</Button>}
+              </span>
             </div>
-            <MealPlanList meals={preview.meals} action={(item) => item.slot && (
-              <Button size="icon" variant="ghost" className="size-7" aria-label={`Swap ${item.name}`} onClick={() => setSwapping(item)}><ArrowLeftRight /></Button>
+            <MealPlanList meals={preview.meals} showEdited action={(item) => item.slot && (
+              <>
+                <Button size="icon" variant="ghost" className="size-7" aria-label={`Edit ${item.name}`} onClick={() => setEditing(item)}><Pencil /></Button>
+                <Button size="icon" variant="ghost" className="size-7" aria-label={`Swap ${item.name}`} onClick={() => setSwapping(item)}><ArrowLeftRight /></Button>
+              </>
             )} />
+            {removed.length > 0 && (
+              <ul className="space-y-1" aria-label="Removed foods" data-testid="removed-foods">
+                {removed.map((r) => (
+                  <li key={r.slot} className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs text-muted">
+                    <span><span className="line-through">{r.name}</span> · removed</span>
+                    <Button size="sm" variant="ghost" onClick={() => setEdits((cur) => { const next = { ...cur }; delete next[r.slot]; return next; })}><Undo2 /> Restore {r.name}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!onTargetNote(preview) && <p className="text-xs text-warning" data-testid="off-target">Your edits take the day off target ({preview.totals.kcal.toLocaleString()} of {preview.targets.kcal.toLocaleString()} kcal). Adjust an amount or restore a food, or save it as is.</p>}
             <AllergenNote allergens={preview.allergens} />
             <p className="text-xs text-subtle">Portions use standard food values and are rounded to amounts people can measure, so totals land within a few percent of target. Check allergies and any medical limitations before assigning.</p>
           </>
@@ -163,11 +187,22 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
         )}
       </section>
 
+      {editing?.slot && (
+        <EditFoodDialog
+          key={editing.slot}
+          item={editing}
+          onClose={() => setEditing(null)}
+          onSave={(amount) => { setEdits((cur) => ({ ...cur, [editing.slot!]: { food: editing.food, amount } })); setEditing(null); }}
+          onRemove={() => { setEdits((cur) => ({ ...cur, [editing.slot!]: { food: editing.food, removed: true } })); setEditing(null); }}
+          onReset={editing.edited ? () => { setEdits((cur) => { const next = { ...cur }; delete next[editing.slot!]; return next; }); setEditing(null); } : undefined}
+        />
+      )}
+
       <SwapPicker
         open={!!swapping?.slot}
         title={`Swap ${swapping?.name ?? ""}`}
         role={swapping?.slot ? slotRole(getTemplate(templateKey)!, swapping.slot) : null}
-        options={swapping?.slot && valid ? swapOptions(templateKey, cal, swaps, swapping.slot) : []}
+        options={swapping?.slot && valid ? swapOptions(templateKey, cal, swaps, swapping.slot, edits) : []}
         onClose={() => setSwapping(null)}
         onPick={(food) => {
           const slot = swapping!.slot!;
@@ -176,8 +211,56 @@ export function NutritionPlanner({ clientId, firstName, plan }: { clientId: stri
           const next = { ...swaps };
           if (food === t.meals[mi].items[ii].food) delete next[slot]; else next[slot] = food;
           setSwaps(next); setSwapping(null);
+          setEdits((cur) => { const e = { ...cur }; delete e[slot]; return e; });
         }}
       />
     </div>
+  );
+}
+
+const onTargetNote = (p: { totals: { kcal: number }; targets: { kcal: number } }) => Math.abs(p.totals.kcal - p.targets.kcal) <= p.targets.kcal * 0.04;
+
+const UNIT_LABEL: Record<string, [string, string]> = {
+  g: ["gram", "grams"], egg: ["egg", "eggs"], slice: ["slice", "slices"], scoop: ["scoop", "scoops"], tbsp: ["tbsp", "tbsp"],
+  tortilla: ["tortilla", "tortillas"], muffin: ["muffin", "muffins"], medium: ["whole", "whole"], cup: ["cup", "cups"],
+};
+
+/** Set a food's amount by hand (the rest of the day re-balances around it), or take it off the plan. */
+function EditFoodDialog({ item, onClose, onSave, onRemove, onReset }: {
+  item: PlanItem; onClose: () => void; onSave: (amount: number) => void; onRemove: () => void; onReset?: () => void;
+}) {
+  const food = FOODS[item.food];
+  const [value, setValue] = useState(String(item.amount));
+  const n = Number(value);
+  const max = food ? maxAmount(food) : 20;
+  const ok = Number.isFinite(n) && n > 0 && n <= max;
+  const step = food?.step ?? 1;
+  const bump = (d: number) => setValue((v) => String(Math.max(step, Math.round(((Number(v) || 0) + d * step) * 100) / 100)));
+  const [one, many] = UNIT_LABEL[item.unit] ?? [item.unit, item.unit];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm" data-testid="edit-food-dialog">
+        <DialogTitle>{item.name}</DialogTitle>
+        <DialogDescription>Set the amount. Everything else in the day re-balances around it.</DialogDescription>
+        <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(n); }}>
+          <div>
+            <Label htmlFor="food-amount">Amount ({n === 1 ? one : many})</Label>
+            <div className="mt-2 flex items-center gap-2">
+              <Button type="button" size="icon" variant="secondary" aria-label="Less" onClick={() => bump(-1)}><Minus /></Button>
+              <Input id="food-amount" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))} className="h-11 w-28 text-center text-lg tabular" aria-invalid={!ok} />
+              <Button type="button" size="icon" variant="secondary" aria-label="More" onClick={() => bump(1)}><Plus /></Button>
+            </div>
+            <p className="mt-2 text-xs text-muted">{ok && food ? formatPortion(food, n) : `Enter an amount up to ${max} ${many}.`}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button type="button" variant="ghost" className="text-danger" onClick={onRemove}><Trash2 /> Remove from plan</Button>
+            <div className="flex gap-2">
+              {onReset && <Button type="button" variant="ghost" onClick={onReset}>Auto amount</Button>}
+              <Button type="submit" variant="primary" disabled={!ok}>Save</Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

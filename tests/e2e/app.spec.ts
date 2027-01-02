@@ -1557,6 +1557,19 @@ test.describe("nutrition", () => {
     await expect(preview.getByRole("button", { name: "Undo 1 swap" })).toBeVisible();
     await expect(preview.getByText("swapped", { exact: true })).toHaveCount(1);
     await expect(preview).toContainText("Lower Carb · 2,200 kcal");
+    // Hand edits: set an amount, remove a line, restore it.
+    const firstFood = (await preview.getByTestId("meal-plan").getByRole("button", { name: /^Edit / }).first().getAttribute("aria-label"))!.slice(5);
+    await preview.getByRole("button", { name: `Edit ${firstFood}` }).click();
+    const edit = page.getByTestId("edit-food-dialog");
+    await edit.getByRole("button", { name: "More" }).click();
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(preview.getByText("set", { exact: true })).toHaveCount(1);
+    await expect(preview.getByRole("button", { name: "Undo 1 edit" })).toBeVisible();
+    await preview.getByRole("button", { name: `Edit ${firstFood}` }).click();
+    await edit.getByRole("button", { name: "Remove from plan" }).click();
+    await expect(preview.getByTestId("removed-foods")).toContainText(firstFood);
+    await preview.getByRole("button", { name: `Restore ${firstFood}` }).click();
+    await expect(preview.getByTestId("removed-foods")).toHaveCount(0);
     await page.getByTestId("save-nutrition").click();
     await expect(page.getByText("Nutrition plan saved.")).toBeVisible();
 

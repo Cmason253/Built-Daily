@@ -48,6 +48,7 @@ Never edit an applied migration; add a new one.
 | `…0041_zero_dollar_payments` | `payments.amount_cents` may be 0, so a discount that covers a whole payment no longer blocks provisioning |
 | `…0042_mentor_collections` | Mentors can read payment rows for clients currently assigned to them (Finance → mentor view) |
 | `…0043_outdoor_cardio` | Adds Outdoor walk, Outdoor run, Hike and Bike ride to the exercise library (data only) |
+| `…0044_nutrition_edits` | `nutrition_plans.edits`: mentor hand edits (set amounts, removed lines); clients cannot change it |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

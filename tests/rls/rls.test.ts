@@ -1364,6 +1364,12 @@ d("Row Level Security", () => {
         await q("set local role authenticated");
         await expect(q(`update public.nutrition_plans set meal_times = '["05:00"]' where client_id = $1`, [U.client1])).rejects.toThrow(/Only the mentor/);
       });
+      await as(U.client1, async (q) => {
+        await q("reset role");
+        await q(...plan(U.client1));
+        await q("set local role authenticated");
+        await expect(q(`update public.nutrition_plans set edits = '{"0.0": {"food": "egg", "removed": true}}' where client_id = $1`, [U.client1])).rejects.toThrow(/Only the mentor/);
+      });
       await as(U.mentorA, async (q) => {
         await q(...plan(U.client1));
         expect((await q("update public.nutrition_plans set calories = 2500, client_swaps = '{}' where client_id = $1 returning client_id", [U.client1])).rows).toHaveLength(1);

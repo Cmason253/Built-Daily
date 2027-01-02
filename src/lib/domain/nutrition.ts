@@ -110,6 +110,12 @@ export const SWAP_GROUPS: Record<FoodRole, string[]> = {
 export const slotKey = (mealIndex: number, itemIndex: number) => `${mealIndex}.${itemIndex}`;
 export type Swaps = Record<string, string>;
 
+/**
+ * Mentor's hand edits by slot: a set amount (locked; the other portions re-balance around it) or the
+ * line removed. An edit belongs to the food it was made on: swap that slot and the edit falls away.
+ */
+export type Edits = Record<string, { food: string; amount?: number; removed?: boolean }>;
+
 /** The slot's role in the template, or null if the slot doesn't exist. */
 export function slotRole(t: NutritionTemplate, slot: string): FoodRole | null {
   const m = /^(\d+)\.(\d+)$/.exec(slot);
@@ -256,6 +262,8 @@ export interface PlanItem {
   /** e.g. "170 g (6 oz)", "1½ cups (240 g)", "2 eggs". */
   display: string;
   macro: Macro;
+  /** The mentor set this amount by hand. */
+  edited?: boolean;
 }
 export interface PlanMeal { name: string; items: PlanItem[]; macro: Macro }
 export interface BuiltPlan {
@@ -269,7 +277,12 @@ export interface BuiltPlan {
   vegetarian: boolean;
   /** Swaps that were applied (invalid ones are dropped). */
   swaps: Swaps;
+  /** Edits that were applied (ones for another food or a missing slot are dropped). */
+  edits: Edits;
 }
+
+/** Largest amount a mentor can type, per unit. */
+export const maxAmount = (food: Pick<Food, "unit">) => (food.unit === "g" ? 1500 : 20);
 
 /** Solve a 3×3 linear system with Cramer's rule; null if (nearly) singular. */
 function solve3(a: number[][], b: number[]): number[] | null {
@@ -320,20 +333,31 @@ export function formatPortion(food: Food, amount: number): string {
  * rounds every portion to a measurable amount, then nudges the largest carb portion to close any
  * calorie gap left by rounding.
  */
-export function buildPlan(key: string, calories: number, swaps: Swaps = {}): BuiltPlan {
+export function buildPlan(key: string, calories: number, swaps: Swaps = {}, edits: Edits = {}): BuiltPlan {
   const t = getTemplate(key);
   if (!t) throw new Error("Unknown nutrition template");
   const cal = Math.min(CALORIE_MAX, Math.max(CALORIE_MIN, Math.round(calories)));
   const targets = macroTargets(cal, t.split);
   const applied = validSwaps(t, swaps);
+  const appliedEdits: Edits = {};
   const lines = t.meals.flatMap((m, mi) => m.items.map((l, ii) => {
     const slot = slotKey(mi, ii);
     const original = FOODS[l.food];
     const swapped = applied[slot] ? FOODS[applied[slot]] : null;
     return swapped
-      ? { ...l, mi, slot, original, food: swapped, amount: equivalentAmount(original, swapped, l.amount, l.role) }
-      : { ...l, mi, slot, original, food: original };
-  }));
+      ? { ...l, mi, slot, original, food: swapped, amount: equivalentAmount(original, swapped, l.amount, l.role), locked: false }
+      : { ...l, mi, slot, original, food: original, locked: false };
+  })).flatMap((l) => {
+    const e = edits[l.slot];
+    if (!e || e.food !== l.food.id) return [l];
+    if (e.removed) { appliedEdits[l.slot] = { food: e.food, removed: true }; return []; }
+    if (typeof e.amount === "number" && Number.isFinite(e.amount) && e.amount > 0 && e.amount <= maxAmount(l.food)) {
+      const amount = Math.round(e.amount * 100) / 100;
+      appliedEdits[l.slot] = { food: e.food, amount };
+      return [{ ...l, role: "fixed" as FoodRole, amount, locked: true }];
+    }
+    return [l];
+  });
 
   const fixed = lines.filter((l) => l.role === "fixed").reduce((s, l) => add(s, macroOf(l.food, l.amount)), zero());
   const groups: Exclude<FoodRole, "fixed">[] = ["protein", "carb", "fat"];
@@ -341,7 +365,8 @@ export function buildPlan(key: string, calories: number, swaps: Swaps = {}): Bui
   const want = [targets.protein - fixed.protein, targets.carbs - fixed.carbs, targets.fat - fixed.fat];
   const A = [0, 1, 2].map((i) => base.map((m) => [m.protein, m.carbs, m.fat][i]));
   let scale = solve3(A, want);
-  const uniform = (cal - fixed.kcal) / base.reduce((s, m) => s + m.kcal, 0);
+  const baseKcal = base.reduce((s, m) => s + m.kcal, 0);
+  const uniform = baseKcal > 0 ? (cal - fixed.kcal) / baseKcal : 1;
   if (!scale || scale.some((s) => !Number.isFinite(s) || s <= 0)) scale = [uniform, uniform, uniform];
   scale = scale.map((s) => Math.min(3.5, Math.max(0.35, s)));
 
@@ -373,13 +398,13 @@ export function buildPlan(key: string, calories: number, swaps: Swaps = {}): Bui
   const meals: PlanMeal[] = t.meals.map((m, mi) => {
     const items = lines.map((l, i) => ({ l, i })).filter(({ l }) => l.mi === mi).map(({ l, i }) => {
       const macro = macroOf(l.food, amounts[i]);
-      return { slot: l.slot, ...(l.food.id !== l.original.id ? { original: l.original.id } : {}), food: l.food.id, name: l.food.name, amount: Math.round(amounts[i] * 100) / 100, unit: l.food.unit, display: formatPortion(l.food, amounts[i]), macro: roundMacro(macro) };
+      return { slot: l.slot, ...(l.food.id !== l.original.id ? { original: l.original.id } : {}), food: l.food.id, name: l.food.name, amount: Math.round(amounts[i] * 100) / 100, unit: l.food.unit, display: formatPortion(l.food, amounts[i]), macro: roundMacro(macro), ...(l.locked ? { edited: true } : {}) };
     });
     return { name: m.name, items, macro: roundMacro(items.reduce((s, x) => add(s, x.macro), zero())) };
   });
   const used = lines.map((l) => l.food);
   return {
-    templateKey: t.key, name: t.name, calories: cal, targets, swaps: applied,
+    templateKey: t.key, name: t.name, calories: cal, targets, swaps: applied, edits: appliedEdits,
     totals: roundMacro(meals.reduce((s, m) => add(s, m.macro), zero())),
     meals,
     allergens: [...new Set(used.flatMap((x) => x.allergens ?? []))].sort(),
@@ -415,7 +440,7 @@ export interface SwapOption {
  * Every food that can go in `slot`, with the portion it would get and whether the re-balanced day
  * still meets the plan's calories and macros. Clients only get the on-target ones.
  */
-export function swapOptions(templateKey: string, calories: number, swaps: Swaps, slot: string): SwapOption[] {
+export function swapOptions(templateKey: string, calories: number, swaps: Swaps, slot: string, edits: Edits = {}): SwapOption[] {
   const t = getTemplate(templateKey);
   const role = t ? slotRole(t, slot) : null;
   if (!t || !role) return [];
@@ -423,9 +448,9 @@ export function swapOptions(templateKey: string, calories: number, swaps: Swaps,
   const originalId = t.meals[mi].items[ii].food;
   const currentId = validSwaps(t, swaps)[slot] ?? originalId;
   return SWAP_GROUPS[role].map((id) => {
-    const p = buildPlan(templateKey, calories, { ...swaps, [slot]: id });
-    const item = p.meals[mi].items[ii];
-    return { food: id, name: FOODS[id].name, display: item.display, current: id === currentId, original: id === originalId, onTarget: onTarget(p), allergens: FOODS[id].allergens ?? [] };
+    const p = buildPlan(templateKey, calories, { ...swaps, [slot]: id }, edits);
+    const item = p.meals[mi].items.find((x) => x.slot === slot);
+    return { food: id, name: FOODS[id].name, display: item?.display ?? "", current: id === currentId, original: id === originalId, onTarget: onTarget(p), allergens: FOODS[id].allergens ?? [] };
   });
 }
 
@@ -447,6 +472,8 @@ export interface NutritionPlan {
   swaps: Swaps;
   /** Swaps the client made themselves, applied on top of the mentor's. */
   clientSwaps: Swaps;
+  /** The mentor's hand edits (amounts and removed lines). */
+  edits: Edits;
   notes: string | null;
   /** Mentor-set meal times ("HH:MM") by meal index; null or missing = default for that meal. */
   mealTimes: (string | null)[];
@@ -523,6 +550,11 @@ export const assignPlanSchema = z.object({
   swaps: z.record(z.string().regex(/^\d{1,2}\.\d{1,2}$/), z.string().max(40)).default({})
     .refine((r) => Object.keys(r).length <= 40, "Too many swaps."),
   mealTimes: mealTimesSchema,
+  edits: z.record(z.string().regex(/^\d{1,2}\.\d{1,2}$/), z.object({
+    food: z.string().max(40),
+    amount: z.number().positive().max(1500).optional(),
+    removed: z.boolean().optional(),
+  })).default({}).refine((r) => Object.keys(r).length <= 60, "Too many edits."),
 });
 export type AssignPlanInput = z.input<typeof assignPlanSchema>;
 

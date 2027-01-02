@@ -28,7 +28,7 @@ export function MacroSummary({ targets, totals, className }: { targets: Macro; t
 }
 
 /** `action` renders an optional control at the end of each food row (the mentor's Swap button). */
-export function MealPlanList({ meals, action }: { meals: PlanMeal[]; action?: (item: PlanItem) => ReactNode }) {
+export function MealPlanList({ meals, action, showEdited = false }: { meals: PlanMeal[]; action?: (item: PlanItem) => ReactNode; showEdited?: boolean }) {
   return (
     <ol className="space-y-3" data-testid="meal-plan">
       {meals.map((m) => (
@@ -40,7 +40,7 @@ export function MealPlanList({ meals, action }: { meals: PlanMeal[]; action?: (i
           <ul className="mt-2 divide-y divide-line">
             {m.items.map((i, n) => (
               <li key={`${i.food}-${n}`} className="flex items-center justify-between gap-3 py-1.5 text-sm">
-                <span>{i.name}{i.original && <span className="ml-1.5 align-middle text-[0.6rem] uppercase tracking-wide text-gold">swapped</span>}</span>
+                <span>{i.name}{i.original && <span className="ml-1.5 align-middle text-[0.6rem] uppercase tracking-wide text-gold">swapped</span>}{showEdited && i.edited && <span className="ml-1.5 align-middle text-[0.6rem] uppercase tracking-wide text-gold">set</span>}</span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="tabular text-right text-muted">{i.display}</span>
                   {action?.(i)}

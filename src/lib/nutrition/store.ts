@@ -2,7 +2,7 @@ import "server-only";
 import { dataMode, getNow } from "../config/env";
 import { DEMO_IDS } from "../demo/seed";
 import { addDays, toDateKey } from "../domain/dates";
-import { buildPlan, type Allergen, type MealCheck, type NutritionCheckin, type NutritionPlan, type PlanMeal } from "../domain/nutrition";
+import { buildPlan, type Allergen, type Edits, type MealCheck, type NutritionCheckin, type NutritionPlan, type PlanMeal } from "../domain/nutrition";
 import { createSupabaseServerClient } from "../supabase/server";
 
 /**
@@ -40,7 +40,7 @@ function seedDemo(): DemoNutrition {
   const built = buildPlan("balanced", 2400);
   const plan: NutritionPlan = {
     clientId: DEMO_IDS.marcus, templateKey: built.templateKey, name: built.name, calories: built.calories, targets: built.targets,
-    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, notes: "Swap salmon for chicken any night you like.", mealTimes: [], clientMealTimes: [], updatedAt: new Date(0).toISOString(),
+    waterGlasses: 10, meals: built.meals, allergens: built.allergens, swaps: built.swaps, clientSwaps: {}, edits: {}, notes: "Swap salmon for chicken any night you like.", mealTimes: [], clientMealTimes: [], updatedAt: new Date(0).toISOString(),
   };
   const today = toDateKey(getNow(), "America/Los_Angeles");
   const ratings = [4, 5, 3, 4, 2, 4];
@@ -93,6 +93,8 @@ type PlanRow = {
   /** Migration 33; absent until it's applied. */
   meal_times?: unknown;
   client_meal_times?: unknown;
+  /** Migration 44. */
+  edits?: unknown;
 };
 const asTimes = (v: unknown): (string | null)[] => (Array.isArray(v) ? v.map((t) => (typeof t === "string" ? t : null)) : []);
 const asSwaps = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {});
@@ -114,6 +116,7 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
         waterGlasses: r.water_glasses, meals: Array.isArray(r.meals) ? (r.meals as PlanMeal[]) : [],
         allergens: (r.allergens ?? []) as Allergen[], notes: r.notes,
         swaps: asSwaps(r.swaps), clientSwaps: asSwaps(r.client_swaps), updatedAt: r.updated_at,
+        edits: (r.edits && typeof r.edits === "object" && !Array.isArray(r.edits) ? r.edits : {}) as Edits,
         mealTimes: asTimes(r.meal_times),
         clientMealTimes: asTimes(r.client_meal_times),
       };
@@ -123,7 +126,7 @@ async function supabaseNutritionStore(): Promise<NutritionStore> {
         client_id: p.clientId, template_key: p.templateKey, name: p.name, calories: p.calories,
         protein_g: p.targets.protein, carbs_g: p.targets.carbs, fat_g: p.targets.fat, water_glasses: p.waterGlasses,
         meals: p.meals, allergens: p.allergens, swaps: p.swaps, client_swaps: p.clientSwaps, notes: p.notes, created_by: by,
-        meal_times: p.mealTimes, client_meal_times: p.clientMealTimes,
+        meal_times: p.mealTimes, client_meal_times: p.clientMealTimes, edits: p.edits,
       };
       let r = await sb.from("nutrition_plans").upsert(row, { onConflict: "client_id" });
       // Before migration 33 is applied the column doesn't exist: save without times (defaults apply).

@@ -36,7 +36,7 @@ export function ClientMealPlan({ plan }: { plan: NutritionPlan }) {
           pending={pending}
           title={`Swap ${swapping?.name ?? ""}`}
           role={swapping?.slot ? slotRole(t, swapping.slot) : null}
-          options={swapping?.slot ? swapOptions(plan.templateKey, plan.calories, swaps, swapping.slot) : []}
+          options={swapping?.slot ? swapOptions(plan.templateKey, plan.calories, swaps, swapping.slot, plan.edits) : []}
           onClose={() => setSwapping(null)}
           onPick={(food) => run(() => swapMyFood({ slot: swapping!.slot!, food }), { onSuccess: () => setSwapping(null) })}
         />

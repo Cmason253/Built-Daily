@@ -196,3 +196,31 @@ describe("English muffin", () => {
     expect(formatPortion(FOODS.englishmuffin, 2)).toContain("muffins");
   });
 });
+
+describe("hand edits", () => {
+  const key = NUTRITION_TEMPLATES[0].key;
+  const base = buildPlan(key, 2200);
+  const first = base.meals[0].items[0];
+  it("locks a set amount and re-balances the rest toward the target", () => {
+    const p = buildPlan(key, 2200, {}, { [first.slot!]: { food: first.food, amount: first.amount + FOODS[first.food].step * 2 } });
+    const it0 = p.meals[0].items.find((i) => i.slot === first.slot)!;
+    expect(it0.amount).toBe(first.amount + FOODS[first.food].step * 2);
+    expect(it0.edited).toBe(true);
+    expect(Math.abs(p.totals.kcal - p.targets.kcal)).toBeLessThanOrEqual(p.targets.kcal * 0.05);
+    expect(p.edits[first.slot!]).toBeDefined();
+  });
+  it("removes a line and keeps the day close to target", () => {
+    const p = buildPlan(key, 2200, {}, { [first.slot!]: { food: first.food, removed: true } });
+    expect(p.meals[0].items.some((i) => i.slot === first.slot)).toBe(false);
+    expect(p.edits[first.slot!]).toEqual({ food: first.food, removed: true });
+    expect(Math.abs(p.totals.kcal - p.targets.kcal)).toBeLessThanOrEqual(p.targets.kcal * 0.08);
+  });
+  it("drops an edit once that slot is swapped to another food, and ignores bad amounts", () => {
+    const other = swapOptions(key, 2200, {}, first.slot!).find((o) => !o.current)!;
+    const p = buildPlan(key, 2200, { [first.slot!]: other.food }, { [first.slot!]: { food: first.food, removed: true } });
+    expect(p.meals[0].items.some((i) => i.slot === first.slot)).toBe(true);
+    expect(p.edits).toEqual({});
+    expect(buildPlan(key, 2200, {}, { [first.slot!]: { food: first.food, amount: 99999 } }).edits).toEqual({});
+  });
+});
+
