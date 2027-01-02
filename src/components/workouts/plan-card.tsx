@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
-import { formatDateKey, weekdayOf } from "@/lib/domain/dates";
-import { describeItem, formatSet, fromTemplate, WEEK_ORDER, WEEKDAYS, type PlannedWorkout, type WorkoutPlan } from "@/lib/domain/workouts";
+import { addDays, formatDateKey, startOfWeek, weekdayOf } from "@/lib/domain/dates";
+import { dateInWeek, describeItem, formatSet, fromTemplate, PLAN_WEEKS_AHEAD, upcomingDated, WEEK_ORDER, WEEKDAYS, type PlannedWorkout, type WorkoutPlan } from "@/lib/domain/workouts";
 import type { ClientWorkoutsView } from "@/lib/dal/workouts";
 import { assignWorkout, removeWorkoutPlan, saveWorkoutPlan } from "@/server/workout-actions";
 import { ExerciseHowTo } from "./exercise-demo";
@@ -47,7 +47,7 @@ function PlanDialog({ clientId, plan, view, trigger }: { clientId: string; plan:
           <form className="mt-4 space-y-4" onSubmit={(e) => {
             e.preventDefault();
             const payload = Object.fromEntries(Object.entries(days).filter(([, v]) => v).map(([k, v]) => [k, v!]));
-            run(() => saveWorkoutPlan({ clientId, plan: { name, startsOn, endsOn: endsOn || null, days: payload } }), { onSuccess: () => setOpen(false) });
+            run(() => saveWorkoutPlan({ clientId, plan: { name, startsOn, endsOn: endsOn || null, days: payload, dated: plan?.dated ?? {} } }), { onSuccess: () => setOpen(false) });
           }}>
             <div className="space-y-1.5"><Label htmlFor="plan-name">Plan name</Label><Input id="plan-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required /></div>
             <div className="grid grid-cols-2 gap-3">
@@ -87,25 +87,42 @@ function PlanDialog({ clientId, plan, view, trigger }: { clientId: string; plan:
   );
 }
 
-/** Quick assign: pick a workout and the days, today pre-selected. */
+/** Assign: pick a week, a workout and its days; repeat every week or only that week. */
 function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkoutsView }) {
   const todayWd = weekdayOf(view.today);
+  const thisWeek = startOfWeek(view.today);
+  const weeks = Array.from({ length: PLAN_WEEKS_AHEAD + 1 }, (_, n) => addDays(thisWeek, n * 7));
   const [open, setOpen] = useState(false);
   const [templateId, setTemplateId] = useState("");
+  const [weekStart, setWeekStart] = useState(thisWeek);
+  const [repeat, setRepeat] = useState(true);
   const [days, setDays] = useState<number[]>([todayWd]);
   const { pending, run } = useAction();
   const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
-  const replacing = days.filter((d) => view.plan?.days[d]).map((d) => `${WEEKDAYS[d]} (${view.plan!.days[d]!.name})`);
+  const isPast = (d: number) => dateInWeek(weekStart, d) < view.today;
+  const picked = days.filter((d) => !(isPast(d) && !repeat));
+  const replacing = picked.map((d) => {
+    const date = dateInWeek(weekStart, d);
+    const current = view.plan?.dated?.[date] ?? view.plan?.days[d];
+    return current ? `${WEEKDAYS[d]} ${formatDateKey(date)} (${current.name})` : null;
+  }).filter(Boolean);
+  const weekLabel = (w: string) => (w === thisWeek ? `This week · ${formatDateKey(w)}` : w === addDays(thisWeek, 7) ? `Next week · ${formatDateKey(w)}` : `Week of ${formatDateKey(w)}`);
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setTemplateId(""); setDays([todayWd]); } }}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setTemplateId(""); setDays([todayWd]); setWeekStart(thisWeek); setRepeat(true); } }}>
       <DialogTrigger asChild><Button variant="primary" size="sm"><Dumbbell /> Assign workout</Button></DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogTitle>Assign a workout</DialogTitle>
-        <DialogDescription>Pick a workout and the days it repeats. It shows on their Today list right away.</DialogDescription>
+        <DialogDescription>Pick the week, the workout and its days. Repeat it every week, or use it for that week only.</DialogDescription>
         {view.templates.length === 0 ? (
           <p className="mt-4 text-sm text-muted">No workouts built yet. <Link href="/mentor/workouts" className="text-gold underline">Build one in Workouts</Link> first.</p>
         ) : (
-          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => assignWorkout({ clientId, templateId, days }), { onSuccess: () => setOpen(false) }); }}>
+          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => assignWorkout({ clientId, templateId, days: picked, weekStart, repeat }), { onSuccess: () => setOpen(false) }); }}>
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-week">Week</Label>
+              <NativeSelect id="assign-week" value={weekStart} onChange={(e) => { setWeekStart(e.target.value); if (e.target.value !== thisWeek) setRepeat(false); }}>
+                {weeks.map((w) => <option key={w} value={w}>{weekLabel(w)}</option>)}
+              </NativeSelect>
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="assign-template">Workout</Label>
               <NativeSelect id="assign-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
@@ -116,18 +133,28 @@ function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkou
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium">Days</legend>
               <div className="grid grid-cols-7 gap-1.5">
-                {WEEK_ORDER.map((d) => (
-                  <button key={d} type="button" aria-pressed={days.includes(d)} aria-label={`${WEEKDAYS[d]}${d === todayWd ? " (today)" : ""}`} onClick={() => toggle(d)}
-                    className={`rounded-lg border py-2 text-xs transition-colors ${days.includes(d) ? "border-gold bg-gold-soft text-gold" : "border-line text-muted hover:border-line-strong"}`}>
-                    {WEEKDAYS[d]}{d === todayWd && <span className="block text-[0.6rem]">today</span>}
-                  </button>
-                ))}
+                {WEEK_ORDER.map((d) => {
+                  const date = dateInWeek(weekStart, d);
+                  const past = isPast(d) && !repeat;
+                  const on = days.includes(d) && !past;
+                  return (
+                    <button key={d} type="button" disabled={past} aria-pressed={on} aria-label={`${WEEKDAYS[d]} ${formatDateKey(date)}${date === view.today ? " (today)" : ""}`} onClick={() => toggle(d)}
+                      className={`rounded-lg border py-2 text-xs transition-colors disabled:opacity-30 ${on ? "border-gold bg-gold-soft text-gold" : "border-line text-muted hover:border-line-strong"}`}>
+                      {WEEKDAYS[d]}<span className="block text-[0.6rem] tabular">{date === view.today ? "today" : formatDateKey(date, { month: "numeric", day: "numeric" })}</span>
+                    </button>
+                  );
+                })}
               </div>
               {replacing.length > 0 && <p className="mt-2 text-xs text-subtle">Replaces {replacing.join(", ")}.</p>}
             </fieldset>
+            <label className="flex items-start gap-3 rounded-lg border border-line p-3 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-gold)]" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} aria-describedby="repeat-hint" />
+              <span><span className="font-medium">Repeat every week</span>
+                <span id="repeat-hint" className="block text-xs text-muted">{repeat ? "Shows on these weekdays every week until you change it." : `Only the week of ${formatDateKey(weekStart)}. Other weeks stay as they are.`}</span></span>
+            </label>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={pending || !templateId || days.length === 0}>Assign</Button>
+              <Button type="submit" variant="primary" disabled={pending || !templateId || picked.length === 0}>Assign</Button>
             </div>
           </form>
         )}
@@ -163,6 +190,20 @@ export function WorkoutPlanCard({ clientId, view, gaps = [] }: { clientId: strin
               </p>
             )}
             <p className="text-xs text-muted">From {formatDateKey(plan.startsOn, { month: "short", day: "numeric", year: "numeric" })}{plan.endsOn ? ` to ${formatDateKey(plan.endsOn, { month: "short", day: "numeric", year: "numeric" })}` : ""}</p>
+            {upcomingDated(plan, view.today).length > 0 && (
+              <div className="mt-3 space-y-2" data-testid="plan-dated">
+                <p className="eyebrow">Scheduled by date</p>
+                <ul className="space-y-1.5">
+                  {upcomingDated(plan, view.today).map(({ date, workout }) => (
+                    <li key={date} className="flex items-center justify-between gap-3 rounded-lg border border-gold/25 bg-gold-soft/40 px-3 py-2 text-sm">
+                      <span><span className="mr-2 text-xs font-medium text-gold">{formatDateKey(date, { weekday: "short", month: "short", day: "numeric" })}</span>{workout.name}</span>
+                      <span className="text-xs text-subtle">{workout.items.length} exercise{workout.items.length === 1 ? "" : "s"}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="eyebrow pt-2">Every week</p>
+              </div>
+            )}
             <ul className="mt-3 space-y-2">
               {WEEK_ORDER.filter((d) => plan.days[d]).map((d) => {
                 const w = plan.days[d]!;

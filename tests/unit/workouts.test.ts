@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  describeItem, formatSet, fromTemplate, lastTime, assignToDays, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
+  dateInWeek, describeItem, formatSet, fromTemplate, lastTime, assignToDays, upcomingDated, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
   type WorkoutPlan,
 } from "@/lib/domain/workouts";
 import type { Habit } from "@/lib/domain/types";
@@ -123,5 +123,22 @@ describe("quick assign", () => {
   it("reopens an ended plan and starts a future plan today", () => {
     expect(assignToDays({ ...plan, endsOn: "2026-12-10" }, t, [2], "2026-12-22").endsOn).toBeNull();
     expect(assignToDays({ ...plan, startsOn: "2027-01-05", endsOn: null }, t, [2], "2026-12-22").startsOn).toBe("2026-12-22");
+  });
+  it("week only: puts the workout on that week's dates and leaves the weekly repeat alone", () => {
+    // Today Tue 2026-12-22; plan next week (Mon 2026-12-28).
+    const p = assignToDays(plan, t, [1, 3], "2026-12-22", { weekStart: "2026-12-28", repeat: false });
+    expect(p.days[1]?.name).toBe("Upper");
+    expect(Object.keys(p.dated ?? {}).sort()).toEqual(["2026-12-28", "2026-12-30"]);
+    const withPlan = { ...plan, ...p, id: "x" } as WorkoutPlan;
+    expect(workoutForDay(withPlan, "2026-12-28")?.name).toBe("Home 20");
+    expect(workoutForDay(withPlan, "2026-12-21")?.name).toBe("Upper");
+    expect(upcomingDated(withPlan, "2026-12-22").map((x) => x.date)).toEqual(["2026-12-28", "2026-12-30"]);
+  });
+  it("week only skips days already past, and a later weekly pick clears that week's one-off", () => {
+    const p = assignToDays(plan, t, [1, 4], "2026-12-22", { weekStart: "2026-12-21", repeat: false });
+    expect(Object.keys(p.dated ?? {})).toEqual(["2026-12-24"]);
+    const again = assignToDays({ ...plan, ...p, id: "x" } as WorkoutPlan, t, [4], "2026-12-22", { weekStart: "2026-12-21", repeat: true });
+    expect(again.dated).toEqual({});
+    expect(dateInWeek("2026-12-28", 0)).toBe("2027-01-03");
   });
 });

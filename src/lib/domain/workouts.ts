@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { itemsForDay } from "./accountability";
-import { addDays, weekdayOf, type DateKey } from "./dates";
+import { addDays, weekdayOf, type DateKey, startOfWeek } from "./dates";
 import type { Habit, RestDay } from "./types";
 
 /**
@@ -53,6 +53,8 @@ export interface WorkoutPlan {
   endsOn: DateKey | null;
   /** Keyed by weekday, 0 = Sunday … 6 = Saturday. Missing day = no planned workout. */
   days: Partial<Record<number, PlannedWorkout>>;
+  /** One-off workouts on specific dates. They win over the weekly repeat for that date. */
+  dated?: Record<DateKey, PlannedWorkout>;
 }
 
 export interface SetLog {
@@ -114,8 +116,9 @@ export const planSchema = z.object({
   startsOn: z.iso.date(),
   endsOn: z.iso.date().nullable().optional().transform((v) => v ?? null),
   days: z.record(z.string().regex(/^[0-6]$/), plannedSchema),
+  dated: z.record(z.iso.date(), plannedSchema).optional().default({}),
 }).refine((p) => !p.endsOn || p.endsOn >= p.startsOn, { message: "The end date must be after the start date." })
-  .refine((p) => Object.keys(p.days).length > 0, { message: "Assign a workout to at least one day." });
+  .refine((p) => Object.keys(p.days).length + Object.keys(p.dated ?? {}).length > 0, { message: "Assign a workout to at least one day." });
 export type PlanInput = z.input<typeof planSchema>;
 
 export const setEntrySchema = z.object({
@@ -141,7 +144,7 @@ export function planIsActive(plan: Pick<WorkoutPlan, "startsOn" | "endsOn">, day
 /** The planned workout for a date, or null (no plan, outside its dates, or a day off). */
 export function workoutForDay(plan: WorkoutPlan | null, day: DateKey): PlannedWorkout | null {
   if (!plan || !planIsActive(plan, day)) return null;
-  return plan.days[weekdayOf(day)] ?? null;
+  return plan.dated?.[day] ?? plan.days[weekdayOf(day)] ?? null;
 }
 
 /** Copy a template into a plan day, so later edits to the template don't touch the client. */
@@ -229,20 +232,59 @@ export const assignWorkoutSchema = z.object({
   clientId: z.uuid(),
   templateId: z.uuid(),
   days: z.array(z.number().int().min(0).max(6)).min(1, "Pick at least one day.").max(7),
+  /** Monday of the week being planned. Defaults to this week. */
+  weekStart: z.iso.date().optional(),
+  /** true: the workout repeats on those weekdays every week. false: only that week's dates. */
+  repeat: z.boolean().optional().default(true),
 });
+
+/** How far ahead a coach can plan one-off weeks. */
+export const PLAN_WEEKS_AHEAD = 8;
+
+/** The date of a weekday (0 = Sun … 6 = Sat) in the Monday-start week beginning weekStart. */
+export function dateInWeek(weekStart: DateKey, weekday: number): DateKey {
+  return addDays(weekStart, weekday === 0 ? 6 : weekday - 1);
+}
 
 /**
  * Put a workout on chosen weekdays of a client's plan, creating the plan if there isn't one. Other days
  * stay as they were. The plan is (re)opened so it covers today.
  */
-export function assignToDays(plan: WorkoutPlan | null, t: WorkoutTemplate, days: number[], today: DateKey): Omit<WorkoutPlan, "id"> & { clientId?: string } {
+export function assignToDays(
+  plan: WorkoutPlan | null, t: WorkoutTemplate, days: number[], today: DateKey,
+  opts: { weekStart?: DateKey; repeat?: boolean } = {},
+): Omit<WorkoutPlan, "id"> & { clientId?: string } {
+  const repeat = opts.repeat ?? true;
   const next: WorkoutPlan["days"] = { ...(plan?.days ?? {}) };
-  for (const d of new Set(days)) next[d] = fromTemplate(t);
+  // Keep one-off dates from the last two weeks onward; older ones are history the log already holds.
+  const keepFrom = addDays(today, -14);
+  const dated: Record<DateKey, PlannedWorkout> = Object.fromEntries(Object.entries(plan?.dated ?? {}).filter(([d]) => d >= keepFrom));
+  const weekStart = opts.weekStart ?? startOfWeek(today);
+  let last: DateKey | null = null;
+  for (const d of new Set(days)) {
+    if (repeat) {
+      next[d] = fromTemplate(t);
+      // A weekly pick replaces any one-off already set on that weekday in the chosen week.
+      delete dated[dateInWeek(weekStart, d)];
+    } else {
+      const date = dateInWeek(weekStart, d);
+      if (date < today) continue;
+      dated[date] = fromTemplate(t);
+      if (!last || date > last) last = date;
+    }
+  }
+  const endsOn = plan?.endsOn && plan.endsOn >= today ? plan.endsOn : null;
   return {
     clientId: plan?.clientId ?? "",
     name: plan?.name ?? "Training plan",
     startsOn: plan && plan.startsOn <= today ? plan.startsOn : today,
-    endsOn: plan?.endsOn && plan.endsOn >= today ? plan.endsOn : null,
+    endsOn: endsOn && last && last > endsOn ? last : endsOn,
     days: next,
+    dated,
   };
+}
+
+/** One-off workouts from today on, in date order. */
+export function upcomingDated(plan: WorkoutPlan | null, today: DateKey): { date: DateKey; workout: PlannedWorkout }[] {
+  return Object.entries(plan?.dated ?? {}).filter(([d]) => d >= today).sort(([a], [b]) => a.localeCompare(b)).map(([date, workout]) => ({ date, workout }));
 }

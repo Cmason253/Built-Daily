@@ -5,9 +5,9 @@ import { z } from "zod";
 import { requireClient, requireStaff } from "@/lib/auth/viewer";
 import { getNow } from "@/lib/config/env";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
-import { toDateKey } from "@/lib/domain/dates";
+import { addDays, formatDateKey, startOfWeek, toDateKey } from "@/lib/domain/dates";
 import {
-  assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  PLAN_WEEKS_AHEAD, assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
   type ExerciseInput, type LogWorkoutInput, type PlanInput, type TemplateInput,
 } from "@/lib/domain/workouts";
 import { getRepository } from "@/lib/repo";
@@ -69,7 +69,7 @@ export async function saveWorkoutPlan(input: { clientId: string; plan: PlanInput
     const p = planSchema.parse(input.plan);
     const { viewer, repo } = await coachGuard(clientId);
     const days = Object.fromEntries(Object.entries(p.days).map(([k, v]) => [Number(k), v]));
-    const id = await (await getWorkoutStore()).savePlan(viewer.id, { clientId, name: p.name, startsOn: p.startsOn, endsOn: p.endsOn, days });
+    const id = await (await getWorkoutStore()).savePlan(viewer.id, { clientId, name: p.name, startsOn: p.startsOn, endsOn: p.endsOn, days, dated: p.dated });
     await repo.writeAudit({ actorId: viewer.id, action: "workout.plan_saved", entityType: "workout_plans", entityId: id, clientId });
     refreshClient(clientId);
     notifyPlanUpdated(clientId, viewer.profile.fullName, "workout plan");
@@ -80,7 +80,7 @@ export async function saveWorkoutPlan(input: { clientId: string; plan: PlanInput
 }
 
 /** Quick assign: one workout onto chosen weekdays of the client's plan (creates the plan if needed). */
-export async function assignWorkout(input: { clientId: string; templateId: string; days: number[] }): Promise<ActionResult> {
+export async function assignWorkout(input: { clientId: string; templateId: string; days: number[]; weekStart?: string; repeat?: boolean }): Promise<ActionResult> {
   try {
     const a = assignWorkoutSchema.parse(input);
     const { viewer, repo } = await coachGuard(a.clientId);
@@ -89,12 +89,13 @@ export async function assignWorkout(input: { clientId: string; templateId: strin
     if (!t) throw new UserFacingError("That workout no longer exists.");
     const client = (await repo.loadClients([a.clientId], { includePrivateNotes: false, includePayments: false }))[0];
     const today = toDateKey(getNow(), client?.profile.timezone ?? viewer.profile.timezone);
-    const next = assignToDays(await store.getPlan(a.clientId), t, a.days, today);
+    if (a.weekStart && (a.weekStart < startOfWeek(today) || a.weekStart > addDays(startOfWeek(today), PLAN_WEEKS_AHEAD * 7))) throw new UserFacingError("Pick a week from this week up to eight weeks out.");
+    const next = assignToDays(await store.getPlan(a.clientId), t, a.days, today, { weekStart: a.weekStart, repeat: a.repeat });
     const id = await store.savePlan(viewer.id, { ...next, clientId: a.clientId });
     await repo.writeAudit({ actorId: viewer.id, action: "workout.assigned", entityType: "workout_plans", entityId: id, clientId: a.clientId });
     refreshClient(a.clientId);
     notifyPlanUpdated(a.clientId, viewer.profile.fullName, "workout plan");
-    return { ok: true, message: `${t.name} assigned.` };
+    return { ok: true, message: a.repeat ? `${t.name} assigned. It repeats every week.` : `${t.name} scheduled for the week of ${formatDateKey(a.weekStart ?? startOfWeek(today))}.` };
   } catch (e) {
     return fail(e, "workout assign");
   }

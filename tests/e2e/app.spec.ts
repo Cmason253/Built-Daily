@@ -1158,6 +1158,20 @@ test.describe("quick assign workout", () => {
     await expect(cp.getByRole("button", { name: "How to do Kettlebell swing" })).toBeVisible();
     await other.close();
   });
+  test("mentor schedules a different workout for next week only", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
+    await page.getByRole("button", { name: "Assign workout" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Week", { exact: true }).selectOption({ index: 1 });
+    await expect(dialog.getByRole("checkbox", { name: /Repeat every week/ })).not.toBeChecked();
+    await dialog.getByLabel("Workout", { exact: true }).selectOption({ label: "Full Body Express · 4 exercises" });
+    await dialog.getByRole("button", { name: /^Wed / }).click();
+    await dialog.getByRole("button", { name: "Assign", exact: true }).click();
+    await expect(page.getByText(/Full Body Express scheduled for the week of/)).toBeVisible();
+    await expect(page.getByTestId("plan-dated")).toContainText("Full Body Express");
+  });
 });
 
 test.describe("workout designer", () => {

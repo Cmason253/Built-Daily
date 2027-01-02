@@ -175,6 +175,12 @@ const asDays = (v: unknown): WorkoutPlan["days"] => {
   for (const [k, w] of Object.entries(days ?? {})) if (/^[0-6]$/.test(k) && w && Array.isArray(w.items)) out[Number(k)] = w;
   return out;
 };
+const asDated = (v: unknown): Record<string, PlannedWorkout> => {
+  const d = (v && typeof v === "object" && "dated" in v ? (v as { dated: unknown }).dated : null) as Record<string, PlannedWorkout> | null;
+  const out: Record<string, PlannedWorkout> = {};
+  for (const [k, w] of Object.entries(d ?? {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && w && Array.isArray(w.items)) out[k] = w;
+  return out;
+};
 
 async function supabaseWorkoutStore(): Promise<WorkoutStore> {
   const sb = await createSupabaseServerClient();
@@ -214,10 +220,10 @@ async function supabaseWorkoutStore(): Promise<WorkoutStore> {
     async deleteTemplate(id) { check(await sb.from("workout_templates").delete().eq("id", id), "delete template"); },
     async getPlan(clientId) {
       const r = check(await sb.from("workout_plans").select("id, client_id, name, starts_on, ends_on, schedule").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(), "get plan") as PlanRow | null;
-      return r ? { id: r.id, clientId: r.client_id, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, days: asDays(r.schedule) } : null;
+      return r ? { id: r.id, clientId: r.client_id, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, days: asDays(r.schedule), dated: asDated(r.schedule) } : null;
     },
     async savePlan(by, plan) {
-      const row = { client_id: plan.clientId, name: plan.name, starts_on: plan.startsOn, ends_on: plan.endsOn, schedule: { days: plan.days } };
+      const row = { client_id: plan.clientId, name: plan.name, starts_on: plan.startsOn, ends_on: plan.endsOn, schedule: { days: plan.days, dated: plan.dated ?? {} } };
       const cur = check(await sb.from("workout_plans").select("id").eq("client_id", plan.clientId).order("created_at", { ascending: false }).limit(1).maybeSingle(), "find plan");
       if (cur) { check(await sb.from("workout_plans").update(row).eq("id", cur.id), "update plan"); return cur.id; }
       return one(await sb.from("workout_plans").insert({ ...row, created_by: by }).select("id").single(), "add plan").id;

@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: plan week by week. Assign workout now has a week picker (this week up to 8 weeks out), shows each day's date, and a "Repeat every week" switch. Turned off, the workout lands on that week's dates only and overrides the weekly repeat; the plan card lists them under "Scheduled by date".
 - Fix: a client whose discount code covered the whole first payment paid but got no account (blank screen after setting a password). $0 payments are now allowed (migration 41).
 - Remove client (administrator, bottom of the client profile): login off, hidden from every list, reminders and Crew chat, unpaid installments cancelled in Stripe. Records and payment history are kept; restore from Team → Removed clients (migration 40).
 - Discount codes can be deleted (Settings). Deleting switches the code off in Stripe, hides it, and deletes its coupon; clients already paying with it keep their discount.
