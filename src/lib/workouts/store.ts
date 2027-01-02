@@ -78,6 +78,8 @@ export const STARTER_EXERCISES: [string, ExerciseCategory, string | null][] = [
   ["Pike push-up", "strength", "Bodyweight"], ["Wall sit", "strength", "Bodyweight"], ["Bird dog", "core", "Bodyweight"],
   ["Calf raise", "strength", "Bodyweight"], ["Chair dip", "strength", "Chair"], ["Knee push-up", "strength", "Bodyweight"],
   ["High knees", "cardio", "Bodyweight"],
+  // Migration 43
+  ["Outdoor walk", "cardio", null], ["Outdoor run", "cardio", null], ["Hike", "cardio", null], ["Bike ride", "cardio", "Bike"],
 ];
 
 /** Ready-made at-home workouts (the same five migration 37 adds live): [name, description, [exercise, sets, reps, rest]]. */

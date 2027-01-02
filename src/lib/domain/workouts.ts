@@ -201,7 +201,13 @@ export function lastTime(history: LoggedWorkout[]): Map<string, { on: DateKey; s
   return map;
 }
 
+/** A timed cardio item, e.g. a 30-minute walk: one "set" whose reps read "30 min". */
+export function isTimedCardio(i: Pick<WorkoutItem, "sets" | "reps">): boolean {
+  return i.sets === 1 && /^\d+ min$/.test(i.reps);
+}
+
 export function describeItem(i: Pick<WorkoutItem, "sets" | "reps" | "restSeconds">): string {
+  if (isTimedCardio(i)) return i.reps;
   return `${i.sets} × ${i.reps}${i.restSeconds ? ` · rest ${i.restSeconds >= 60 && i.restSeconds % 60 === 0 ? `${i.restSeconds / 60} min` : `${i.restSeconds}s`}` : ""}`;
 }
 
@@ -270,6 +276,58 @@ export function assignToDays(
       const date = dateInWeek(weekStart, d);
       if (date < today) continue;
       dated[date] = fromTemplate(t);
+      if (!last || date > last) last = date;
+    }
+  }
+  const endsOn = plan?.endsOn && plan.endsOn >= today ? plan.endsOn : null;
+  return {
+    clientId: plan?.clientId ?? "",
+    name: plan?.name ?? "Training plan",
+    startsOn: plan && plan.startsOn <= today ? plan.startsOn : today,
+    endsOn: endsOn && last && last > endsOn ? last : endsOn,
+    days: next,
+    dated,
+  };
+}
+
+export const CARDIO_MINUTES = [15, 20, 30, 45, 60] as const;
+
+export const addCardioSchema = z.object({
+  clientId: z.uuid(),
+  exerciseId: z.uuid(),
+  minutes: z.coerce.number().int().min(5, "At least 5 minutes.").max(240, "4 hours max."),
+  notes: optText(200),
+  days: z.array(z.number().int().min(0).max(6)).min(1, "Pick at least one day."),
+  weekStart: z.iso.date().optional(),
+  repeat: z.boolean().optional().default(true),
+});
+
+/**
+ * Adds a cardio item (e.g. a 30-minute outdoor walk) to the chosen days. It joins whatever workout
+ * is already on that day; a day with nothing planned gets a cardio-only session. The same exercise
+ * already on that day is replaced, not doubled.
+ */
+export function addCardioToDays(
+  plan: WorkoutPlan | null, item: WorkoutItem, days: number[], today: DateKey,
+  opts: { weekStart?: DateKey; repeat?: boolean } = {},
+): Omit<WorkoutPlan, "id"> & { clientId?: string } {
+  const repeat = opts.repeat ?? true;
+  const next: WorkoutPlan["days"] = { ...(plan?.days ?? {}) };
+  const keepFrom = addDays(today, -14);
+  const dated: Record<DateKey, PlannedWorkout> = Object.fromEntries(Object.entries(plan?.dated ?? {}).filter(([d]) => d >= keepFrom));
+  const weekStart = opts.weekStart ?? startOfWeek(today);
+  const withItem = (w: PlannedWorkout | undefined): PlannedWorkout => w
+    ? { ...w, items: [...w.items.filter((i) => i.exerciseId !== item.exerciseId), { ...item }] }
+    : { name: item.name, templateId: null, items: [{ ...item }] };
+  let last: DateKey | null = null;
+  for (const d of new Set(days)) {
+    const date = dateInWeek(weekStart, d);
+    if (repeat) {
+      next[d] = withItem(next[d]);
+      if (dated[date]) dated[date] = withItem(dated[date]);
+    } else {
+      if (date < today) continue;
+      dated[date] = withItem(dated[date] ?? next[d]);
       if (!last || date > last) last = date;
     }
   }

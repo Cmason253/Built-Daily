@@ -7,7 +7,7 @@ import { getNow } from "@/lib/config/env";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { addDays, formatDateKey, startOfWeek, toDateKey } from "@/lib/domain/dates";
 import {
-  PLAN_WEEKS_AHEAD, assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  PLAN_WEEKS_AHEAD, addCardioSchema, addCardioToDays, assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
   type ExerciseInput, type LogWorkoutInput, type PlanInput, type TemplateInput,
 } from "@/lib/domain/workouts";
 import { getRepository } from "@/lib/repo";
@@ -98,6 +98,29 @@ export async function assignWorkout(input: { clientId: string; templateId: strin
     return { ok: true, message: a.repeat ? `${t.name} assigned. It repeats every week.` : `${t.name} scheduled for the week of ${formatDateKey(a.weekStart ?? startOfWeek(today))}.` };
   } catch (e) {
     return fail(e, "workout assign");
+  }
+}
+
+/** Adds cardio (walk, run, ride…) with a time to the chosen days, alongside any workout already there. */
+export async function addCardio(input: { clientId: string; exerciseId: string; minutes: number; notes?: string | null; days: number[]; weekStart?: string; repeat?: boolean }): Promise<ActionResult> {
+  try {
+    const a = addCardioSchema.parse(input);
+    const { viewer, repo } = await coachGuard(a.clientId);
+    const store = await getWorkoutStore();
+    const ex = (await store.listExercises()).find((x) => x.id === a.exerciseId);
+    if (!ex) throw new UserFacingError("That activity no longer exists.");
+    const client = (await repo.loadClients([a.clientId], { includePrivateNotes: false, includePayments: false }))[0];
+    const today = toDateKey(getNow(), client?.profile.timezone ?? viewer.profile.timezone);
+    if (a.weekStart && (a.weekStart < startOfWeek(today) || a.weekStart > addDays(startOfWeek(today), PLAN_WEEKS_AHEAD * 7))) throw new UserFacingError("Pick a week from this week up to eight weeks out.");
+    const item = { exerciseId: ex.id, name: ex.name, sets: 1, reps: `${a.minutes} min`, restSeconds: null, notes: a.notes ?? null };
+    const next = addCardioToDays(await store.getPlan(a.clientId), item, a.days, today, { weekStart: a.weekStart, repeat: a.repeat });
+    const id = await store.savePlan(viewer.id, { ...next, clientId: a.clientId });
+    await repo.writeAudit({ actorId: viewer.id, action: "workout.cardio_added", entityType: "workout_plans", entityId: id, clientId: a.clientId });
+    refreshClient(a.clientId);
+    notifyPlanUpdated(a.clientId, viewer.profile.fullName, "workout plan");
+    return { ok: true, message: `${a.minutes}-minute ${ex.name.toLowerCase()} added${a.repeat ? " every week" : ` for the week of ${formatDateKey(a.weekStart ?? startOfWeek(today))}`}.` };
+  } catch (e) {
+    return fail(e, "workout cardio");
   }
 }
 

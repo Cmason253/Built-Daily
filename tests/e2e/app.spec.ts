@@ -1170,6 +1170,29 @@ test.describe("quick assign workout", () => {
     await expect(cp.getByRole("button", { name: "How to do Kettlebell swing" })).toBeVisible();
     await other.close();
   });
+  test("mentor adds an outdoor walk in a few taps; client sees it as minutes", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
+    await page.getByRole("button", { name: "Add cardio" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Outdoor walk" })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "45", exact: true }).click();
+    await dialog.getByLabel("Note").fill("Easy pace, get outside");
+    await expect(dialog.getByRole("button", { name: /\(today\)/ })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByText("45-minute outdoor walk added every week.")).toBeVisible();
+
+    const other = await page.context().browser()!.newContext();
+    const cp = await other.newPage();
+    await signIn(cp, "Tom Becker");
+    await cp.goto("/client/training");
+    const row = cp.getByTestId("log-exercise").filter({ hasText: "Outdoor walk" });
+    await expect(row).toContainText("45 min");
+    await expect(row).toContainText("Easy pace, get outside");
+    await other.close();
+  });
+
   test("mentor schedules a different workout for next week only", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
     await signIn(page, "Corey Mason");

@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Workouts: **Add cardio** on the client's plan card. Tap an activity (Outdoor walk, Outdoor run, Hike, Bike ride, plus the treadmill and bike options), tap the minutes, pick days. It joins the workout already on that day, or makes a cardio-only day. Clients see "45 min" with no sets to fill in. Migration 43 adds the outdoor activities.
 - Finance for mentors: every mentor now has a Finance page showing what their current clients have paid, what's still scheduled, failed payments and refunds, by month and by client. No CSV export and no business-wide numbers. The admin gets a Whole business / My clients switch (migration 42).
 - Workouts: plan week by week. Assign workout now has a week picker (this week up to 8 weeks out), shows each day's date, and a "Repeat every week" switch. Turned off, the workout lands on that week's dates only and overrides the weekly repeat; the plan card lists them under "Scheduled by date".
 - Fix: a client whose discount code covered the whole first payment paid but got no account (blank screen after setting a password). $0 payments are now allowed (migration 41).

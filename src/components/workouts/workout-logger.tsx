@@ -6,7 +6,7 @@ import { useAction } from "@/components/shared/use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateKey } from "@/lib/domain/dates";
-import { describeItem, formatSet, type PlannedWorkout, type SetLog } from "@/lib/domain/workouts";
+import { describeItem, formatSet, isTimedCardio, type PlannedWorkout, type SetLog } from "@/lib/domain/workouts";
 import { logPlannedWorkout } from "@/server/workout-actions";
 import { ExerciseHowTo } from "./exercise-demo";
 
@@ -17,7 +17,7 @@ const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : 
 /** Today's planned workout as a set-by-set checklist. Shows what they did last time for each lift. */
 export function WorkoutLogger({ workout, last, loggedToday, info = {} }: { workout: PlannedWorkout; last: Record<string, { on: string; sets: SetLog[] }>; loggedToday: boolean; info?: Record<string, { instructions: string | null; videoUrl: string | null }> }) {
   const [entries, setEntries] = useState<Entry[][]>(() => workout.items.map((i) => Array.from({ length: i.sets }, () => ({ reps: "", weight: "" }))));
-  const [duration, setDuration] = useState("");
+  const [duration, setDuration] = useState(() => (workout.items.every(isTimedCardio) ? String(workout.items.reduce((m, i) => m + parseInt(i.reps, 10), 0)) : ""));
   const [effort, setEffort] = useState("");
   const [done, setDone] = useState(false);
   const { pending, run } = useAction();
@@ -55,7 +55,9 @@ export function WorkoutLogger({ workout, last, loggedToday, info = {} }: { worko
               </div>
               {it.notes && <p className="mt-0.5 text-xs text-muted">{it.notes}</p>}
               {prev && <p className="mt-1 text-[0.7rem] text-subtle">Last time ({formatDateKey(prev.on, { month: "short", day: "numeric" })}): {prev.sets.map(formatSet).join(", ")}</p>}
-              <div className="mt-3 space-y-2">
+              {isTimedCardio(it) ? (
+                <p className="mt-2 text-xs text-muted">No sets to log. Do the time, then add your total minutes below.</p>
+              ) : <div className="mt-3 space-y-2">
                 {entries[i].map((en, s) => (
                   <div key={s} className="grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
                     <span className="text-xs text-muted">Set {s + 1}</span>
@@ -63,7 +65,7 @@ export function WorkoutLogger({ workout, last, loggedToday, info = {} }: { worko
                     <Input aria-label={`${it.name} set ${s + 1} reps`} type="number" inputMode="numeric" min={0} max={1000} placeholder="reps" value={en.reps} onChange={(e) => update(i, s, { reps: e.target.value })} className="h-9" />
                   </div>
                 ))}
-              </div>
+              </div>}
             </li>
           );
         })}

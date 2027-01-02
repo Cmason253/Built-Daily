@@ -430,6 +430,12 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     floor: false,
     cues: ["Set an incline you can hold steady", "Don't hold the rails", "Tall posture, steady breathing"],
   },
+  "outdoor walk": {
+    start: { anchor: "hip", at: [110, 100], a: { torso: 88, thigh: -70, shin: -86, thigh2: -108, shin2: -116, upperArm: -112, forearm: -60, upperArm2: -70, forearm2: -40 } },
+    end: { anchor: "hip", at: [110, 100], a: { torso: 88, thigh: -108, shin: -116, thigh2: -70, shin2: -86, upperArm: -70, forearm: -40, upperArm2: -112, forearm2: -60 } },
+    motion: "cycle",
+    cues: ["Brisk pace: you can talk, but you're breathing harder", "Stand tall and swing your arms", "Quick, easy steps"],
+  },
   "easy run": {
     start: { anchor: "hip", at: [110, 92], a: { torso: 82, thigh: -45, shin: -95, thigh2: -115, shin2: -160, upperArm: -120, forearm: -20, upperArm2: -55, forearm2: 30 } },
     end: { anchor: "hip", at: [110, 92], a: { torso: 82, thigh: -115, shin: -160, thigh2: -45, shin2: -95, upperArm: -55, forearm: 30, upperArm2: -120, forearm2: -20 } },
@@ -672,6 +678,7 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
 
 /** Other names people use for the same exercise. */
 const DEMO_ALIASES: Record<string, string> = {
+  walk: "outdoor walk", "walk outside": "outdoor walk", hike: "outdoor walk", "outdoor run": "easy run", run: "easy run", "bike ride": "zone 2 bike",
   "leg extension": "quad extension", "leg extensions": "quad extension", "quad extensions": "quad extension",
   "hamstring curls": "hamstring curl", "leg curl": "hamstring curl", "leg curls": "hamstring curl", "seated leg curl": "hamstring curl",
   "step up": "step-up", "step ups": "step-up", "step-ups": "step-up",

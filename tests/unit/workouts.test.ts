@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  dateInWeek, describeItem, formatSet, fromTemplate, lastTime, assignToDays, upcomingDated, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
+  addCardioToDays, dateInWeek, describeItem, isTimedCardio, formatSet, fromTemplate, lastTime, assignToDays, upcomingDated, markPersonalRecords, planSchema, routineWorkoutGaps, templateSchema, workoutForDay,
   type WorkoutPlan,
 } from "@/lib/domain/workouts";
 import type { Habit } from "@/lib/domain/types";
@@ -140,5 +140,29 @@ describe("quick assign", () => {
     const again = assignToDays({ ...plan, ...p, id: "x" } as WorkoutPlan, t, [4], "2026-12-22", { weekStart: "2026-12-21", repeat: true });
     expect(again.dated).toEqual({});
     expect(dateInWeek("2026-12-28", 0)).toBe("2027-01-03");
+  });
+});
+
+describe("add cardio", () => {
+  const walk = { exerciseId: "00000000-0000-4000-8000-0000000000aa", name: "Outdoor walk", sets: 1, reps: "30 min", restSeconds: null, notes: null };
+  const upper = { name: "Upper", templateId: null, items: [{ exerciseId: "00000000-0000-4000-8000-0000000000bb", name: "Bench press", sets: 3, reps: "8", restSeconds: 90, notes: null }] };
+  const base = { id: "p", clientId: "c", name: "Plan", startsOn: "2026-12-01", endsOn: null, days: { 1: upper }, dated: {} } as WorkoutPlan;
+  it("joins the workout already on a day, and makes a cardio-only day where there is none", () => {
+    const p = addCardioToDays(base, walk, [1, 3], "2026-12-22");
+    expect(p.days[1]?.items.map((i) => i.name)).toEqual(["Bench press", "Outdoor walk"]);
+    expect(p.days[3]).toMatchObject({ name: "Outdoor walk", items: [walk] });
+  });
+  it("replaces the same activity rather than doubling it, and can target one week only", () => {
+    const once = addCardioToDays(base, walk, [1], "2026-12-22");
+    const twice = addCardioToDays({ ...base, ...once, id: "p" } as WorkoutPlan, { ...walk, reps: "45 min" }, [1], "2026-12-22");
+    expect(twice.days[1]?.items.filter((i) => i.name === "Outdoor walk").map((i) => i.reps)).toEqual(["45 min"]);
+    const week = addCardioToDays(base, walk, [1], "2026-12-22", { weekStart: "2026-12-28", repeat: false });
+    expect(week.days[1]?.items).toHaveLength(1);
+    expect(week.dated?.["2026-12-28"]?.items.map((i) => i.name)).toEqual(["Bench press", "Outdoor walk"]);
+  });
+  it("shows a timed walk as minutes", () => {
+    expect(isTimedCardio(walk)).toBe(true);
+    expect(describeItem(walk)).toBe("30 min");
+    expect(describeItem({ sets: 3, reps: "8", restSeconds: null })).toBe("3 × 8");
   });
 });
