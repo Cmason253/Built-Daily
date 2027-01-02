@@ -49,6 +49,7 @@ Never edit an applied migration; add a new one.
 | `…0042_mentor_collections` | Mentors can read payment rows for clients currently assigned to them (Finance → mentor view) |
 | `…0043_outdoor_cardio` | Adds Outdoor walk, Outdoor run, Hike and Bike ride to the exercise library (data only) |
 | `…0044_nutrition_edits` | `nutrition_plans.edits`: mentor hand edits (set amounts, removed lines); clients cannot change it |
+| `…0045_client_todos` | `client_todos` (title, optional time, one date *or* weekdays) and `client_todo_checks` (to-do, date): a client's own to-dos on their timeline. Not commitments, never counted toward Daily Execution. Written, edited and ticked by the client only (ticks for recent days only); read by the client and their coach; the coach may delete one when making it a commitment |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

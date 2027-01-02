@@ -186,9 +186,12 @@ test.describe("client experience", () => {
 
   test("client can submit the evening check-in @mobile", async ({ page }) => {
     await signIn(page, "Priya Nair");
+    // Already checked in (the other project ran first)? Wait for the form or its Edit button, then open it.
     const edit = page.getByRole("button", { name: "Edit" });
-    if (await edit.isVisible().catch(() => false)) await edit.click();
-    await page.getByLabel("What went well today?").fill("Closed the quarter review on time.");
+    const field = page.getByLabel("What went well today?");
+    await expect(edit.or(field).first()).toBeVisible();
+    if (await edit.isVisible()) await edit.click();
+    await field.fill("Closed the quarter review on time.");
     await page.getByLabel("What challenged you today?").fill("Late meetings.");
     await page.getByLabel("What is your primary focus tomorrow?").fill("Morning workout before calls.");
     await page.getByRole("button", { name: "Save check-in" }).click();
@@ -1764,3 +1767,49 @@ test.describe("nutrition", () => {
     await expect(page.getByTestId("nutrition-week")).toBeVisible();
   });
 });
+
+test.describe("personal to-dos", () => {
+  test("client adds a to-do to their day; it doesn't count; their mentor sees it and can make it a commitment", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "changes shared demo state");
+    const title = `Pick up kids ${Date.now() % 100000}`;
+    await signIn(page, "Priya Nair");
+    const execution = await page.getByTestId("daily-execution").textContent();
+    await page.getByRole("button", { name: "Add to my day" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("What is it?").fill(title);
+    await dialog.getByLabel(/^Time/).fill("23:30");
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByText("Added to your day.")).toBeVisible();
+    const row = page.getByTestId("timeline-todo").filter({ hasText: title });
+    await expect(row).toContainText("My to-do · Today only");
+    await row.getByRole("button", { name: `Done: ${title}` }).click();
+    await expect(row).toHaveAttribute("data-done", "true");
+    await page.reload();
+    await expect(page.getByTestId("timeline-todo").filter({ hasText: title })).toHaveAttribute("data-done", "true");
+    await expect(page.getByTestId("daily-execution")).toHaveText(execution!); // not counted
+
+    // Edit: make it repeat
+    await page.getByRole("button", { name: `Edit ${title}` }).click();
+    await dialog.getByRole("radio", { name: "Repeat on days" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("To-do saved.")).toBeVisible();
+    await expect(page.getByTestId("timeline-todo").filter({ hasText: title })).not.toContainText("Today only");
+
+    const other = await page.context().browser()!.newContext();
+    const mp = await other.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto("/mentor/clients/00000000-0000-4000-8000-000000000104");
+    const mrow = mp.getByTestId("day-row").filter({ hasText: title });
+    await expect(mrow).toContainText("Their own to-do · not counted");
+    await mrow.getByRole("button", { name: `Make ${title} a commitment` }).click();
+    await mp.getByRole("menuitem", { name: "Purpose" }).click();
+    await expect(mp.getByText(/Now a commitment/)).toBeVisible();
+    await expect(mp.getByTestId("day-row").filter({ hasText: title })).not.toContainText("Their own to-do");
+    await other.close();
+
+    await page.reload();
+    await expect(page.getByTestId("timeline-todo").filter({ hasText: title })).toHaveCount(0);
+    await expect(page.getByText(title)).toBeVisible(); // now a commitment on their timeline
+  });
+});
+

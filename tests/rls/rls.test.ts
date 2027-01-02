@@ -1453,4 +1453,62 @@ d("Row Level Security", () => {
     });
   });
 
+
+  describe("personal to-dos (migration 45)", () => {
+    const add = (client: string) => [`insert into public.client_todos (client_id, title, one_time_date) values ($1, 'Pick up kids', current_date) returning id`, [client]] as [string, unknown[]];
+    const tick = (todo: unknown, client: string, day = "current_date") => [`insert into public.client_todo_checks (todo_id, client_id, check_date) values ($1, $2, ${day})`, [todo, client]] as [string, unknown[]];
+
+    it("the client writes and ticks their own; their coach reads and can remove; others see nothing", async () => {
+      await as(U.client1, async (q) => {
+        const id = (await q(...add(U.client1))).rows[0].id;
+        await q(...tick(id, U.client1));
+        expect((await q("select * from public.client_todo_checks where todo_id = $1", [id])).rows).toHaveLength(1);
+        expect((await q("update public.client_todos set title = 'Call Mom' where id = $1 returning id", [id])).rows).toHaveLength(1);
+        await expect(q(...tick(id, U.client1, "current_date - 10"))).rejects.toThrow(/row-level security/);
+      });
+      await as(U.client1, async (q) => { await expect(q(...add(U.client2))).rejects.toThrow(/row-level security/); });
+      await as(U.client2, async (q) => {
+        await q("reset role");
+        const id = (await q(...add(U.client1))).rows[0].id;
+        await q("set local role authenticated");
+        expect((await q("select * from public.client_todos")).rows).toHaveLength(0);
+        expect((await q("delete from public.client_todos where id = $1 returning id", [id])).rows).toHaveLength(0);
+        await expect(q(...tick(id, U.client2))).rejects.toThrow(/row-level security/); // not their to-do
+      });
+      await as(U.mentorA, async (q) => {
+        await q("reset role");
+        const id = (await q(...add(U.client1))).rows[0].id;
+        await q("set local role authenticated");
+        expect((await q("select * from public.client_todos where client_id = $1", [U.client1])).rows).toHaveLength(1);
+        expect((await q("update public.client_todos set title = 'x' where id = $1 returning id", [id])).rows).toHaveLength(0); // can't edit theirs
+        expect((await q("delete from public.client_todos where id = $1 returning id", [id])).rows).toHaveLength(1); // removes it when making it a commitment
+      });
+      await as(U.mentorA, async (q) => {
+        await q("reset role");
+        const id = (await q(...add(U.client1))).rows[0].id;
+        await q("set local role authenticated");
+        await expect(q(...tick(id, U.client1))).rejects.toThrow(/row-level security/); // can't tick for them
+      });
+      await as(U.mentorB, async (q) => {
+        await q("reset role");
+        const id = (await q(...add(U.client1))).rows[0].id;
+        await q("set local role authenticated");
+        expect((await q("select * from public.client_todos")).rows).toHaveLength(0);
+        expect((await q("delete from public.client_todos where id = $1 returning id", [id])).rows).toHaveLength(0);
+      });
+      await as(null, async (q) => { await expect(q("select * from public.client_todos")).rejects.toThrow(); });
+    });
+
+    it("a to-do is either one date or repeating days, never both or neither", async () => {
+      await as(U.client1, async (q) => {
+        await expect(q("insert into public.client_todos (client_id, title) values ($1, 'x')", [U.client1])).rejects.toThrow(/check constraint/);
+      });
+      await as(U.client1, async (q) => {
+        await expect(q("insert into public.client_todos (client_id, title, one_time_date, days_of_week) values ($1, 'x', current_date, '{1}')", [U.client1])).rejects.toThrow(/check constraint/);
+      });
+      await as(U.client1, async (q) => {
+        await expect(q("insert into public.client_todos (client_id, title, days_of_week) values ($1, 'x', '{9}')", [U.client1])).rejects.toThrow(/check constraint/);
+      });
+    });
+  });
 });

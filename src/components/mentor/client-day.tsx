@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Dumbbell, Footprints, ListChecks, MoreHorizontal, Pencil, Plus, Utensils } from "lucide-react";
+import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Clock, Dumbbell, Footprints, ListChecks, ListPlus, ListTodo, MoreHorizontal, Pencil, Plus, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { CommitmentDialog } from "@/components/mentor/commitments";
@@ -17,6 +17,7 @@ import { PILLAR_LABELS } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 import { setCommitmentException } from "@/server/commitment-actions";
 import { setClientMealTime } from "@/server/nutrition-actions";
+import { makeTodoCommitment } from "@/server/todo-actions";
 import { AssignDialog, CardioDialog } from "@/components/workouts/plan-card";
 import { ExerciseHowTo } from "@/components/workouts/exercise-demo";
 import type { ClientWorkoutsView } from "@/lib/dal/workouts";
@@ -110,10 +111,10 @@ function Row({ row, clientId, today, faithEnabled, canEditStatus, date, hasNutri
   const st = STATUS[row.status];
   // Workout rows: the routine's workout commitment, or a plan workout on a day the routine has none.
   const isWorkout = row.kind === "workout" || (row.kind === "habit" && row.habit.isWorkout);
-  const planned = row.kind === "meal" ? null : row.workout;
+  const planned = row.kind === "meal" || row.kind === "todo" ? null : row.workout;
   const [open, setOpen] = useState(false);
-  const title = row.kind === "meal" ? row.meal.name : row.kind === "workout" ? row.workout.name : row.habit.title;
-  const detail = row.kind === "meal"
+  const title = row.kind === "meal" ? row.meal.name : row.kind === "workout" ? row.workout.name : row.kind === "todo" ? row.todo.title : row.habit.title;
+  const detail = row.kind === "todo" ? "Their own to-do · not counted" : row.kind === "meal"
     ? `Meal · ${row.meal.meal.macro.kcal} kcal · P ${row.meal.meal.macro.protein}g${row.meal.moved ? " · client moved it" : ""}`
     : row.kind === "workout"
       ? `Workout plan · ${row.workout.items.length} exercise${row.workout.items.length === 1 ? "" : "s"} · not in their routine`
@@ -130,6 +131,7 @@ function Row({ row, clientId, today, faithEnabled, canEditStatus, date, hasNutri
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <p className="flex min-w-0 items-start gap-1.5 text-sm font-medium leading-snug">
+              {row.kind === "todo" && <ListTodo className="mt-0.5 size-3.5 shrink-0 text-subtle" aria-hidden="true" />}
               {row.kind === "meal" && <Utensils className="mt-0.5 size-3.5 shrink-0 text-gold/80" aria-hidden="true" />}
               {isWorkout && <Dumbbell className="mt-0.5 size-3.5 shrink-0 text-gold/80" aria-hidden="true" />}
               <span className="line-clamp-2">{title}</span>
@@ -143,6 +145,8 @@ function Row({ row, clientId, today, faithEnabled, canEditStatus, date, hasNutri
             <HabitActions row={row} clientId={clientId} today={today} faithEnabled={faithEnabled} canEditStatus={canEditStatus} date={date} />
           ) : row.kind === "meal" ? (
             <MealTime clientId={clientId} index={row.meal.index} name={row.meal.name} time={row.meal.time} custom={row.meal.custom || row.meal.moved} hasNutrition={hasNutrition} />
+          ) : row.kind === "todo" && date >= today ? (
+            <MakeCommitment clientId={clientId} todoId={row.todo.id} title={row.todo.title} />
           ) : null}
         </div>
         {isWorkout && (
@@ -164,6 +168,24 @@ function Row({ row, clientId, today, faithEnabled, canEditStatus, date, hasNutri
         )}
       </div>
     </li>
+  );
+}
+
+/** Turn the client's own to-do into a real commitment they're accountable for. */
+function MakeCommitment({ clientId, todoId, title }: { clientId: string; todoId: string; title: string }) {
+  const { pending, run } = useAction();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" aria-label={`Make ${title} a commitment`} disabled={pending}><ListPlus /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Make it a commitment in…</DropdownMenuLabel>
+        {(["mind", "body", "purpose"] as const).map((p) => (
+          <DropdownMenuItem key={p} onSelect={() => run(() => makeTodoCommitment({ clientId, todoId, pillar: p }))}>{PILLAR_LABELS[p]}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

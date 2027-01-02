@@ -1,6 +1,7 @@
 import type { DayItem } from "./accountability";
 import { addDays, hhmmToMinutes, type DateKey } from "./dates";
 import type { ScheduledMeal } from "./nutrition";
+import type { ClientTodo } from "./todos";
 import type { PlannedWorkout } from "./workouts";
 import { byTime, nextUpWithMeals } from "./routine";
 import type { Habit } from "./types";
@@ -19,7 +20,9 @@ export type DayRow =
       workout: PlannedWorkout | null }
   /** A workout in the plan on a day the routine has no workout commitment. */
   | { kind: "workout"; key: string; time: string | null; workout: PlannedWorkout; status: DayStatus }
-  | { kind: "meal"; key: string; time: string; meal: ScheduledMeal; status: DayStatus };
+  | { kind: "meal"; key: string; time: string; meal: ScheduledMeal; status: DayStatus }
+  /** The client's own to-do: shown for context, never counted, never "missed". */
+  | { kind: "todo"; key: string; time: string | null; todo: ClientTodo; status: "done" | "planned" };
 
 export interface ClientDay {
   date: DateKey;
@@ -54,6 +57,8 @@ export function buildClientDay(input: {
   workout: PlannedWorkout | null;
   /** A workout was logged that day. */
   workoutLogged?: boolean;
+  /** The client's own to-dos on `date`, with whether they ticked them. */
+  todos?: { todo: ClientTodo; done: boolean }[];
 }): ClientDay {
   const { date, today, nowMinutes, items, meals, workout } = input;
   const when = date < today ? "past" : date > today ? "future" : "today";
@@ -91,9 +96,11 @@ export function buildClientDay(input: {
     return { kind: "meal", key: `meal-${m.index}`, time: m.time, meal: m, status };
   });
 
-  // Timed rows in order, a commitment before a meal at the same minute; "anytime" commitments last.
-  const rank = (r: DayRow) => (r.time ? hhmmToMinutes(r.time) : 24 * 60 + 1) * 2 + (r.kind === "meal" ? 1 : 0);
-  const rows = [...habitRows, ...mealRows].map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(({ r }) => r);
+  const todoRows: DayRow[] = (input.todos ?? []).map(({ todo, done }) => ({ kind: "todo", key: `todo-${todo.id}`, time: todo.scheduledTime, todo, status: done ? "done" : "planned" }));
+
+  // Timed rows in order, a commitment before a meal or to-do at the same minute; "anytime" rows last.
+  const rank = (r: DayRow) => (r.time ? hhmmToMinutes(r.time) : 24 * 60 + 1) * 2 + (r.kind === "habit" || r.kind === "workout" ? 0 : 1);
+  const rows = [...habitRows, ...mealRows, ...todoRows].map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(({ r }) => r);
 
   const counted = rows.filter((r) => r.kind === "habit" && r.status !== "excused" && r.status !== "rest");
   const nextRow = rows.find((r) => r.status === "next");
@@ -104,7 +111,7 @@ export function buildClientDay(input: {
       missed: counted.filter((r) => r.status === "missed").length,
       total: counted.length,
     },
-    nextLabel: nextRow ? (nextRow.kind === "meal" ? nextRow.meal.name : nextRow.kind === "workout" ? nextRow.workout.name : nextRow.habit.title) : null,
+    nextLabel: nextRow ? (nextRow.kind === "meal" ? nextRow.meal.name : nextRow.kind === "workout" ? nextRow.workout.name : nextRow.kind === "habit" ? nextRow.habit.title : null) : null,
     mealsKnown: input.eaten !== null,
   };
 }

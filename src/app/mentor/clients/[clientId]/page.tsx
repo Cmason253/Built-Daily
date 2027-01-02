@@ -21,6 +21,8 @@ import { WorkoutPlanCard } from "@/components/workouts/plan-card";
 import { loadBody } from "@/lib/dal/body";
 import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
+import { loadClientTodos } from "@/lib/dal/todos";
+import { todosForDay } from "@/lib/domain/todos";
 import { mealSchedule } from "@/lib/domain/nutrition";
 import { formatHhmm } from "@/lib/domain/routine";
 import { planIsActive, routineWorkoutGaps, workoutForDay } from "@/lib/domain/workouts";
@@ -39,7 +41,7 @@ export default async function ClientProfilePage({ params, searchParams }: { para
   const { clientId } = await params;
   const { day: dayParam } = await searchParams;
   const d = await getClientDetail(clientId);
-  const [body, workouts, nutrition] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId), loadClientNutrition(d.viewer, clientId)]);
+  const [body, workouts, nutrition, todoView] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId), loadClientNutrition(d.viewer, clientId), loadClientTodos(d.viewer, clientId)]);
   const { data, summary: s } = d;
   const now = new Date(d.now);
   const tz = d.mentorTimezone;
@@ -49,6 +51,7 @@ export default async function ClientProfilePage({ params, searchParams }: { para
   const showMeals = data.clientProfile.nutritionFeaturesEnabled && !!nutrition?.plan;
   const mealTicks = nutrition?.mealChecks.filter((c) => c.date === dayKey).map((c) => c.mealIndex);
   const clientDay = buildClientDay({
+    todos: todosForDay(todoView.todos, todoView.checks, dayKey),
     date: dayKey, today: s.today, nowMinutes: minutesOfDay(now, data.profile.timezone),
     items: itemsForDay(data.habits.filter((h) => data.clientProfile.faithCommitmentsEnabled || h.pillar !== "faith"), idx, data.restDays, dayKey),
     meals: showMeals ? mealSchedule(nutrition!.plan!) : [],

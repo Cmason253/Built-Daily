@@ -7,6 +7,9 @@ import { EveningCheckin } from "@/components/client/evening-checkin";
 import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { TimelineMeal } from "@/components/nutrition/timeline-meal";
+import { AddTodoButton, TimelineTodo } from "@/components/client/todos";
+import { loadClientTodos } from "@/lib/dal/todos";
+import { todosForDay } from "@/lib/domain/todos";
 import { getClientHome } from "@/lib/dal/client";
 import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { mealSchedule } from "@/lib/domain/nutrition";
@@ -23,14 +26,27 @@ const PILLAR_LINE: Record<string, string> = { mind: "Discipline & reflection", b
 export default async function ClientHomePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "pillars" ? "pillars" : "timeline";
   const h = await getClientHome();
-  const [wv, nv] = await Promise.all([
+  const [wv, nv, tv] = await Promise.all([
     loadClientWorkouts(h.viewer, h.viewer.id),
     h.data.clientProfile.nutritionFeaturesEnabled ? loadClientNutrition(h.viewer, h.viewer.id) : null,
+    loadClientTodos(h.viewer, h.viewer.id),
   ]);
   const workoutLink = todaysWorkoutLink(wv, "/client/training#todays-workout");
   // Meals from the nutrition plan sit on the timeline; they aren't commitments and don't count toward execution.
   const meals = nv?.plan ? mealSchedule(nv.plan) : [];
-  const timeline = withExtras(h.timeline, meals);
+  // The client's own to-dos sit on the timeline too (timed ones in place, the rest under Anytime); never counted.
+  const todos = todosForDay(tv.todos, tv.checks, h.today);
+  const extras = [
+    ...meals.map((m) => ({ type: "meal" as const, time: m.time, meal: m })),
+    ...todos.filter((t) => t.todo.scheduledTime).map((t) => ({ type: "todo" as const, time: t.todo.scheduledTime!, ...t })),
+  ];
+  const untimed = todos.filter((t) => !t.todo.scheduledTime);
+  const baseSections = untimed.length && !h.timeline.some((sec) => sec.key === "anytime")
+    ? [...h.timeline, { key: "anytime" as const, label: "Anytime today", line: "No set time — fit these in", items: [] }]
+    : h.timeline;
+  const timeline = withExtras(baseSections, extras).map((sec) => sec.key === "anytime"
+    ? { ...sec, rows: [...sec.rows, ...untimed.map((t) => ({ kind: "extra" as const, extra: { type: "todo" as const, time: "", ...t } }))] }
+    : sec);
   const eatenToday = new Set(nv?.mealsToday ?? []);
   const next = nextUpWithMeals(h.timeline.flatMap((s) => s.items), meals, eatenToday, h.nowMinutes);
   const nextId = next?.kind === "item" ? next.id : null;
@@ -67,7 +83,9 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
 
       <section aria-labelledby="today-title" className="space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="today-title" className="display">Today&apos;s plan</h2>
+          <h2 id="today-title" className="display whitespace-nowrap">Today&apos;s plan</h2>
+          <div className="flex items-center gap-2">
+          <AddTodoButton today={h.today} />
           <nav aria-label="View" className="flex rounded-lg border border-line bg-surface p-0.5 text-xs">
             {(["timeline", "pillars"] as const).map((v) => (
               <Link key={v} href={v === "timeline" ? "/client" : "/client?view=pillars"} scroll={false} aria-current={view === v ? "page" : undefined}
@@ -76,8 +94,9 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
               </Link>
             ))}
           </nav>
+          </div>
         </div>
-        {h.timeline.every((t) => t.items.length === 0) && <p className="text-sm text-muted">Nothing scheduled today. Rest is part of the work.</p>}
+        {h.timeline.every((t) => t.items.length === 0) && todos.length === 0 && <p className="text-sm text-muted">Nothing scheduled today. Rest is part of the work.</p>}
         {view === "timeline"
           ? timeline.filter((sec) => sec.rows.length > 0).map((sec) => (
             <div key={sec.key} data-testid="timeline-section">
@@ -86,12 +105,17 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 <p className="hidden text-right text-[0.7rem] text-subtle sm:block">{sec.line}</p>
               </div>
               <ol className="space-y-2">
-                {sec.rows.map((r) => r.kind === "extra" ? (
-                  <li key={`meal-${r.extra.index}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
-                    <span className={cn("tabular pt-3.5 text-xs", next?.kind === "meal" && next.index === r.extra.index ? "text-gold" : "text-muted")}>{formatHhmm(r.extra.time)}</span>
-                    <TimelineMeal meal={r.extra} done={eatenToday.has(r.extra.index)} next={next?.kind === "meal" && next.index === r.extra.index} />
+                {sec.rows.map((r) => r.kind === "extra" ? (r.extra.type === "todo" ? (
+                  <li key={`todo-${r.extra.todo.id}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
+                    <span className="tabular pt-3.5 text-xs text-muted">{r.extra.time ? formatHhmm(r.extra.time) : "Anytime"}</span>
+                    <TimelineTodo todo={r.extra.todo} done={r.extra.done} today={h.today} />
                   </li>
                 ) : (
+                  <li key={`meal-${r.extra.meal.index}`} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
+                    <span className={cn("tabular pt-3.5 text-xs", next?.kind === "meal" && next.index === r.extra.meal.index ? "text-gold" : "text-muted")}>{formatHhmm(r.extra.time)}</span>
+                    <TimelineMeal meal={r.extra.meal} done={eatenToday.has(r.extra.meal.index)} next={next?.kind === "meal" && next.index === r.extra.meal.index} />
+                  </li>
+                )) : (
                   <li key={r.item.habit.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-2">
                     <span className={cn("tabular pt-3.5 text-xs", r.item.habit.id === nextId ? "text-gold" : "text-muted")}>{r.item.habit.scheduledTime ? formatHhmm(r.item.habit.scheduledTime) : "Anytime"}</span>
                     <CommitmentItem as="div" item={r.item} date={h.today} next={r.item.habit.id === nextId} workout={workoutLink} />
@@ -111,7 +135,15 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
                 {g.pillar === "body" && meals.map((m) => <li key={`meal-${m.index}`}><TimelineMeal meal={m} done={eatenToday.has(m.index)} showTime /></li>)}
               </ul>
             </div>
-          ))}
+          )).concat(todos.length ? [(
+            <div key="my-todos">
+              <div className="mb-2 flex items-baseline justify-between">
+                <h3 className="eyebrow !text-gold">My to-dos</h3>
+                <p className="text-[0.7rem] text-subtle">Yours · not counted</p>
+              </div>
+              <ul className="space-y-2">{todos.map((t) => <li key={t.todo.id}><TimelineTodo todo={t.todo} done={t.done} today={h.today} showTime /></li>)}</ul>
+            </div>
+          )] : [])}
       </section>
 
       <section className="grid gap-3">
