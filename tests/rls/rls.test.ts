@@ -609,6 +609,14 @@ d("Row Level Security", () => {
       expect(r.full.status).toBe("refunded");
     });
 
+    it("a discount that covers the whole first payment still provisions the client ($0 payment)", async () => {
+      const r = await asService(async (q) => {
+        await q("select public.provision_enrollment($1, $2, now(), 0, 'pi_zero', 'cs_zero', 'sub_zero', 'in_zero')", [app, NEW]);
+        return (await q("select amount_cents, status from public.payments where client_id = $1 and installment_number = 1", [NEW])).rows[0];
+      });
+      expect(r).toEqual({ amount_cents: 0, status: "succeeded" });
+    });
+
     it("a preferred coach on the application becomes the mentor; an unknown one falls back to the default", async () => {
       const provision = (coach: string | null) => asService(async (q) => {
         await q("reset role");
