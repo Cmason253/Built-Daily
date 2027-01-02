@@ -1284,8 +1284,8 @@ test.describe("workout designer", () => {
     await expect(page.getByRole("heading", { name: "Workouts", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "New workout" }).click();
     await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByLabel("Add exercise").selectOption({ label: "Goblet squat (Dumbbell)" });
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByLabel("Search exercises").fill("goblet");
+    await page.getByRole("button", { name: "Add Goblet squat" }).click();
     await page.getByLabel("Goblet squat sets").fill("2");
     await page.getByLabel("Goblet squat reps").fill("12");
     await page.getByRole("button", { name: "Save workout" }).click();
@@ -1866,3 +1866,36 @@ test.describe("intake editing", () => {
   });
 });
 
+
+test.describe("exercise search and home workouts", () => {
+  test("mentor finds exercises by muscle or equipment and adds one with a tap; home band, dumbbell and ab workouts are ready", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/workouts");
+    for (const name of ["Home: Band Upper Body (door anchor)", "Home: Dumbbell Full Body", "Home: Abs & Core", "Home: 10-Minute Abs"]) {
+      await expect(page.getByTestId("workout-template").filter({ hasText: name })).toBeVisible();
+    }
+    const lib = page.getByTestId("exercise-library");
+    await page.getByLabel("Search the library").fill("door");
+    await expect(lib.locator("li")).toHaveCount(6);
+    await expect(lib).toContainText("Door-anchored band triceps pushdown");
+
+    await page.getByRole("button", { name: "New workout" }).click();
+    const dialog = page.getByRole("dialog");
+    const picker = dialog.getByTestId("exercise-picker");
+    await picker.getByRole("button", { name: "Bands", exact: true }).click();
+    await expect(picker.getByRole("button", { name: "Add Door-anchored band row" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Add Bench press" })).toHaveCount(0);
+    await picker.getByRole("button", { name: "Add Door-anchored band row" }).click();
+    await picker.getByLabel("Search exercises").fill("chest dumbbell");
+    await expect(picker.getByRole("button", { name: "Add Dumbbell floor press" })).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Add Bench press" })).toHaveCount(0);
+    await picker.getByRole("button", { name: "Add Dumbbell floor press" }).click();
+    await picker.getByRole("button", { name: "Abs", exact: true }).click();
+    await picker.getByRole("button", { name: "Add Bicycle crunch" }).click();
+    const items = dialog.getByTestId("workout-item");
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toContainText("Door-anchored band row");
+    await expect(items.nth(2)).toContainText("Bicycle crunch");
+    await expect(dialog.getByLabel("Bicycle crunch reps")).toHaveValue("15");
+  });
+});

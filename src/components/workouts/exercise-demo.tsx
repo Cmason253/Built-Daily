@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { demoFor, demoShapes, demoViewBox, LOOP_SECONDS, phase, type ExerciseDemo, type Shape, type Tone } from "@/lib/domain/exercise-demos";
 
 const TONES: Record<Tone, string> = {
-  body: "#ececec", bodyFar: "#7d7d7d", gear: "#555555", floor: "#333333", accent: "#c5a76d", bg: "#151515",
+  body: "#ececec", bodyFar: "#7d7d7d", gear: "#555555", floor: "#333333", accent: "#c5a76d", bg: "#151515", band: "#9a7b43",
 };
 
 function ShapeEl({ s }: { s: Shape }) {

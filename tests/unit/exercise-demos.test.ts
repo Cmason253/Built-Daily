@@ -115,7 +115,7 @@ describe("exercise demos", () => {
 describe("at-home workouts", () => {
   it("every home template uses only exercises that have a demo", async () => {
     const { HOME_TEMPLATES } = await import("@/lib/workouts/store");
-    expect(HOME_TEMPLATES).toHaveLength(5);
+    expect(HOME_TEMPLATES).toHaveLength(13);
     for (const [, , items] of HOME_TEMPLATES) for (const [name] of items) {
       expect(STARTER_EXERCISES.some(([n]) => n === name), name).toBe(true);
       expect(demoFor(name), name).not.toBeNull();

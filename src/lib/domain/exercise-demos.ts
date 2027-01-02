@@ -59,6 +59,8 @@ export type Prop =
   | { kind: "dumbbell"; on: Target }
   | { kind: "kettlebell"; on: Target }
   | { kind: "cable"; on: Target; from: Vec }           // cable from a pulley to the hands
+  | { kind: "band"; on: Target; from: Target }         // resistance band from its anchor (door or under the feet) to the hands
+  | { kind: "door"; x: number }                        // a door edge, for door-anchored band moves
   | { kind: "bar"; at: Vec }                           // pull-up bar, seen end-on
   | { kind: "box"; x: number; y: number; w: number; h: number }
   | { kind: "line"; from: Vec; to: Vec }
@@ -674,6 +676,195 @@ export const EXERCISE_DEMOS: Record<string, ExerciseDemo> = {
     arrow: { on: on("knee2"), toward: "start", offset: [0, 16] },
     cues: ["Run in place, driving your knees to hip height", "Pump your arms", "Stay light on the balls of your feet"],
   },
+
+  /* ------------------------ resistance bands (door anchor) ------------------------ */
+  "door-anchored band row": {
+    start: { anchor: "ankle", at: [86, 5], a: { ...STAND, thigh: -96, shin: -84 }, arm: { to: rel("shoulder", [55, -14]) }, arm2: { to: rel("shoulder", [55, -14]) } },
+    end: { anchor: "ankle", at: [86, 5], a: { ...STAND, thigh: -96, shin: -84 }, arm: { to: rel("shoulder", [4, -30]) }, arm2: { to: rel("shoulder", [4, -30]) } },
+    props: [{ kind: "door", x: 186 }, { kind: "band", on: on("wrist"), from: [186, 126] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, -18] },
+    cues: ["Anchor the band in the door at chest height; step back until it's tight", "Pull your hands to your ribs, elbows close to your body", "Squeeze your shoulder blades together; return slowly"],
+  },
+  "door-anchored band chest press": {
+    start: { anchor: "ankle", at: [110, 5], a: { torso: 84, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [14, -18]) }, arm2: { to: rel("shoulder", [14, -18]) } },
+    end: { anchor: "ankle", at: [110, 5], a: { torso: 84, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [56, -8]) }, arm2: { to: rel("shoulder", [56, -8]) } },
+    props: [{ kind: "door", x: 20 }, { kind: "band", on: on("wrist"), from: [20, 128] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, -18] },
+    cues: ["Anchor at chest height and face away from the door", "Staggered stance; press your hands straight out in front", "Control the band back until your hands reach your chest"],
+  },
+  "door-anchored band chest fly": {
+    start: { anchor: "ankle", at: [110, 5], a: { torso: 80, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [-40, 4]), bend: 1 }, arm2: { to: rel("shoulder", [-40, 4]), bend: 1 } },
+    end: { anchor: "ankle", at: [110, 5], a: { torso: 80, thigh: -80, shin: -94, thigh2: -104, shin2: -98 }, arm: { to: rel("shoulder", [44, -20]) }, arm2: { to: rel("shoulder", [44, -20]) } },
+    props: [{ kind: "door", x: 16 }, { kind: "band", on: on("wrist"), from: [16, 150] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, -16] },
+    cues: ["Anchor at shoulder height and face away from the door", "Soft elbows; bring your hands together in a wide hugging arc", "Open slowly until you feel a stretch across your chest"],
+  },
+  "door-anchored band triceps pushdown": {
+    start: { anchor: "ankle", at: [92, 5], a: { ...STAND, torso: 84, upperArm: -96, forearm: 40 } },
+    end: { anchor: "ankle", at: [92, 5], a: { ...STAND, torso: 84, upperArm: -96, forearm: -88 } },
+    props: [{ kind: "door", x: 150 }, { kind: "band", on: on("wrist"), from: [150, 190] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [22, 0] },
+    cues: ["Anchor at the top of the door and face it", "Elbows pinned at your sides", "Push down until your arms are straight; control it back up"],
+  },
+  "door-anchored band lat pulldown": {
+    start: { anchor: "knee", at: [84, 4], a: { thigh: -90, shin: 180, foot: 180, torso: 98, neck: 92 }, arm: { to: rel("shoulder", [16, 56]) }, arm2: { to: rel("shoulder", [16, 56]) } },
+    end: { anchor: "knee", at: [84, 4], a: { thigh: -90, shin: 180, foot: 180, torso: 102, neck: 96 }, arm: { to: rel("shoulder", [14, 4]) }, arm2: { to: rel("shoulder", [14, 4]) } },
+    props: [{ kind: "door", x: 150 }, { kind: "band", on: on("wrist"), from: [150, 190] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [24, 0] },
+    cues: ["Anchor at the top of the door; kneel facing it", "Pull your hands down to your upper chest", "Elbows drive down toward your ribs; return slowly"],
+  },
+  "door-anchored band face pull": {
+    start: { anchor: "ankle", at: [80, 5], a: { ...STAND }, arm: { to: rel("shoulder", [54, 12]) }, arm2: { to: rel("shoulder", [54, 12]) } },
+    end: { anchor: "ankle", at: [80, 5], a: { ...STAND }, arm: { to: rel("shoulder", [12, 22]), bend: 1 }, arm2: { to: rel("shoulder", [12, 22]), bend: 1 } },
+    props: [{ kind: "door", x: 184 }, { kind: "band", on: on("wrist"), from: [184, 168] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 20] },
+    cues: ["Anchor the band at face height", "Pull toward your eyes, elbows high and wide", "Finish with your hands beside your ears; return slowly"],
+  },
+  /* ------------------------ resistance bands (stand on it) ------------------------ */
+  "band biceps curl": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: -94, forearm: -84 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND, upperArm: -96, forearm: 72 } },
+    props: [{ kind: "band", on: on("wrist"), from: [104, 2] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [22, 0] },
+    cues: ["Stand on the middle of the band", "Elbows pinned at your sides, curl up", "Lower slowly against the band"],
+  },
+  "band overhead press": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [10, 4]), bend: 1 }, arm2: { to: rel("shoulder", [10, 4]), bend: 1 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [1, 57]), bend: 1 }, arm2: { to: rel("shoulder", [1, 57]), bend: 1 } },
+    props: [{ kind: "band", on: on("wrist"), from: [104, 2] }],
+    arrow: { on: on("wrist"), toward: "end", offset: [30, 0] },
+    cues: ["Stand on the band, handles at your shoulders", "Press straight up overhead", "Ribs down; lower back to your shoulders with control"],
+  },
+  "band squat": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [10, 2]), bend: 1 }, arm2: { to: rel("shoulder", [10, 2]), bend: 1 } },
+    end: { anchor: "ankle", at: [100, 5], a: { torso: 70, thigh: -8, shin: -122 }, arm: { to: rel("shoulder", [10, 2]), bend: 1 }, arm2: { to: rel("shoulder", [10, 2]), bend: 1 } },
+    props: [{ kind: "band", on: on("wrist"), from: [104, 2] }],
+    arrow: { on: on("shoulder"), toward: "start", offset: [34, 0] },
+    cues: ["Stand on the band, handles at your shoulders", "Sit back and down, chest up", "Drive up through your heels against the band"],
+  },
+  "band romanian deadlift": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, shin: -93 }, arm: { to: rel("shoulder", [3, -56]) }, arm2: { to: rel("shoulder", [3, -56]) } },
+    end: { anchor: "ankle", at: [100, 5], a: { torso: 15, thigh: -52, shin: -95 }, arm: { to: [114, 44] }, arm2: { to: [114, 44] } },
+    props: [{ kind: "band", on: on("wrist"), from: [104, 2] }],
+    arrow: { on: on("hip"), toward: "start", offset: [-8, -26] },
+    cues: ["Stand on the band, hands in front of your thighs", "Soft knees, push your hips back with a flat back", "Squeeze your glutes to stand tall"],
+  },
+  "band pull-apart": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT }, arm: { to: rel("shoulder", [-7, -12]) }, arm2: { to: rel("shoulder", [7, -12]), bend: 1 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: 180, forearm: 180, upperArm2: 0, forearm2: 0 } },
+    props: [{ kind: "band", on: on("wrist"), from: on("wrist2") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 12] },
+    cues: ["Hold the band in front of you at shoulder height", "Pull it apart until it touches your chest, arms straight", "Squeeze between your shoulder blades; return slowly"],
+  },
+  "band lateral raise": {
+    start: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: -100, forearm: -96, upperArm2: -80, forearm2: -84 } },
+    end: { anchor: "hip", at: [100, 93], a: { ...FRONT, upperArm: 178, forearm: 182, upperArm2: 2, forearm2: -2 } },
+    props: [{ kind: "band", on: on("wrist"), from: on("ankle") }, { kind: "band", on: on("wrist2"), from: on("ankle2") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [-8, 10] },
+    cues: ["Stand on the band, one handle in each hand", "Raise your arms out to the sides to shoulder height", "Slight bend in the elbows; lower slowly"],
+  },
+  /* ----------------------------------- dumbbells ----------------------------------- */
+  "dumbbell floor press": {
+    start: { anchor: "hip", at: [100, 12], a: { torso: 180, neck: 180 }, leg: { to: [150, 5], bend: 1 }, leg2: { to: [150, 5], bend: 1 }, arm: { to: rel("shoulder", [8, 22]) }, arm2: { to: rel("shoulder", [8, 22]) } },
+    end: { anchor: "hip", at: [100, 12], a: { torso: 180, neck: 180 }, leg: { to: [150, 5], bend: 1 }, leg2: { to: [150, 5], bend: 1 }, arm: { to: rel("shoulder", [4, 56]) }, arm2: { to: rel("shoulder", [4, 56]) } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [30, 0] },
+    cues: ["Lie on the floor, knees bent, weights over your chest", "Lower until your upper arms touch the floor", "Press straight up until your arms are straight"],
+  },
+  "dumbbell romanian deadlift": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND, shin: -93 }, arm: { to: rel("shoulder", [3, -56]) }, arm2: { to: rel("shoulder", [3, -56]) } },
+    end: { anchor: "ankle", at: [100, 5], a: { torso: 15, thigh: -52, shin: -95 }, arm: { to: [114, 44] }, arm2: { to: [114, 44] } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("hip"), toward: "start", offset: [-8, -26] },
+    cues: ["Weights in front of your thighs, soft knees", "Push your hips back; weights slide down your legs", "Flat back the whole time; squeeze your glutes to stand"],
+  },
+  "dumbbell bent-over row": {
+    start: { anchor: "ankle", at: [100, 5], a: { torso: 22, thigh: -58, shin: -98 }, arm: { to: rel("shoulder", [-2, -56]) }, arm2: { to: rel("shoulder", [-2, -56]) } },
+    end: { anchor: "ankle", at: [100, 5], a: { torso: 22, thigh: -58, shin: -98 }, arm: { to: rel("shoulder", [-18, -16]) }, arm2: { to: rel("shoulder", [-18, -16]) } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [26, 0] },
+    cues: ["Hinge forward with a flat back, weights hanging", "Pull the weights toward your hips", "Squeeze your shoulder blades; lower with control"],
+  },
+  "standing dumbbell shoulder press": {
+    start: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [8, 6]), bend: 1 }, arm2: { to: rel("shoulder", [8, 6]), bend: 1 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [2, 57]), bend: 1 }, arm2: { to: rel("shoulder", [2, 57]), bend: 1 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [28, 0] },
+    cues: ["Stand tall, weights at shoulder height", "Press straight up overhead", "Brace your core; don't lean back"],
+  },
+  "dumbbell thruster": {
+    start: { anchor: "ankle", at: [100, 5], a: { torso: 70, thigh: -8, shin: -122 }, arm: { to: rel("shoulder", [10, 4]), bend: 1 }, arm2: { to: rel("shoulder", [10, 4]), bend: 1 } },
+    end: { anchor: "ankle", at: [100, 5], a: { ...STAND }, arm: { to: rel("shoulder", [2, 57]), bend: 1 }, arm2: { to: rel("shoulder", [2, 57]), bend: 1 } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [32, 0] },
+    cues: ["Squat with the weights at your shoulders", "Drive up hard and use that to press overhead", "Lower the weights to your shoulders as you squat again"],
+  },
+  "dumbbell skull crusher": {
+    start: { anchor: "hip", at: [100, 12], a: { torso: 180, neck: 180 }, leg: { to: [150, 5], bend: 1 }, leg2: { to: [150, 5], bend: 1 }, arm: { to: rel("shoulder", [4, 57]) }, arm2: { to: rel("shoulder", [4, 57]) } },
+    end: { anchor: "hip", at: [100, 12], a: { torso: 180, neck: 180 }, leg: { to: [150, 5], bend: 1 }, leg2: { to: [150, 5], bend: 1 }, arm: { to: rel("shoulder", [-20, 26]) }, arm2: { to: rel("shoulder", [-20, 26]) } },
+    props: [{ kind: "dumbbell", on: on("wrist") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [-10, 14] },
+    cues: ["Lie down, arms straight up over your chest", "Bend only at the elbows to lower the weights beside your head", "Straighten your arms back up; elbows stay pointing up"],
+  },
+  "dumbbell renegade row": {
+    start: { anchor: "toe", at: [26, 0], a: { foot: -74, shin: 198, thigh: 198, torso: 18, neck: 23 }, arm: { to: [166, 2] }, arm2: { to: [166, 2] } },
+    end: { anchor: "toe", at: [26, 0], a: { foot: -74, shin: 198, thigh: 198, torso: 18, neck: 23 }, arm: { to: rel("shoulder", [-20, -14]) }, arm2: { to: [166, 2] } },
+    props: [{ kind: "dumbbell", on: on("wrist") }, { kind: "dumbbell", on: on("wrist2") }],
+    arrow: { on: on("wrist"), toward: "end", offset: [0, 18] },
+    cues: ["High plank with your hands on the dumbbells, feet wide", "Row one weight to your hip without twisting", "Set it down and switch sides"],
+  },
+  /* -------------------------------------- abs -------------------------------------- */
+  crunch: {
+    start: { anchor: "hip", at: [100, 10], a: { torso: 180, neck: 180, upperArm: 8, forearm: 8 }, leg: { to: [146, 5], bend: 1 }, leg2: { to: [146, 5], bend: 1 } },
+    end: { anchor: "hip", at: [100, 10], a: { torso: 148, neck: 140, upperArm: 2, forearm: 2 }, leg: { to: [146, 5], bend: 1 }, leg2: { to: [146, 5], bend: 1 } },
+    arrow: { on: on("shoulder"), toward: "end", offset: [0, 22] },
+    cues: ["Lie on your back, knees bent, arms reaching toward your knees", "Curl your shoulders off the floor, lower back stays down", "Breathe out on the way up; lower slowly"],
+  },
+  "bicycle crunch": {
+    start: { anchor: "hip", at: [100, 10], a: { torso: 156, neck: 150, thigh: 62, shin: -30, thigh2: 14, shin2: 10 }, arm: { to: rel("head", [6, 6]), bend: 1 }, arm2: { to: rel("head", [6, 6]), bend: 1 } },
+    end: { anchor: "hip", at: [100, 10], a: { torso: 156, neck: 150, thigh: 14, shin: 10, thigh2: 62, shin2: -30 }, arm: { to: rel("head", [6, 6]), bend: 1 }, arm2: { to: rel("head", [6, 6]), bend: 1 } },
+    motion: "cycle",
+    arrow: { on: on("knee"), toward: "start", offset: [0, 16] },
+    cues: ["Shoulders off the floor, hands lightly behind your head", "Bring one knee in as you turn the opposite elbow toward it", "Switch sides in a slow pedalling motion"],
+  },
+  "russian twist": {
+    start: { anchor: "hip", at: [100, 10], a: { torso: 122, neck: 110, thigh: 40, shin: -30 }, arm: { to: rel("shoulder", [34, -12]) }, arm2: { to: rel("shoulder", [34, -12]) } },
+    end: { anchor: "hip", at: [100, 10], a: { torso: 122, neck: 110, thigh: 40, shin: -30 }, arm: { to: rel("shoulder", [16, -36]) }, arm2: { to: rel("shoulder", [16, -36]) } },
+    motion: "cycle",
+    arrow: { on: on("wrist"), toward: "end", offset: [18, 0] },
+    cues: ["Sit leaning back, knees bent, feet up or on the floor", "Rotate your chest to bring your hands beside one hip, then the other", "Move from your ribs, not just your arms"],
+  },
+  "lying leg raise": {
+    start: { anchor: "hip", at: [100, 10], a: { torso: 180, neck: 180, thigh: 6, shin: 6, foot: 60, upperArm: 0, forearm: 0 } },
+    end: { anchor: "hip", at: [100, 10], a: { torso: 180, neck: 180, thigh: 86, shin: 86, foot: 150, upperArm: 0, forearm: 0 } },
+    arrow: { on: on("ankle"), toward: "end", offset: [22, 0] },
+    cues: ["Lie flat, hands by your sides or under your hips", "Keep your legs straight and lift them to vertical", "Lower slowly without arching your lower back"],
+  },
+  "side plank": {
+    start: { anchor: "ankle", at: [30, 6], a: { shin: 194, thigh: 194, torso: 14, neck: 16, foot: 104, upperArm2: -90, forearm2: 0, upperArm: 90, forearm: 90 } },
+    end: { anchor: "ankle", at: [30, 6], a: { shin: 194, thigh: 194, torso: 14, neck: 16, foot: 104, upperArm2: -90, forearm2: 0, upperArm: 90, forearm: 90 } },
+    motion: "static",
+    cues: ["Elbow under your shoulder, feet stacked", "Lift your hips into a straight line from head to feet", "Hold and breathe; switch sides"],
+  },
+  "flutter kicks": {
+    start: { anchor: "hip", at: [100, 10], a: { torso: 176, neck: 172, thigh: 18, shin: 18, foot: 70, thigh2: 4, shin2: 4, foot2: 60, upperArm: 0, forearm: 0 } },
+    end: { anchor: "hip", at: [100, 10], a: { torso: 176, neck: 172, thigh: 4, shin: 4, foot: 60, thigh2: 18, shin2: 18, foot2: 70, upperArm: 0, forearm: 0 } },
+    motion: "cycle",
+    arrow: { on: on("ankle"), toward: "start", offset: [16, 0] },
+    cues: ["Lie on your back, legs straight and just off the floor", "Kick your legs up and down in small, quick movements", "Lower back stays pressed into the floor"],
+  },
+  "reverse crunch": {
+    start: { anchor: "shoulder", at: [46, 12], a: { torso: 180, neck: 180, thigh: 90, shin: 0, foot: 90, upperArm: 0, forearm: 0 } },
+    end: { anchor: "shoulder", at: [46, 12], a: { torso: 196, neck: 180, thigh: 122, shin: 26, foot: 110, upperArm: 0, forearm: 0 } },
+    arrow: { on: on("knee"), toward: "end", offset: [0, 16] },
+    cues: ["Lie on your back, knees bent at 90 degrees", "Curl your knees toward your chest, lifting your hips", "Lower slowly; no swinging"],
+  },
+  "hollow hold": {
+    start: { anchor: "hip", at: [100, 8], a: { torso: 166, neck: 160, thigh: 12, shin: 12, foot: 70, upperArm: 166, forearm: 166 } },
+    end: { anchor: "hip", at: [100, 8], a: { torso: 166, neck: 160, thigh: 12, shin: 12, foot: 70, upperArm: 166, forearm: 166 } },
+    motion: "static",
+    cues: ["Lower back pressed into the floor", "Lift your shoulders and legs a few inches, arms reaching overhead", "Hold the banana shape and breathe"],
+  },
 };
 
 /** Other names people use for the same exercise. */
@@ -702,6 +893,21 @@ const DEMO_ALIASES: Record<string, string> = {
   "pike push up": "pike push-up", "pike pushup": "pike push-up", "wall sits": "wall sit",
   "bird dogs": "bird dog", "calf raises": "calf raise", "bench dip": "chair dip", "chair dips": "chair dip", "tricep dips": "chair dip",
   "knee push up": "knee push-up", "knee pushups": "knee push-up", "modified push-up": "knee push-up", "high knee": "high knees",
+  "band row": "door-anchored band row", "resistance band row": "door-anchored band row", "band seated row": "door-anchored band row",
+  "band chest press": "door-anchored band chest press", "band press": "door-anchored band chest press",
+  "band chest fly": "door-anchored band chest fly", "band fly": "door-anchored band chest fly", "band chest flys": "door-anchored band chest fly", "band flys": "door-anchored band chest fly",
+  "band triceps pushdown": "door-anchored band triceps pushdown", "band tricep pushdown": "door-anchored band triceps pushdown", "band pushdown": "door-anchored band triceps pushdown", "band tricep extension": "door-anchored band triceps pushdown",
+  "band lat pulldown": "door-anchored band lat pulldown", "band pulldown": "door-anchored band lat pulldown",
+  "band face pull": "door-anchored band face pull", "band face pulls": "door-anchored band face pull",
+  "band curl": "band biceps curl", "band bicep curl": "band biceps curl", "band curls": "band biceps curl",
+  "band shoulder press": "band overhead press", "band rdl": "band romanian deadlift", "band squats": "band squat", "band pull apart": "band pull-apart", "band pull aparts": "band pull-apart",
+  "floor press": "dumbbell floor press", "dumbbell rdl": "dumbbell romanian deadlift", "db rdl": "dumbbell romanian deadlift",
+  "bent over row": "dumbbell bent-over row", "dumbbell bent over row": "dumbbell bent-over row", "dumbbell row": "dumbbell bent-over row",
+  "dumbbell shoulder press": "standing dumbbell shoulder press", thruster: "dumbbell thruster", thrusters: "dumbbell thruster",
+  "skull crusher": "dumbbell skull crusher", "skull crushers": "dumbbell skull crusher", "renegade row": "dumbbell renegade row", "renegade rows": "dumbbell renegade row",
+  crunches: "crunch", "bicycle crunches": "bicycle crunch", bicycles: "bicycle crunch", "russian twists": "russian twist",
+  "leg raise": "lying leg raise", "leg raises": "lying leg raise", "side planks": "side plank", "flutter kick": "flutter kicks",
+  "reverse crunches": "reverse crunch", "hollow body hold": "hollow hold",
   "reverse pec deck": "rear delt machine", "rear delt fly": "rear delt machine", "reverse fly machine": "rear delt machine",
 };
 
@@ -730,6 +936,8 @@ export function demoBounds(demo: ExerciseDemo): { x: number; y: number; w: numbe
     if (p.kind === "line") { grow(p.from); grow(p.to); }
     if (p.kind === "wheel") grow(p.at, p.r);
     if (p.kind === "bar") grow(p.at, 4);
+    if (p.kind === "door") { grow([p.x, 0]); grow([p.x, 150]); }
+    if (p.kind === "band" && Array.isArray(p.from)) grow(p.from, 4);
   }
   if (demo.floor !== false) { y0 = Math.min(y0, 0); }
   const pad = 12;
@@ -747,10 +955,12 @@ export type Shape =
   | { type: "circle"; cx: number; cy: number; r: number; tone: Tone; fill: boolean; width?: number }
   | { type: "rect"; x: number; y: number; w: number; h: number; tone: Tone }
   | { type: "path"; d: string; tone: Tone; width: number; fill?: boolean };
-/** Colours are picked by the UI: body (near side), bodyFar, gear, floor, accent (arrows). */
-export type Tone = "body" | "bodyFar" | "gear" | "floor" | "accent" | "bg";
+/** Colours are picked by the UI: body (near side), bodyFar, gear, floor, accent (arrows), band (resistance bands). */
+export type Tone = "body" | "bodyFar" | "gear" | "floor" | "accent" | "bg" | "band";
 
-const fy = (p: Vec): Vec => [p[0], -p[1]];
+/** Flip y for SVG, rounded to 0.01 so server and browser render identical numbers (no hydration mismatch). */
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const fy = (p: Vec): Vec => [r2(p[0]), r2(-p[1])];
 
 export function demoShapes(demo: ExerciseDemo, t: number, opts: { arrow?: boolean } = {}): Shape[] {
   const s = skeletonAt(demo, t);
@@ -766,6 +976,14 @@ export function demoShapes(demo: ExerciseDemo, t: number, opts: { arrow?: boolea
     if (p.kind === "wheel") { const [cx, cy] = fy(p.at); out.push({ type: "circle", cx, cy, r: p.r, tone: "gear", fill: false, width: 4 }); }
     if (p.kind === "bar") { const [cx, cy] = fy(p.at); out.push({ type: "circle", cx, cy, r: 4, tone: "gear", fill: true }); }
     if (p.kind === "cable") { const to = resolveTarget(p.on, s); line(p.from, to, "gear", 1.5); const [cx, cy] = fy(p.from); out.push({ type: "circle", cx, cy, r: 4, tone: "gear", fill: true }); }
+    if (p.kind === "door") { line([p.x, 0], [p.x, 196], "gear", 5); line([p.x - 6, 196], [p.x + 6, 196], "gear", 3); }
+  }
+  // Bands go over the gear but under the body, anchored with a small knot.
+  for (const p of demo.props ?? []) {
+    if (p.kind !== "band") continue;
+    const from = resolveTarget(p.from, s), to = resolveTarget(p.on, s);
+    line(from, to, "band", 3);
+    if (Array.isArray(p.from)) { const [cx, cy] = fy(from); out.push({ type: "rect", x: cx - 4, y: cy - 4, w: 8, h: 8, tone: "gear" }); }
   }
 
   // Far side first (darker), then torso and head, then the near side on top.

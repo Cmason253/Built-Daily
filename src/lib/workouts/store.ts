@@ -80,15 +80,51 @@ export const STARTER_EXERCISES: [string, ExerciseCategory, string | null][] = [
   ["High knees", "cardio", "Bodyweight"],
   // Migration 43
   ["Outdoor walk", "cardio", null], ["Outdoor run", "cardio", null], ["Hike", "cardio", null], ["Bike ride", "cardio", "Bike"],
+  // At home with bands, dumbbells, and abs (migration 46)
+  ["Door-anchored band row", "strength", "Resistance band + door anchor"],
+  ["Door-anchored band chest press", "strength", "Resistance band + door anchor"],
+  ["Door-anchored band chest fly", "strength", "Resistance band + door anchor"],
+  ["Door-anchored band triceps pushdown", "strength", "Resistance band + door anchor"],
+  ["Door-anchored band lat pulldown", "strength", "Resistance band + door anchor"],
+  ["Door-anchored band face pull", "strength", "Resistance band + door anchor"],
+  ["Band biceps curl", "strength", "Resistance band"],
+  ["Band overhead press", "strength", "Resistance band"],
+  ["Band squat", "strength", "Resistance band"],
+  ["Band Romanian deadlift", "strength", "Resistance band"],
+  ["Band pull-apart", "strength", "Resistance band"],
+  ["Band lateral raise", "strength", "Resistance band"],
+  ["Dumbbell floor press", "strength", "Dumbbells"],
+  ["Dumbbell Romanian deadlift", "strength", "Dumbbells"],
+  ["Dumbbell bent-over row", "strength", "Dumbbells"],
+  ["Standing dumbbell shoulder press", "strength", "Dumbbells"],
+  ["Dumbbell thruster", "conditioning", "Dumbbells"],
+  ["Dumbbell skull crusher", "strength", "Dumbbells"],
+  ["Dumbbell renegade row", "strength", "Dumbbells"],
+  ["Crunch", "core", "Bodyweight"],
+  ["Bicycle crunch", "core", "Bodyweight"],
+  ["Russian twist", "core", "Bodyweight"],
+  ["Lying leg raise", "core", "Bodyweight"],
+  ["Side plank", "core", "Bodyweight"],
+  ["Flutter kicks", "core", "Bodyweight"],
+  ["Reverse crunch", "core", "Bodyweight"],
+  ["Hollow hold", "core", "Bodyweight"],
 ];
 
-/** Ready-made at-home workouts (the same five migration 37 adds live): [name, description, [exercise, sets, reps, rest]]. */
+/** Ready-made at-home workouts (the five migration 37 adds live, then eight more from migration 46): [name, description, [exercise, sets, reps, rest]]. */
 export const HOME_TEMPLATES: [string, string, [string, number, string, number][]][] = [
   ["Home: Beginner Full Body", "No equipment. A gentle start for the first few weeks: about 25 minutes.", [["Bodyweight squat", 3, "10", 60], ["Knee push-up", 3, "8", 60], ["Glute bridge", 3, "12", 60], ["Bird dog", 3, "8 each side", 45], ["Wall sit", 3, "20s", 45], ["Calf raise", 2, "15", 45]]],
   ["Home: Full Body", "No equipment. Legs, push, core and a cardio finisher: about 30 minutes.", [["Bodyweight squat", 3, "15", 60], ["Push-up", 3, "AMRAP", 60], ["Reverse lunge", 3, "10 each leg", 60], ["Glute bridge", 3, "15", 60], ["Plank", 3, "30s", 45], ["Mountain climbers", 3, "30s", 45]]],
   ["Home: Lower Body", "No equipment. Squats, lunges and glutes: about 30 minutes.", [["Bodyweight squat", 4, "15", 60], ["Reverse lunge", 3, "12 each leg", 60], ["Glute bridge", 3, "20", 60], ["Wall sit", 3, "45s", 60], ["Calf raise", 3, "20", 45]]],
   ["Home: Upper Body & Core", "Just a chair. Push, shoulders, triceps and core: about 30 minutes.", [["Push-up", 4, "AMRAP", 75], ["Pike push-up", 3, "8", 75], ["Chair dip", 3, "12", 60], ["Superman", 3, "12", 45], ["Dead bug", 3, "10 each side", 45], ["Plank", 3, "45s", 45]]],
   ["Home: 20-Minute HIIT", "No equipment. Work hard for the time shown, rest 20 seconds, go again.", [["Jumping jacks", 4, "40s", 20], ["Mountain climbers", 4, "30s", 20], ["Bodyweight squat", 4, "20", 20], ["High knees", 4, "30s", 20], ["Push-up", 4, "10", 20]]],
+  ["Home: Dumbbell Full Body", "Just dumbbells. Squat, push, pull, hinge and core: about 40 minutes.", [["Goblet squat", 3, "12", 75], ["Dumbbell floor press", 3, "10", 75], ["Dumbbell bent-over row", 3, "10", 75], ["Dumbbell Romanian deadlift", 3, "10", 75], ["Standing dumbbell shoulder press", 3, "10", 60], ["Plank", 3, "30s", 45]]],
+  ["Home: Dumbbell Upper Body", "Just dumbbells. Chest, back, shoulders and arms: about 40 minutes.", [["Dumbbell floor press", 4, "10", 75], ["One-arm dumbbell row", 3, "10 each arm", 60], ["Standing dumbbell shoulder press", 3, "10", 60], ["Dumbbell lateral raise", 3, "12", 45], ["Dumbbell curl", 3, "12", 45], ["Dumbbell skull crusher", 3, "12", 45]]],
+  ["Home: Dumbbell Lower Body", "Dumbbells and a chair. Squats, lunges and hinges: about 40 minutes.", [["Goblet squat", 4, "12", 75], ["Dumbbell Romanian deadlift", 3, "10", 75], ["Walking lunge", 3, "10 each leg", 60], ["Bulgarian split squat", 3, "8 each leg", 60], ["Glute bridge", 3, "15", 45], ["Calf raise", 3, "20", 45]]],
+  ["Home: Band Upper Body (door anchor)", "A resistance band and a door anchor. Rows, presses, flies and arms: about 35 minutes.", [["Door-anchored band row", 4, "12", 60], ["Door-anchored band chest press", 3, "12", 60], ["Door-anchored band chest fly", 3, "12", 60], ["Door-anchored band lat pulldown", 3, "12", 60], ["Door-anchored band face pull", 3, "15", 45], ["Door-anchored band triceps pushdown", 3, "15", 45], ["Band biceps curl", 3, "15", 45]]],
+  ["Home: Band Full Body", "Just a resistance band (and a door anchor). Legs, push and pull: about 30 minutes.", [["Band squat", 3, "15", 60], ["Band Romanian deadlift", 3, "12", 60], ["Door-anchored band chest press", 3, "12", 60], ["Door-anchored band row", 3, "12", 60], ["Band overhead press", 3, "12", 45], ["Band pull-apart", 3, "15", 45]]],
+  ["Home: Dumbbell & Band Total Body", "Dumbbells plus a band with a door anchor: about 35 minutes.", [["Dumbbell thruster", 3, "10", 75], ["Door-anchored band row", 3, "12", 60], ["Dumbbell renegade row", 3, "8 each arm", 60], ["Door-anchored band chest fly", 3, "12", 60], ["Band lateral raise", 3, "15", 45], ["Dead bug", 3, "10 each side", 45]]],
+  ["Home: Abs & Core", "No equipment. Abs, obliques and core strength: about 20 minutes.", [["Crunch", 3, "15", 45], ["Bicycle crunch", 3, "20", 45], ["Lying leg raise", 3, "12", 45], ["Russian twist", 3, "20", 45], ["Side plank", 3, "30s each side", 45], ["Plank", 3, "45s", 45]]],
+  ["Home: 10-Minute Abs", "No equipment. Move straight through, rest 20 seconds between rounds.", [["Flutter kicks", 2, "30s", 20], ["Reverse crunch", 2, "15", 20], ["Bicycle crunch", 2, "30s", 20], ["Hollow hold", 2, "20s", 20], ["Mountain climbers", 2, "30s", 20]]],
 ];
 
 interface DemoWorkouts {

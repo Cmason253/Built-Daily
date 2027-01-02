@@ -1,12 +1,13 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAction } from "@/components/shared/use-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
+import { searchExercises } from "@/lib/domain/exercise-search";
 import { describeItem, EXERCISE_CATEGORIES, type Exercise, type ExerciseCategory, type WorkoutItem, type WorkoutTemplate } from "@/lib/domain/workouts";
 import { addExercise, deleteWorkoutTemplate, saveWorkoutTemplate } from "@/server/workout-actions";
 import { ExerciseHowTo } from "./exercise-demo";
@@ -77,7 +78,8 @@ function AddExerciseDialog() {
 export function WorkoutLibrary({ exercises, templates }: { exercises: Exercise[]; templates: WorkoutTemplate[] }) {
   const { pending, run } = useAction();
   const [filter, setFilter] = useState<ExerciseCategory | "all">("all");
-  const shown = exercises.filter((e) => filter === "all" || e.category === filter);
+  const [q, setQ] = useState("");
+  const shown = searchExercises(exercises.filter((e) => filter === "all" || e.category === filter), q);
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <section aria-labelledby="tpl-title" className="min-w-0 space-y-3">
@@ -116,13 +118,18 @@ export function WorkoutLibrary({ exercises, templates }: { exercises: Exercise[]
           <h2 id="lib-title" className="display">Exercise library</h2>
           <AddExerciseDialog />
         </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+          <Input type="search" aria-label="Search the library" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: chest, legs, abs, dumbbells, bands, door…" className="h-10 pl-9" />
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {(["all", ...EXERCISE_CATEGORIES] as const).map((c) => (
             <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c}
               className={`rounded-full border px-3 py-1 text-xs ${filter === c ? "border-gold/40 bg-gold-soft text-gold" : "border-line text-muted hover:text-fg"}`}>{c === "all" ? "All" : cap(c)}</button>
           ))}
         </div>
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-card px-4">
+        {shown.length === 0 && <p className="rounded-2xl border border-line bg-card p-4 text-sm text-muted">No exercises match. Try a muscle (chest, back, legs, abs) or equipment (dumbbells, bands).</p>}
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-card px-4" data-testid="exercise-library">
           {shown.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span className="flex min-w-0 items-center gap-3"><ExerciseHowTo name={e.name} instructions={e.instructions} videoUrl={e.videoUrl} size="sm" /><span className="min-w-0 truncate">{e.name}</span></span>
