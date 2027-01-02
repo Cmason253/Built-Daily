@@ -23,7 +23,7 @@ import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
 import { mealSchedule } from "@/lib/domain/nutrition";
 import { formatHhmm } from "@/lib/domain/routine";
-import { routineWorkoutGaps, workoutForDay } from "@/lib/domain/workouts";
+import { planIsActive, routineWorkoutGaps, workoutForDay } from "@/lib/domain/workouts";
 import { buildClientDay, clampDay, DAY_AHEAD, DAY_BACK } from "@/lib/domain/client-day";
 import { ClientDayCard } from "@/components/mentor/client-day";
 import { getClientDetail } from "@/lib/dal/mentor";
@@ -53,7 +53,8 @@ export default async function ClientProfilePage({ params, searchParams }: { para
     items: itemsForDay(data.habits.filter((h) => data.clientProfile.faithCommitmentsEnabled || h.pillar !== "faith"), idx, data.restDays, dayKey),
     meals: showMeals ? mealSchedule(nutrition!.plan!) : [],
     eaten: dayKey >= addDays(s.today, -6) && dayKey <= s.today ? new Set(mealTicks) : null,
-    workoutName: workoutForDay(workouts.plan, dayKey)?.name ?? null,
+    workout: workouts.plan && planIsActive(workouts.plan, dayKey) ? workoutForDay(workouts.plan, dayKey) : null,
+    workoutLogged: workouts.recent.some((w) => w.performedOn === dayKey),
   });
   const recentCheckins = [...data.checkins].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const messages = [...data.messages].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
@@ -102,7 +103,7 @@ export default async function ClientProfilePage({ params, searchParams }: { para
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
         <div className="min-w-0 space-y-6">
           <ClientDayCard clientId={s.id} firstName={firstName} day={clientDay} today={s.today} minDay={addDays(s.today, -DAY_BACK)} maxDay={addDays(s.today, DAY_AHEAD)}
-            faithEnabled={data.clientProfile.faithCommitmentsEnabled} hasNutrition={showMeals} />
+            faithEnabled={data.clientProfile.faithCommitmentsEnabled} hasNutrition={showMeals} workouts={workouts} />
 
           {d.priorities.length > 0 && (
             <PriorityQueue title="Open priorities" items={d.priorities} now={d.now} hidden={{ completed: 0, snoozed: 0 }} firstNames={{ [s.id]: firstName }} />

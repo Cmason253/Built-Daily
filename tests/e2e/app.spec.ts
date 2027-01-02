@@ -121,6 +121,24 @@ test.describe("mentor command center", () => {
     await expect(page.getByText(`${name} is back to its default time.`)).toBeVisible();
   });
 
+  test("day timeline shows the day's workout exercises and edits the workout from there", async ({ page }) => {
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101");
+    const day = page.getByTestId("client-day");
+    // Step until a day with a planned workout (the demo plan has several a week).
+    for (let i = 0; i < 6 && (await day.getByRole("button", { name: /^Show \d+ exercises?$/ }).count()) === 0; i++) {
+      const before = await day.locator("p").first().textContent();
+      await day.getByRole("link", { name: "Next day" }).click();
+      await expect(day.locator("p").first()).not.toHaveText(before!);
+    }
+    await day.getByRole("button", { name: /^Show \d+ exercises?$/ }).first().click();
+    await expect(day.getByTestId("day-workout-items").first().getByRole("listitem").first()).toBeVisible();
+    await day.getByRole("button", { name: "Change workout" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Assign a workout" })).toBeVisible();
+    await expect(dialog.locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+  });
+
   test("unknown client id renders not found", async ({ page }) => {
     // Streaming routes (loading.tsx) send 200 before notFound() resolves; assert the rendered boundary instead.
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000999");
@@ -1191,7 +1209,7 @@ test.describe("quick assign workout", () => {
     test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
     await signIn(page, "Corey Mason");
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
-    await page.getByRole("button", { name: "Assign workout" }).click();
+    await page.locator("#workouts").getByRole("button", { name: "Assign workout" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: /\(today\)/ })).toHaveAttribute("aria-pressed", "true");
     await dialog.getByLabel("Workout").selectOption({ label: "Full Body Express · 4 exercises" });
@@ -1212,7 +1230,7 @@ test.describe("quick assign workout", () => {
     test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
     await signIn(page, "Corey Mason");
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
-    await page.getByRole("button", { name: "Add cardio" }).click();
+    await page.locator("#workouts").getByRole("button", { name: "Add cardio" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: "Outdoor walk" })).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "45", exact: true }).click();
@@ -1235,7 +1253,7 @@ test.describe("quick assign workout", () => {
     test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
     await signIn(page, "Corey Mason");
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
-    await page.getByRole("button", { name: "Assign workout" }).click();
+    await page.locator("#workouts").getByRole("button", { name: "Assign workout" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Week", { exact: true }).selectOption({ index: 1 });
     await expect(dialog.getByRole("checkbox", { name: /Repeat every week/ })).not.toBeChecked();

@@ -7,6 +7,8 @@ import { addDays, type DateKey } from "@/lib/domain/dates";
 import type { HabitSchedule } from "@/lib/domain/types";
 import { coachGuard, failure, refreshClient, UserFacingError, type ActionResult } from "./shared";
 import { notifyPlanUpdated } from "./notify-events";
+import { getWorkoutStore } from "@/lib/workouts/store";
+import { WEEKDAYS, WEEK_ORDER } from "@/lib/domain/workouts";
 
 const dateKey = z.iso.date();
 const optionalText = (max: number) =>
@@ -179,6 +181,45 @@ export async function setCommitmentException(input: { clientId: string; habitId:
     await repo.writeAudit({ actorId: viewer.id, action: `commitment.${v.status}`, entityType: "habit", entityId: habit.id, clientId: v.clientId });
     refreshClient(v.clientId);
     return { ok: true, message: v.status === "clear" ? "Cleared" : v.status === "excused" ? "Excused · not counted" : "Rescheduled · not counted" };
+  } catch (e) {
+    return failure(e, "commitment");
+  }
+}
+
+/**
+ * Makes the client's workout commitment land on the same weekdays as their workout plan, so the routine
+ * and the plan line up. The change applies from today; past days keep their history.
+ */
+export async function matchWorkoutDaysToPlan(input: { clientId: string }): Promise<ActionResult> {
+  try {
+    const v = z.object({ clientId: z.uuid() }).parse(input);
+    const { viewer, repo, today } = await coachGuard(v.clientId);
+    const plan = await (await getWorkoutStore()).getPlan(v.clientId);
+    const days = plan ? Object.keys(plan.days).map(Number).filter((d) => plan.days[d]).sort() : [];
+    if (days.length === 0) throw new UserFacingError("The workout plan has no weekly days yet. Assign a workout with \u201cRepeat every week\u201d first.");
+    const [data] = await repo.loadClients([v.clientId], { includePrivateNotes: false, includePayments: false });
+    const habit = (data?.habits ?? []).filter((h) => h.isWorkout && h.isActive && (!h.endDate || h.endDate >= today)).sort((a, b) => a.sortOrder - b.sortOrder)[0];
+    const label = WEEK_ORDER.filter((d) => days.includes(d)).map((d) => WEEKDAYS[d]).join(", ");
+    if (!habit) {
+      const id = await repo.createHabit({
+        clientId: v.clientId, createdBy: viewer.id, startDate: today, daysOfWeek: days, oneTimeDate: null,
+        title: "Workout", description: null, pillar: "body", completionType: "checkbox", targetValue: null, targetUnit: null,
+        isWorkout: true, endDate: null, scheduledTime: null, dayBlock: null, reminderTime: null, clientCanAdjust: true,
+      });
+      await repo.writeAudit({ actorId: viewer.id, action: "commitment.create", entityType: "habit", entityId: id, clientId: v.clientId });
+    } else {
+      const next = { daysOfWeek: days, oneTimeDate: null };
+      if (!scheduleChanged(habit, next)) return { ok: true, message: `Already on ${label}.` };
+      const schedules: HabitSchedule[] = habit.startDate >= today ? [{ from: habit.startDate, to: null, daysOfWeek: days, oneTimeDate: null }] : applyScheduleChange(habit, next, today);
+      await repo.updateHabit(habit.id, {
+        title: habit.title, description: habit.description, pillar: habit.pillar, completionType: habit.completionType, targetValue: habit.targetValue, targetUnit: habit.targetUnit,
+        isWorkout: true, endDate: habit.endDate, scheduledTime: habit.scheduledTime ?? null, dayBlock: habit.dayBlock ?? null, reminderTime: habit.reminderTime ?? null, clientCanAdjust: habit.clientCanAdjust ?? false,
+      }, schedules);
+      await repo.writeAudit({ actorId: viewer.id, action: "commitment.update", entityType: "habit", entityId: habit.id, clientId: v.clientId });
+    }
+    refreshClient(v.clientId);
+    notifyPlanUpdated(v.clientId, viewer.profile.fullName, "commitments");
+    return { ok: true, message: `Workout commitment now on ${label}, matching the plan.` };
   } catch (e) {
     return failure(e, "commitment");
   }

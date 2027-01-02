@@ -1,6 +1,7 @@
 import type { DayItem } from "./accountability";
 import { addDays, hhmmToMinutes, type DateKey } from "./dates";
 import type { ScheduledMeal } from "./nutrition";
+import type { PlannedWorkout } from "./workouts";
 import { byTime, nextUpWithMeals } from "./routine";
 import type { Habit } from "./types";
 
@@ -13,7 +14,11 @@ import type { Habit } from "./types";
 export type DayStatus = "done" | "missed" | "late" | "next" | "later" | "excused" | "rest" | "planned";
 
 export type DayRow =
-  | { kind: "habit"; key: string; time: string | null; habit: Habit; status: DayStatus; value: string | null; workoutName: string | null }
+  | { kind: "habit"; key: string; time: string | null; habit: Habit; status: DayStatus; value: string | null;
+      /** For the workout commitment: the plan's workout that day, or null when none is assigned. */
+      workout: PlannedWorkout | null }
+  /** A workout in the plan on a day the routine has no workout commitment. */
+  | { kind: "workout"; key: string; time: string | null; workout: PlannedWorkout; status: DayStatus }
   | { kind: "meal"; key: string; time: string; meal: ScheduledMeal; status: DayStatus };
 
 export interface ClientDay {
@@ -45,9 +50,12 @@ export function buildClientDay(input: {
   meals: ScheduledMeal[];
   /** Meal indexes ticked on `date`; null when not known. */
   eaten: ReadonlySet<number> | null;
-  workoutName: string | null;
+  /** The plan's workout that day. */
+  workout: PlannedWorkout | null;
+  /** A workout was logged that day. */
+  workoutLogged?: boolean;
 }): ClientDay {
-  const { date, today, nowMinutes, items, meals, workoutName } = input;
+  const { date, today, nowMinutes, items, meals, workout } = input;
   const when = date < today ? "past" : date > today ? "future" : "today";
   const eaten = input.eaten ?? new Set<number>();
   const next = when === "today" ? nextUpWithMeals(items, meals, eaten, nowMinutes) : null;
@@ -65,8 +73,13 @@ export function buildClientDay(input: {
     else if (next?.kind === "item" && next.id === i.habit.id) status = "next";
     else status = passed(time) ? "late" : "later";
     const value = s === "completed" && i.completion?.valueNumeric != null ? `${i.completion.valueNumeric} ${i.habit.targetUnit ?? ""}`.trim() : null;
-    return { kind: "habit", key: i.habit.id, time, habit: i.habit, status, value, workoutName: i.habit.isWorkout ? workoutName : null };
+    return { kind: "habit", key: i.habit.id, time, habit: i.habit, status, value, workout: i.habit.isWorkout ? workout : null };
   });
+  // The plan has a workout but the routine doesn't: show it anyway, at the usual workout time if there is one.
+  if (workout && !items.some((i) => i.habit.isWorkout)) {
+    const status: DayStatus = input.workoutLogged ? "done" : when === "future" ? "planned" : when === "past" ? "missed" : "later";
+    habitRows.push({ kind: "workout", key: "plan-workout", time: null, workout, status });
+  }
 
   const mealRows: DayRow[] = meals.map((m) => {
     let status: DayStatus;
@@ -91,7 +104,7 @@ export function buildClientDay(input: {
       missed: counted.filter((r) => r.status === "missed").length,
       total: counted.length,
     },
-    nextLabel: nextRow ? (nextRow.kind === "meal" ? nextRow.meal.name : nextRow.habit.title) : null,
+    nextLabel: nextRow ? (nextRow.kind === "meal" ? nextRow.meal.name : nextRow.kind === "workout" ? nextRow.workout.name : nextRow.habit.title) : null,
     mealsKnown: input.eaten !== null,
   };
 }

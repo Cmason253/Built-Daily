@@ -12,6 +12,7 @@ import { addDays, formatDateKey, startOfWeek, weekdayOf } from "@/lib/domain/dat
 import { CARDIO_MINUTES, dateInWeek, describeItem, formatSet, fromTemplate, PLAN_WEEKS_AHEAD, upcomingDated, WEEK_ORDER, WEEKDAYS, type PlannedWorkout, type WorkoutPlan } from "@/lib/domain/workouts";
 import type { ClientWorkoutsView } from "@/lib/dal/workouts";
 import { addCardio, assignWorkout, removeWorkoutPlan, saveWorkoutPlan } from "@/server/workout-actions";
+import { matchWorkoutDaysToPlan } from "@/server/commitment-actions";
 import { ExerciseHowTo } from "./exercise-demo";
 import { ItemsEditor } from "./items-editor";
 
@@ -88,14 +89,16 @@ function PlanDialog({ clientId, plan, view, trigger }: { clientId: string; plan:
 }
 
 /** Week, days (with dates) and the repeat switch, shared by Assign workout and Add cardio. */
-function useWeekDays(today: string) {
+function useWeekDays(today: string, date?: string) {
   const thisWeek = startOfWeek(today);
-  const [weekStart, setWeekStart] = useState(thisWeek);
+  const start = date ? startOfWeek(date) : thisWeek;
+  const first = [weekdayOf(date ?? today)];
+  const [weekStart, setWeekStart] = useState(start);
   const [repeat, setRepeat] = useState(true);
-  const [days, setDays] = useState<number[]>([weekdayOf(today)]);
+  const [days, setDays] = useState<number[]>(first);
   const isPast = (d: number) => dateInWeek(weekStart, d) < today;
   const picked = days.filter((d) => !(isPast(d) && !repeat));
-  const reset = () => { setWeekStart(thisWeek); setRepeat(true); setDays([weekdayOf(today)]); };
+  const reset = () => { setWeekStart(start); setRepeat(true); setDays(first); };
   return { thisWeek, weekStart, setWeekStart, repeat, setRepeat, days, setDays, isPast, picked, reset };
 }
 
@@ -137,9 +140,9 @@ function WeekDayFields({ today, idPrefix, w, hint }: { today: string; idPrefix: 
   );
 }
 
-/** Assign: pick a week, a workout and its days; repeat every week or only that week. */
-function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkoutsView }) {
-  const w = useWeekDays(view.today);
+/** Assign: pick a week, a workout and its days; repeat every week or only that week. `date` preselects that day. */
+export function AssignDialog({ clientId, view, date, trigger }: { clientId: string; view: ClientWorkoutsView; date?: string; trigger?: React.ReactNode }) {
+  const w = useWeekDays(view.today, date);
   const [open, setOpen] = useState(false);
   const [templateId, setTemplateId] = useState("");
   const { pending, run } = useAction();
@@ -150,7 +153,7 @@ function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkou
   }).filter(Boolean);
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setTemplateId(""); w.reset(); } }}>
-      <DialogTrigger asChild><Button variant="primary" size="sm"><Dumbbell /> Assign workout</Button></DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button variant="primary" size="sm"><Dumbbell /> Assign workout</Button>}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogTitle>Assign a workout</DialogTitle>
         <DialogDescription>Pick the week, the workout and its days. Repeat it every week, or use it for that week only.</DialogDescription>
@@ -178,13 +181,13 @@ function AssignDialog({ clientId, view }: { clientId: string; view: ClientWorkou
 }
 
 /** Add cardio: tap an activity and minutes, pick days. It joins any workout already on those days. */
-function CardioDialog({ clientId, view }: { clientId: string; view: ClientWorkoutsView }) {
+export function CardioDialog({ clientId, view, date, trigger }: { clientId: string; view: ClientWorkoutsView; date?: string; trigger?: React.ReactNode }) {
   // Steady cardio only (bodyweight HIIT moves like jumping jacks belong in workouts); outdoor first.
   const FIRST = ["Outdoor walk", "Outdoor run", "Hike", "Bike ride"];
   const rank = (n: string) => (FIRST.includes(n) ? FIRST.indexOf(n) : FIRST.length);
   const cardio = view.exercises.filter((e) => e.category === "cardio" && e.equipment !== "Bodyweight")
     .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
-  const w = useWeekDays(view.today);
+  const w = useWeekDays(view.today, date);
   const [open, setOpen] = useState(false);
   const [exerciseId, setExerciseId] = useState("");
   const [minutes, setMinutes] = useState(30);
@@ -193,7 +196,7 @@ function CardioDialog({ clientId, view }: { clientId: string; view: ClientWorkou
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-xs transition-colors ${on ? "border-gold bg-gold-soft text-gold" : "border-line text-muted hover:border-line-strong"}`;
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setExerciseId(cardio[0]?.id ?? ""); setMinutes(30); setNotes(""); w.reset(); } }}>
-      <DialogTrigger asChild><Button variant="secondary" size="sm"><Footprints /> Add cardio</Button></DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button variant="secondary" size="sm"><Footprints /> Add cardio</Button>}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogTitle>Add cardio</DialogTitle>
         <DialogDescription>A walk, run or ride with a time. It&apos;s added to any workout already on that day.</DialogDescription>
@@ -231,7 +234,7 @@ export function WorkoutPlanCard({ clientId, view, gaps = [] }: { clientId: strin
   const { pending, run } = useAction();
   const plan = view.plan;
   return (
-    <Card>
+    <Card id="workouts">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle>Workout plan</CardTitle>
         <div className="flex flex-wrap items-center gap-1">
@@ -251,6 +254,9 @@ export function WorkoutPlanCard({ clientId, view, gaps = [] }: { clientId: strin
             {gaps.length > 0 && (
               <p className="mb-3 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-xs text-gold" data-testid="plan-gaps">
                 Their routine has a workout on {gaps.join(", ")}, but this plan has nothing those days, so they&apos;ll see no exercises. Add a workout to those days or change the routine.
+                {Object.keys(plan?.days ?? {}).length > 0 && (
+                  <Button type="button" size="sm" variant="secondary" className="mt-2 flex" disabled={pending} onClick={() => run(() => matchWorkoutDaysToPlan({ clientId }))}>Match routine to plan</Button>
+                )}
               </p>
             )}
             <p className="text-xs text-muted">From {formatDateKey(plan.startsOn, { month: "short", day: "numeric", year: "numeric" })}{plan.endsOn ? ` to ${formatDateKey(plan.endsOn, { month: "short", day: "numeric", year: "numeric" })}` : ""}</p>
