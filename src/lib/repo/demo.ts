@@ -328,6 +328,15 @@ export const demoRepository: Repository = {
     o.steps[step] ??= getNow().toISOString();
     if (responses) o.responses = { ...o.responses, ...clone(responses) };
   },
+  async updateIntake(clientId, responses) {
+    const db = demoDb();
+    let o = db.onboarding.find((x) => x.clientId === clientId);
+    if (!o) {
+      o = { clientId, steps: {}, responses: {}, completedAt: getNow().toISOString(), createdAt: getNow().toISOString() };
+      db.onboarding.push(o);
+    }
+    o.responses = { ...o.responses, ...clone(responses) };
+  },
   async completeOnboarding(clientId) {
     const db = demoDb();
     const o = db.onboarding.find((x) => x.clientId === clientId);

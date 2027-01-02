@@ -36,6 +36,14 @@ describe("AI routine drafts", () => {
     expect(prompt).toContain("Mentor's instructions: Train before work");
   });
 
+  it("includes wake-up, bedtime and work hours when the client or mentor set them", () => {
+    const prompt = buildRoutinePrompt({ onboarding: { ...onboarding, anchors: { wakeTime: "05:00", bedTime: "21:30", workStart: "07:00", workEnd: "16:00" } }, goals: [], instructions: "" });
+    expect(prompt).toContain('"wake_time": "05:00"');
+    expect(prompt).toContain('"bed_time": "21:30"');
+    expect(prompt).toContain('"work_hours": "07:00–16:00"');
+    expect(buildRoutinePrompt({ onboarding, goals: [], instructions: "" })).toContain('"wake_time": null');
+  });
+
   it("turns the model output into safe draft items", () => {
     let n = 0;
     const items = toDraftItems({

@@ -295,6 +295,19 @@ d("Row Level Security", () => {
       expect(await count(U.mentorA, "select * from public.client_onboarding where client_id = $1", [U.client2])).toBe(0);
     });
 
+    it("the client's coach can fill in intake answers after onboarding is complete; other mentors can't", async () => {
+      const upd = "update public.client_onboarding set responses = responses || '{\"anchors\":{\"wakeTime\":\"05:00\"}}' where client_id = $1 returning client_id";
+      const mine = await as(U.mentorA, async (q) => {
+        await q("reset role");
+        await q("update public.client_onboarding set completed_at = now() where client_id = $1", [U.client1]);
+        await q("set local role authenticated");
+        return q(upd, [U.client1]);
+      });
+      expect(mine.rows).toHaveLength(1);
+      const theirs = await as(U.mentorB, (q) => q(upd, [U.client1]));
+      expect(theirs.rows).toHaveLength(0);
+    });
+
     it("completion requires every step and the four consents, then notifies the assigned mentor", async () => {
       await expect(as(U.client1, (q) => q("select public.complete_onboarding()"))).rejects.toThrow(/Finish every step/);
       await expect(as(U.client1, async (q) => {

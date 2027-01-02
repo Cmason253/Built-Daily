@@ -1839,3 +1839,30 @@ test.describe("AI-assisted planning agreement", () => {
   });
 });
 
+test.describe("intake editing", () => {
+  test("mentor fills in a client's wake-up and work times and equipment; it's marked as updated by them", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "changes shared demo state");
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103");
+    await page.getByRole("button", { name: "Edit Daily schedule" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Wakes up").fill("05:00");
+    await dialog.getByLabel("Goes to bed").fill("21:30");
+    await dialog.getByLabel("Work starts").fill("07:00");
+    await dialog.getByLabel("Work ends").fill("16:00");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Daily schedule saved. AI drafts will use it.")).toBeVisible();
+    const anchors = page.getByTestId("intake-anchors");
+    await expect(anchors).toContainText("5:00 AM");
+    await expect(anchors).toContainText("7:00 AM – 4:00 PM");
+    await expect(page.getByTestId("intake-edited-anchors")).toContainText("Updated by");
+
+    await page.getByRole("button", { name: "Edit Fitness" }).click();
+    await dialog.getByLabel("Equipment they have").fill("Dumbbells 15–40 lb, resistance bands with door anchor");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Fitness saved. AI drafts will use it.")).toBeVisible();
+    await expect(page.getByText("Dumbbells 15–40 lb, resistance bands with door anchor")).toBeVisible();
+    await expect(page.getByTestId("intake-edited-fitness")).toBeVisible();
+  });
+});
+

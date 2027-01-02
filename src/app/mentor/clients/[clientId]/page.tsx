@@ -172,7 +172,7 @@ export default async function ClientProfilePage({ params, searchParams }: { para
             </CardContent>
           </Card>
 
-          <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} />
+          <IntakeCard onboarding={data.onboarding} consents={data.consents ?? []} timezone={tz} clientId={clientId} canEdit />
 
           <WorkoutPlanCard clientId={clientId} view={workouts} gaps={routineWorkoutGaps(workouts.plan, data.habits, data.restDays, workouts.today)} />
 

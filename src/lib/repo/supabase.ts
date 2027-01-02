@@ -624,6 +624,16 @@ export async function createSupabaseRepository(client?: SupabaseClient): Promise
       if (responses) patch.responses = { ...current.responses, ...responses };
       check(await sb.from("client_onboarding").update(patch).eq("client_id", clientId), "onboarding");
     },
+    async updateIntake(clientId, responses) {
+      const current = await repo.getOnboarding(clientId);
+      if (!current) {
+        // No record yet (enrolled before onboarding existed): create one that's already complete, so the
+        // client isn't sent back through onboarding.
+        check(await sb.from("client_onboarding").insert({ client_id: clientId, responses, completed_at: new Date().toISOString() }), "intake");
+        return;
+      }
+      check(await sb.from("client_onboarding").update({ responses: { ...current.responses, ...responses } }).eq("client_id", clientId), "intake");
+    },
     async completeOnboarding() {
       rpcCheck(await sb.rpc("complete_onboarding"), "onboarding");
     },

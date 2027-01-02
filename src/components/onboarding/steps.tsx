@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import type { AgreementDoc } from "@/lib/domain/agreements";
-import { ACTIVITY_LEVELS, TRAINING_TIMES, type ActivityLevel, type FitnessAnswers, type PersonalAnswers, type TrainingTime } from "@/lib/domain/onboarding";
+import { ACTIVITY_LEVELS, TRAINING_TIMES, type ActivityLevel, type DayAnchors, type FitnessAnswers, type PersonalAnswers, type TrainingTime } from "@/lib/domain/onboarding";
 import type { ProgramWeek } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 import {
@@ -108,7 +108,7 @@ export function AgreementStep({ step, docs }: { step: "agreement" | "privacy" | 
 }
 
 // 5 ─────────────────────────────────────────────────────────────────────────────
-export function PersonalStep({ defaults, saved }: { defaults: { occupation: string | null; isBusinessOwner: boolean | null }; saved?: PersonalAnswers }) {
+export function PersonalStep({ defaults, saved, anchors }: { defaults: { occupation: string | null; isBusinessOwner: boolean | null }; saved?: PersonalAnswers; anchors?: DayAnchors }) {
   const { pending, submit } = useStep();
   const [owner, setOwner] = useState(saved?.isBusinessOwner ?? defaults.isBusinessOwner ?? false);
   return (
@@ -118,6 +118,7 @@ export function PersonalStep({ defaults, saved }: { defaults: { occupation: stri
         submit(() => savePersonal({
           occupation: s("occupation"), isBusinessOwner: owner, familyResponsibilities: s("family"), typicalDay: s("typicalDay"),
           currentPriorities: s("priorities"), whyNow: s("whyNow"), desiredOutcomes: s("outcomes"),
+          anchors: { wakeTime: s("wakeTime") || null, bedTime: s("bedTime") || null, workStart: s("workStart") || null, workEnd: s("workEnd") || null },
         }));
       }}
       className="space-y-5"
@@ -129,6 +130,15 @@ export function PersonalStep({ defaults, saved }: { defaults: { occupation: stri
       </label>
       <Field id="family" label="Family responsibilities" hint="Optional. Helps us plan realistic commitments."><Textarea id="family" name="family" defaultValue={saved?.familyResponsibilities ?? ""} rows={2} maxLength={1000} /></Field>
       <Field id="typicalDay" label="What does a typical weekday look like?"><Textarea id="typicalDay" name="typicalDay" defaultValue={saved?.typicalDay ?? ""} rows={3} maxLength={1500} required /></Field>
+      <fieldset className="rounded-xl border border-line bg-surface p-4">
+        <legend className="px-1 text-sm">Your usual weekday times <span className="text-subtle">(optional)</span></legend>
+        <p className="text-xs text-muted">Your mentor builds your routine around these.</p>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {([["wakeTime", "Wake up"], ["bedTime", "Go to bed"], ["workStart", "Work starts"], ["workEnd", "Work ends"]] as const).map(([k, l]) => (
+            <Field key={k} id={k} label={l}><Input id={k} name={k} type="time" step={300} defaultValue={anchors?.[k] ?? ""} className="tabular" /></Field>
+          ))}
+        </div>
+      </fieldset>
       <Field id="priorities" label="Current priorities" hint="Optional."><Textarea id="priorities" name="priorities" defaultValue={saved?.currentPriorities ?? ""} rows={2} maxLength={1500} /></Field>
       <Field id="whyNow" label="Why mentorship, and why now?"><Textarea id="whyNow" name="whyNow" defaultValue={saved?.whyNow ?? ""} rows={3} maxLength={1500} required /></Field>
       <Field id="outcomes" label="What do you want to be true in eight weeks?"><Textarea id="outcomes" name="outcomes" defaultValue={saved?.desiredOutcomes ?? ""} rows={3} maxLength={1500} required /></Field>

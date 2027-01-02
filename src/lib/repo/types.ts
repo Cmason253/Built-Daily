@@ -182,6 +182,8 @@ export interface Repository {
   getOnboarding(clientId: string): Promise<ClientOnboarding | null>;
   /** Marks a step done (timestamp) and merges answers into responses. Never sets completedAt. */
   saveOnboardingStep(clientId: string, step: OnboardingStepKey, responses?: OnboardingResponses): Promise<void>;
+  /** Coach fills in or corrects intake answers (any time, onboarding complete or not). Creates a completed record if none exists. */
+  updateIntake(clientId: string, responses: OnboardingResponses): Promise<void>;
   /** Server-verified completion (all steps + required consents); creates the mentor task + notification. */
   completeOnboarding(clientId: string): Promise<void>;
   listConsents(userId: string): Promise<ConsentRecord[]>;

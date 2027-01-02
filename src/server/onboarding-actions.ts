@@ -78,15 +78,19 @@ const personalSchema = z.object({
   currentPriorities: optional(1500),
   whyNow: line(1500, "Tell us why you're looking for mentorship now."),
   desiredOutcomes: line(1500, "Tell us what you want from the eight weeks."),
+  anchors: z.object({
+    wakeTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), bedTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+    workStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), workEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+  }).optional(),
 });
 export type PersonalInput = z.input<typeof personalSchema>;
 
 export async function savePersonal(input: PersonalInput): Promise<ActionResult> {
   try {
-    const personal = personalSchema.parse(input);
+    const { anchors, ...personal } = personalSchema.parse(input);
     const { viewer, repo } = await stepGuard("personal");
     await repo.updateClientPreferences(viewer.id, { occupation: personal.occupation, isBusinessOwner: personal.isBusinessOwner });
-    await repo.saveOnboardingStep(viewer.id, "personal", { personal });
+    await repo.saveOnboardingStep(viewer.id, "personal", { personal, ...(anchors ? { anchors } : {}) });
     await done(viewer.id, "personal", repo);
     return { ok: true };
   } catch (e) {

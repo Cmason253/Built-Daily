@@ -65,11 +65,26 @@ export interface SessionAnswers {
   count: number;
 }
 
+/** The day's anchors (24-hour HH:MM), used to build the routine around real times. All optional. */
+export interface DayAnchors {
+  wakeTime: string | null;
+  bedTime: string | null;
+  workStart: string | null;
+  workEnd: string | null;
+}
+
+/** Intake sections a mentor can fill in or correct after onboarding. */
+export const INTAKE_SECTIONS = ["personal", "fitness", "training", "anchors"] as const;
+export type IntakeSection = (typeof INTAKE_SECTIONS)[number];
+
 export interface OnboardingResponses {
   personal?: PersonalAnswers;
   fitness?: FitnessAnswers;
   training?: TrainingAnswers;
   sessions?: SessionAnswers;
+  anchors?: DayAnchors;
+  /** Which sections a mentor last changed, when, and who: so it's clear what came from the client. */
+  mentorEdits?: Partial<Record<IntakeSection, { at: string; by: string }>>;
 }
 
 export interface ClientOnboarding {

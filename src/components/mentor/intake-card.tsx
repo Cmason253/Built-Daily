@@ -4,7 +4,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { ALL_AGREEMENTS, hasConsent, type ConsentRecord } from "@/lib/domain/agreements";
 import { formatTime } from "@/lib/domain/dates";
-import { ACTIVITY_LEVELS, ONBOARDING_STEPS, onboardingProgress, TRAINING_TIMES, type ClientOnboarding } from "@/lib/domain/onboarding";
+import { ACTIVITY_LEVELS, ONBOARDING_STEPS, onboardingProgress, TRAINING_TIMES, type ClientOnboarding, type IntakeSection, type OnboardingResponses } from "@/lib/domain/onboarding";
+import { formatHhmm } from "@/lib/domain/routine";
+import { IntakeEditButton } from "./intake-edit";
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -18,18 +20,40 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** Mentor view of onboarding progress, intake answers and recorded consents. */
-export function IntakeCard({ onboarding, consents, timezone }: { onboarding: ClientOnboarding | null | undefined; consents: ConsentRecord[]; timezone: string }) {
+/** Section heading with an Edit button and, when a mentor changed it, who and when. */
+function SectionHead({ title, note, section, clientId, responses, canEdit, empty }: { title: string; note?: string; section: IntakeSection; clientId: string; responses: OnboardingResponses; canEdit: boolean; empty?: boolean }) {
+  const edit = responses.mentorEdits?.[section];
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-xs text-gold">{title}{note && <span className="text-subtle"> {note}</span>}
+        {edit && <span className="ml-1.5 text-[0.65rem] text-subtle" data-testid={`intake-edited-${section}`}>· Updated by {edit.by} {new Date(edit.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
+      </p>
+      {canEdit && <IntakeEditButton clientId={clientId} section={section} responses={responses} label={empty ? "Add" : "Edit"} />}
+    </div>
+  );
+}
+
+const t12 = (v: string | null | undefined) => (v ? formatHhmm(v) : null);
+
+/** Mentor view of onboarding progress, intake answers and recorded consents. Coaches can fill in or fix answers. */
+export function IntakeCard({ onboarding, consents, timezone, clientId, canEdit = false }: { onboarding: ClientOnboarding | null | undefined; consents: ConsentRecord[]; timezone: string; clientId: string; canEdit?: boolean }) {
   if (!onboarding) {
     return (
       <Card>
         <CardHeader><CardTitle>Intake</CardTitle></CardHeader>
-        <CardContent><EmptyState icon={ClipboardCheck} title="No onboarding record" description="Enrolled before onboarding was available, or added by an administrator." /></CardContent>
+        <CardContent className="space-y-3">
+          <EmptyState icon={ClipboardCheck} title="No onboarding record" description="Enrolled before onboarding was available, or added by an administrator. You can fill in their details here." />
+          {canEdit && (["anchors", "personal", "fitness", "training"] as const).map((s) => (
+            <SectionHead key={s} title={{ anchors: "Daily schedule", personal: "About", fitness: "Fitness", training: "Training schedule" }[s]} section={s} clientId={clientId} responses={{}} canEdit empty />
+          ))}
+        </CardContent>
       </Card>
     );
   }
   const p = onboardingProgress(onboarding);
-  const { personal, fitness, training, sessions } = onboarding.responses;
+  const r = onboarding.responses;
+  const { personal, fitness, training, sessions, anchors } = r;
+  const head = (title: string, section: IntakeSection, empty: boolean, note?: string) => <SectionHead title={title} note={note} section={section} clientId={clientId} responses={r} canEdit={canEdit} empty={empty} />;
   const consentTypes = ["coaching_agreement", "privacy_policy", "coaching_scope", "communication_boundaries", "ai_processing"] as const;
 
   return (
@@ -57,20 +81,37 @@ export function IntakeCard({ onboarding, consents, timezone }: { onboarding: Cli
           </div>
         )}
 
-        {personal && (
-          <dl className="space-y-3">
-            <p className="text-xs text-gold">About</p>
-            <Row label="Occupation" value={`${personal.occupation}${personal.isBusinessOwner ? " · business owner" : ""}`} />
-            <Row label="Family" value={personal.familyResponsibilities} />
-            <Row label="Typical day" value={personal.typicalDay} />
-            <Row label="Why now" value={personal.whyNow} />
-            <Row label="Desired outcomes" value={personal.desiredOutcomes} />
+        {(anchors || canEdit) && (
+          <dl className="space-y-3" data-testid="intake-anchors">
+            {head("Daily schedule", "anchors", !anchors)}
+            {anchors ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Row label="Wakes up" value={t12(anchors.wakeTime)} />
+                <Row label="Bed" value={t12(anchors.bedTime)} />
+                <Row label="Work" value={anchors.workStart || anchors.workEnd ? `${t12(anchors.workStart) ?? "?"} – ${t12(anchors.workEnd) ?? "?"}` : null} />
+              </div>
+            ) : <p className="text-xs text-subtle">Not set. Add wake-up, bedtime and work hours so AI drafts fit their real day.</p>}
           </dl>
         )}
 
-        {fitness && (
+        {(personal || canEdit) && (
           <dl className="space-y-3">
-            <p className="text-xs text-gold">Fitness readiness <span className="text-subtle">(self-reported)</span></p>
+            {head("About", "personal", !personal)}
+            {personal && <>
+            <Row label="Occupation" value={personal.occupation ? `${personal.occupation}${personal.isBusinessOwner ? " · business owner" : ""}` : null} />
+            <Row label="Family" value={personal.familyResponsibilities} />
+            <Row label="Typical day" value={personal.typicalDay} />
+            <Row label="Priorities" value={personal.currentPriorities} />
+            <Row label="Why now" value={personal.whyNow} />
+            <Row label="Desired outcomes" value={personal.desiredOutcomes} />
+            </>}
+          </dl>
+        )}
+
+        {(fitness || canEdit) && (
+          <dl className="space-y-3">
+            {head("Fitness readiness", "fitness", !fitness, "(self-reported)")}
+            {fitness && <>
             <Row label="Activity" value={ACTIVITY_LEVELS[fitness.activityLevel]} />
             <Row label="Experience" value={fitness.trainingExperience} />
             <Row label="Fitness goals" value={fitness.fitnessGoals} />
@@ -82,12 +123,13 @@ export function IntakeCard({ onboarding, consents, timezone }: { onboarding: Cli
                 {fitness.limitationsNote && <p className="mt-1 text-fg">{fitness.limitationsNote}</p>}
               </div>
             )}
+            </>}
           </dl>
         )}
 
-        {(training || sessions) && (
+        {(training || sessions || canEdit) && (
           <dl className="space-y-3">
-            <p className="text-xs text-gold">Schedule</p>
+            {head("Training schedule", "training", !training)}
             {training && <Row label="Training" value={`${training.days.map((d) => DAY[d]).join(" · ")} · ${TRAINING_TIMES[training.timeOfDay].toLowerCase()} · ${training.minutesPerSession} min`} />}
             {sessions && (
               <Row label="Weekly session" value={`${new Date(sessions.firstStartsAt).toLocaleDateString("en-US", { weekday: "long", timeZone: timezone })}s at ${formatTime(sessions.firstStartsAt, timezone)} · ${sessions.count} booked`} />

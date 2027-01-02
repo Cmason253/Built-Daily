@@ -50,7 +50,7 @@ export default async function OnboardingPage() {
       body = <AgreementStep step={step} docs={[...REQUIRED_BY_STEP[step]]} />;
       break;
     case "personal":
-      body = <PersonalStep defaults={{ occupation: data.clientProfile.occupation, isBusinessOwner: data.clientProfile.isBusinessOwner }} saved={o.responses.personal} />;
+      body = <PersonalStep defaults={{ occupation: data.clientProfile.occupation, isBusinessOwner: data.clientProfile.isBusinessOwner }} saved={o.responses.personal} anchors={o.responses.anchors} />;
       break;
     case "fitness":
       body = <FitnessStep saved={o.responses.fitness} />;
