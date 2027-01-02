@@ -19,7 +19,7 @@ export class RoutineAiError extends Error {}
 /** Why the AI draft isn't available for this client, or null when it is. */
 export function routineAiUnavailableReason(hasKey: boolean, aiProcessingEnabled: boolean, firstName: string): string | null {
   if (!hasKey) return "AI drafts aren't set up yet. Add an ANTHROPIC_API_KEY to the app's environment to turn them on.";
-  if (!aiProcessingEnabled) return `${firstName} hasn't consented to AI processing, so AI drafts are off for them. Build the routine from a template instead.`;
+  if (!aiProcessingEnabled) return `${firstName} hasn't accepted the AI-assisted planning agreement yet, so AI drafts are off for them. They'll see a card on their Today screen to accept it. Build the routine from a template instead.`;
   return null;
 }
 

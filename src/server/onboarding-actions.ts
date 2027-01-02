@@ -7,7 +7,7 @@ import { getBodyStore } from "@/lib/body/store";
 import { getNow } from "@/lib/config/env";
 import { parseBodyStats } from "@/lib/domain/body";
 import { toDateKey } from "@/lib/domain/dates";
-import { AI_PROCESSING, REQUIRED_BY_STEP } from "@/lib/domain/agreements";
+import { REQUIRED_BY_STEP, type AgreementDoc } from "@/lib/domain/agreements";
 import { canOpenStep, sessionSlots, type OnboardingStepKey } from "@/lib/domain/onboarding";
 import type { GoalCategory } from "@/lib/domain/types";
 import { getRepository } from "@/lib/repo";
@@ -55,9 +55,12 @@ export async function acceptAgreements(input: z.input<typeof agreementSchema>): 
   try {
     const v = agreementSchema.parse(input);
     const { viewer, repo } = await stepGuard(v.step);
-    for (const doc of REQUIRED_BY_STEP[v.step]) {
+    const docs: readonly AgreementDoc[] = REQUIRED_BY_STEP[v.step];
+    for (const doc of docs) {
       await repo.recordConsent({ userId: viewer.id, type: doc.type, version: doc.version, granted: true, source: "onboarding" });
     }
+    // AI-assisted planning is part of the agreement: accepting it turns AI drafts on for this client.
+    if (docs.some((d) => d.type === "ai_processing")) await repo.updateClientPreferences(viewer.id, { aiProcessingEnabled: true });
     await repo.saveOnboardingStep(viewer.id, v.step);
     await done(viewer.id, v.step, repo);
     return { ok: true };
@@ -166,7 +169,6 @@ const trainingSchema = z.object({
   nutritionFeaturesEnabled: z.boolean(),
   weightFeaturesEnabled: z.boolean(),
   faithCommitmentsEnabled: z.boolean(),
-  aiConsent: z.boolean(),
 });
 export type TrainingInput = z.input<typeof trainingSchema>;
 
@@ -174,13 +176,10 @@ export async function saveTraining(input: TrainingInput): Promise<ActionResult> 
   try {
     const v = trainingSchema.parse(input);
     const { viewer, repo } = await stepGuard("training");
-    // AI consent is separate and optional: recorded only when given, before the switch is turned on.
-    if (v.aiConsent) await repo.recordConsent({ userId: viewer.id, type: "ai_processing", version: AI_PROCESSING.version, granted: true, source: "onboarding" });
     await repo.updateClientPreferences(viewer.id, {
       nutritionFeaturesEnabled: v.nutritionFeaturesEnabled,
       weightFeaturesEnabled: v.weightFeaturesEnabled,
       faithCommitmentsEnabled: v.faithCommitmentsEnabled,
-      ...(v.aiConsent ? { aiProcessingEnabled: true } : {}),
     });
     const days = [...new Set(v.days)].sort();
     await repo.saveOnboardingStep(viewer.id, "training", { training: { days, timeOfDay: v.timeOfDay, minutesPerSession: v.minutesPerSession } });

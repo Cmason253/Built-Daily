@@ -8,6 +8,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { TimelineMeal } from "@/components/nutrition/timeline-meal";
 import { AddTodoButton, TimelineTodo } from "@/components/client/todos";
+import { AiAgreementCard } from "@/components/client/ai-agreement-card";
 import { loadClientTodos } from "@/lib/dal/todos";
 import { todosForDay } from "@/lib/domain/todos";
 import { getClientHome } from "@/lib/dal/client";
@@ -68,6 +69,8 @@ export default async function ClientHomePage({ searchParams }: { searchParams: P
         <h1 className="display mt-2 text-[1.75rem] leading-tight">{h.greeting}, {s.firstName}.</h1>
         <p className="mt-1 font-serif text-lg italic text-gold/90">Own your day. Better is built daily.</p>
       </section>
+
+      {!h.data.clientProfile.aiProcessingEnabled && <AiAgreementCard />}
 
       <section className="rounded-2xl border border-line bg-card p-5" aria-labelledby="exec-title">
         <div className="flex items-baseline justify-between">

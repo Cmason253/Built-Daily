@@ -406,8 +406,9 @@ test.describe("onboarding", () => {
     await page.getByRole("checkbox", { name: /accept the coaching agreement/ }).click();
     await accept.click();
 
-    await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Privacy", exact: true }).first()).toBeVisible();
     await page.getByRole("checkbox", { name: /read the privacy notice/ }).click();
+    await page.getByRole("checkbox", { name: /uses AI tools to help draft my plans/ }).click();
     await page.getByRole("button", { name: "Accept & continue" }).click();
 
     await expect(page.getByRole("heading", { name: "Scope & communication" })).toBeVisible();
@@ -601,6 +602,7 @@ test.describe("public enrollment", () => {
     await page.getByRole("checkbox", { name: /accept the coaching agreement/ }).click();
     await page.getByRole("button", { name: "Accept & continue" }).click();
     await page.getByRole("checkbox", { name: /read the privacy notice/ }).click();
+    await page.getByRole("checkbox", { name: /uses AI tools to help draft my plans/ }).click();
     await page.getByRole("button", { name: "Accept & continue" }).click();
     await page.getByRole("checkbox", { name: /non-clinical coaching/ }).click();
     await page.getByRole("checkbox", { name: /how and when my mentor responds/ }).click();
@@ -1810,6 +1812,30 @@ test.describe("personal to-dos", () => {
     await page.reload();
     await expect(page.getByTestId("timeline-todo").filter({ hasText: title })).toHaveCount(0);
     await expect(page.getByText(title)).toBeVisible(); // now a commitment on their timeline
+  });
+});
+
+test.describe("AI-assisted planning agreement", () => {
+  test("a client who joined before it sees an Accept card; accepting turns AI drafts on for their mentor", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "changes shared demo state");
+    await signIn(page, "Tom Becker");
+    const card = page.getByTestId("ai-agreement");
+    await expect(card).toContainText("Your mentor now uses AI tools to help draft your plans.");
+    await card.getByRole("button", { name: "Read it" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Every AI draft is a starting point");
+    await page.keyboard.press("Escape");
+    await card.getByRole("button", { name: "Accept" }).click();
+    await expect(page.getByText("Thanks. You're all set.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("ai-agreement")).toHaveCount(0);
+
+    const other = await page.context().browser()!.newContext();
+    const mp = await other.newPage();
+    await signIn(mp, "Corey Mason");
+    await mp.goto("/mentor/clients/00000000-0000-4000-8000-000000000105");
+    await expect(mp.getByText("AI-assisted planning")).toBeVisible();
+    await expect(mp.getByText(/hasn't accepted the AI-assisted planning agreement/)).toHaveCount(0);
+    await other.close();
   });
 });
 

@@ -245,7 +245,7 @@ export function GoalsStep() {
 export function TrainingStep({ defaults }: { defaults: { nutrition: boolean; weight: boolean; faith: boolean } }) {
   const { pending, submit } = useStep();
   const [days, setDays] = useState<number[]>([1, 3, 5]);
-  const [prefs, setPrefs] = useState({ nutrition: defaults.nutrition, weight: defaults.weight, faith: defaults.faith, ai: false });
+  const [prefs, setPrefs] = useState({ nutrition: defaults.nutrition, weight: defaults.weight, faith: defaults.faith });
   const toggle = (d: number) => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d]);
   const pref = (k: keyof typeof prefs, label: string, hint: string) => (
     <label className="flex cursor-pointer items-start gap-3 text-sm">
@@ -257,7 +257,7 @@ export function TrainingStep({ defaults }: { defaults: { nutrition: boolean; wei
     <form
       action={(f) => submit(() => saveTraining({
         days, timeOfDay: String(f.get("timeOfDay")) as TrainingTime, minutesPerSession: Number(f.get("minutes")),
-        nutritionFeaturesEnabled: prefs.nutrition, weightFeaturesEnabled: prefs.weight, faithCommitmentsEnabled: prefs.faith, aiConsent: prefs.ai,
+        nutritionFeaturesEnabled: prefs.nutrition, weightFeaturesEnabled: prefs.weight, faithCommitmentsEnabled: prefs.faith,
       }))}
       className="space-y-6"
     >
@@ -286,10 +286,6 @@ export function TrainingStep({ defaults }: { defaults: { nutrition: boolean; wei
         {pref("nutrition", "Nutrition & hydration tracking", "Your mentor can give you a simple meal plan and you log a quick daily check-in. Turn off any time.")}
         {pref("weight", "Body weight & measurements", "Optional and private. Turn off any time.")}
         {pref("faith", "Faith & spiritual commitments", "Only if you'd like them included. Never required.")}
-      </fieldset>
-      <fieldset className="space-y-3 rounded-xl border border-line bg-surface p-4">
-        <legend className="px-1 text-xs uppercase tracking-[0.14em] text-gold">Optional consent</legend>
-        {pref("ai", "Allow AI-assisted administrative summaries", "Your mentor may use an AI tool to draft progress summaries from minimal data. Every draft is reviewed by your mentor. Never used for diagnosis. Separate from everything else, and you can withdraw it any time.")}
       </fieldset>
       <Continue pending={pending} disabled={days.length === 0} />
     </form>

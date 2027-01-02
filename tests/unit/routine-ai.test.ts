@@ -16,9 +16,9 @@ const onboarding: OnboardingResponses = {
 };
 
 describe("AI routine drafts", () => {
-  it("is off without a key or without the client's AI consent", () => {
+  it("is off without a key or before the client accepts the AI agreement", () => {
     expect(routineAiUnavailableReason(false, true, "Jordan")).toMatch(/ANTHROPIC_API_KEY/);
-    expect(routineAiUnavailableReason(true, false, "Jordan")).toMatch(/hasn't consented/);
+    expect(routineAiUnavailableReason(true, false, "Jordan")).toMatch(/hasn't accepted the AI-assisted planning agreement/);
     expect(routineAiUnavailableReason(true, true, "Jordan")).toBeNull();
   });
 

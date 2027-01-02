@@ -53,14 +53,15 @@ export const COACHING_AGREEMENT: AgreementDoc = {
 
 export const PRIVACY_NOTICE: AgreementDoc = {
   type: "privacy_policy",
-  version: "2026-12-v1",
+  version: "2027-01-v2",
   title: "Privacy",
   acceptLabel: "I have read the privacy notice.",
   sections: [
     { heading: "What we collect", body: "Your profile and contact details, questionnaire answers, goals, commitments and check-ins, optional fitness, nutrition and body measurements, messages with your mentor, and payment records (card details are handled by our payment processor and never stored by BUILT DAILY)." },
     { heading: "Why", body: "Only to deliver your mentorship: tracking progress, preparing sessions, scheduling, billing and reminders. We do not sell your data or use it for advertising." },
     { heading: "Who can see it", body: "You and your assigned mentor. The founder, as administrator, can access records to run the business. Private mentor notes are visible only to coaches." },
-    { heading: "Optional features", body: "Body weight, measurements, progress photos and AI-assisted summaries are optional, each with its own switch. You can turn them off at any time." },
+    { heading: "Optional features", body: "Body weight, measurements, progress photos and nutrition tracking are optional, each with its own switch. You can turn them off at any time." },
+    { heading: "AI tools", body: "Your mentor uses AI tools to help draft your plans. See \u201cAI-assisted planning\u201d below." },
     { heading: "Your controls", body: "You can request a copy of your data or deletion of your account. Some payment records must be kept for tax and accounting purposes." },
   ],
 };
@@ -93,20 +94,21 @@ export const COMMUNICATION_BOUNDARIES: AgreementDoc = {
 
 export const AI_PROCESSING: AgreementDoc = {
   type: "ai_processing",
-  version: "2026-12-v1",
-  title: "AI-assisted summaries (optional)",
-  acceptLabel: "Allow AI-assisted administrative summaries of my data.",
+  version: "2027-01-v2",
+  title: "AI-assisted planning",
+  acceptLabel: "I understand my mentor uses AI tools to help draft my plans.",
   sections: [
-    { heading: "What it does", body: "Lets your mentor use an AI tool to draft administrative summaries (for example, weekly progress or session prep) from the minimum data needed. Your mentor reviews every draft; nothing is sent to you automatically." },
-    { heading: "What it never does", body: "It never diagnoses, scores risk, or makes medical or psychological judgments." },
-    { heading: "Your choice", body: "Optional. Coaching is the same without it, and you can turn it off at any time." },
+    { heading: "What it does", body: "Your mentor uses an AI tool to help draft your weekly routine, plans and progress summaries, using only the information needed, such as your onboarding answers and goals. It's part of how the program works." },
+    { heading: "Your mentor decides", body: "Every AI draft is a starting point. Your mentor reviews and edits it, and nothing reaches you until they approve it." },
+    { heading: "What it never does", body: "It never diagnoses, scores risk, or makes medical or psychological judgments. Under its commercial terms, the AI provider doesn't use your information to train its models." },
+    { heading: "Questions", body: "If you'd rather your information not be used this way, tell your mentor and we'll stop. Your mentor will build your plans by hand." },
   ],
 };
 
 /** The agreements a client must accept during onboarding, by step. */
 export const REQUIRED_BY_STEP = {
   agreement: [COACHING_AGREEMENT],
-  privacy: [PRIVACY_NOTICE],
+  privacy: [PRIVACY_NOTICE, AI_PROCESSING],
   scope: [COACHING_SCOPE, COMMUNICATION_BOUNDARIES],
 } as const;
 

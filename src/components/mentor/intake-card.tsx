@@ -104,7 +104,7 @@ export function IntakeCard({ onboarding, consents, timezone }: { onboarding: Cli
               return (
                 <li key={t} className="flex items-center justify-between gap-2">
                   <span className={ok ? "text-fg" : "text-subtle"}>{ALL_AGREEMENTS[t]!.title}</span>
-                  <span className="tabular text-muted">{ok ? `Accepted · ${rec!.documentVersion}` : t === "ai_processing" ? "Not given (optional)" : "Not yet"}</span>
+                  <span className="tabular text-muted">{ok ? `Accepted · ${rec!.documentVersion}` : t === "ai_processing" ? "Not accepted yet" : "Not yet"}</span>
                 </li>
               );
             })}

@@ -50,7 +50,7 @@ plus manual level override.
 - Clients can never access another client's information — enforced in app **and** database.
 - Private mentor notes are separate from client-visible notes.
 - No mental-health inference, clinical risk scores, diagnoses or medical treatment advice.
-- AI is optional, consent-gated, labelled, draft-only, human-approved, can be disabled globally and per client.
+- AI is consent-gated (AI-assisted planning is part of the required onboarding agreement, not a separate opt-in; a client who asks can have it turned off by request), labelled, draft-only, human-approved, and can be disabled globally and per client.
 - Not an emergency or crisis service; messaging isn't continuously monitored; crisis resources shown.
 - No HIPAA or legal-compliance claims without review. Assess WA My Health My Data Act before launch.
 - No raw card data. Stripe Checkout + verified webhooks. Installments stop after the agreed count.
