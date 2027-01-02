@@ -19,6 +19,8 @@ export interface ClientNutritionView {
   weekDates: string[];
   /** Meal indexes ticked today. */
   mealsToday: number[];
+  /** Every meal tick in the last 7 days, for looking back at a day. */
+  mealChecks: { date: string; mealIndex: number }[];
   /** Meals ticked: today, and over the last 7 days. */
   meals: ReturnType<typeof mealStats>;
 }
@@ -40,6 +42,7 @@ export async function loadClientNutrition(viewer: Viewer, clientId: string): Pro
     week: nutritionStats(recent, weekDates, plan?.waterGlasses ?? 8),
     weekDates,
     mealsToday: checks.filter((c) => c.date === today).map((c) => c.mealIndex),
+    mealChecks: checks.map((c) => ({ date: c.date, mealIndex: c.mealIndex })),
     meals: mealStats(checks, weekDates, plan?.meals.length ?? 0, today),
   };
 }

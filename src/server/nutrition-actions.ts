@@ -188,3 +188,27 @@ export async function setMyMealTime(input: { mealIndex: number; time: string | n
     return failure(e, "meal time");
   }
 }
+
+/** The coach moves a meal for the client (time = null puts it back to the default). It also clears the client's own move for that meal. */
+export async function setClientMealTime(input: { clientId: string; mealIndex: number; time: string | null }): Promise<ActionResult> {
+  try {
+    const v = clientMealTimeSchema.extend({ clientId: z.uuid() }).parse(input);
+    const { viewer, repo } = await coachGuard(v.clientId);
+    const store = await getNutritionStore();
+    const plan = await store.getPlan(v.clientId);
+    if (!plan || v.mealIndex >= plan.meals.length) throw new UserFacingError("That meal isn't in the plan.");
+    const { updatedAt: _u, ...rest } = plan;
+    void _u;
+    await store.savePlan(viewer.id, {
+      ...rest,
+      mealTimes: plan.meals.map((_, i) => (i === v.mealIndex ? v.time : plan.mealTimes?.[i] ?? null)),
+      clientMealTimes: plan.meals.map((_, i) => (i === v.mealIndex ? null : plan.clientMealTimes?.[i] ?? null)),
+    });
+    await repo.writeAudit({ actorId: viewer.id, action: "nutrition.meal_time_set", entityType: "nutrition_plans", entityId: v.clientId, clientId: v.clientId });
+    refresh(v.clientId);
+    const name = plan.meals[v.mealIndex].name;
+    return { ok: true, message: v.time ? `${name} moved.` : `${name} is back to its default time.` };
+  } catch (e) {
+    return failure(e, "meal time");
+  }
+}

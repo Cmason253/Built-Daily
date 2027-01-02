@@ -83,6 +83,44 @@ test.describe("mentor command center", () => {
     await expect(page.getByText(/private/i).first()).toBeVisible();
   });
 
+  test("client profile shows the client's day as one timeline, with day steps and editing @mobile", async ({ page }) => {
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000103");
+    const day = page.getByTestId("client-day");
+    await expect(day.getByRole("heading", { name: /James's Today/ })).toBeVisible();
+    await expect(day.getByTestId("day-row").first()).toBeVisible();
+    await expect(day.getByTestId("day-counts")).toContainText("Done");
+    // An edit pencil opens the commitment editor in place.
+    await day.getByRole("button", { name: /^Edit / }).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Step back a day: open items there are missed, and can be excused.
+    await day.getByRole("link", { name: "Previous day" }).click();
+    await expect(page).toHaveURL(/\?day=\d{4}-\d{2}-\d{2}/);
+    await expect(day.getByRole("link", { name: "Back to today" })).toBeVisible();
+    await expect(day.getByRole("heading", { name: /James's (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/ })).toBeVisible();
+    await day.getByRole("link", { name: "Back to today" }).click();
+    await expect(day.getByRole("heading", { name: /James's Today/ })).toBeVisible();
+  });
+
+  test("mentor moves a client's meal from the day timeline", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "shared demo plan: run once");
+    await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000101");
+    const day = page.getByTestId("client-day");
+    const mealRow = day.getByTestId("day-row").filter({ has: page.getByRole("button", { name: /^Change time for / }) }).first();
+    await expect(mealRow).toBeVisible();
+    const name = (await mealRow.getByRole("button", { name: /^Change time for / }).getAttribute("aria-label"))!.replace("Change time for ", "");
+    await mealRow.getByRole("button", { name: `Change time for ${name}` }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Time").fill("05:05");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(`${name} moved.`)).toBeVisible();
+    await expect(day.getByTestId("day-row").first()).toContainText(name);
+    await expect(day.getByTestId("day-row").first()).toContainText("5:05");
+    await day.getByRole("button", { name: `Change time for ${name}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Default time" }).click();
+    await expect(page.getByText(`${name} is back to its default time.`)).toBeVisible();
+  });
+
   test("unknown client id renders not found", async ({ page }) => {
     // Streaming routes (loading.tsx) send 200 before notFound() resolves; assert the rendered boundary instead.
     await page.goto("/mentor/clients/00000000-0000-4000-8000-000000000999");

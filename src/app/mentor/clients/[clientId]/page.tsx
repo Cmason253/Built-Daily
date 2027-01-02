@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, CalendarClock, CalendarRange, ClipboardList, Dumbbell, ListChecks, MessageSquare, Plus, Salad, Target, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, ClipboardList, Dumbbell, MessageSquare, Plus, Salad, Target, Video } from "lucide-react";
 import { RemoveClient } from "@/components/mentor/remove-client";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -23,26 +23,38 @@ import { loadClientNutrition } from "@/lib/dal/nutrition";
 import { loadClientWorkouts } from "@/lib/dal/workouts";
 import { mealSchedule } from "@/lib/domain/nutrition";
 import { formatHhmm } from "@/lib/domain/routine";
-import { routineWorkoutGaps } from "@/lib/domain/workouts";
+import { routineWorkoutGaps, workoutForDay } from "@/lib/domain/workouts";
+import { buildClientDay, clampDay, DAY_AHEAD, DAY_BACK } from "@/lib/domain/client-day";
+import { ClientDayCard } from "@/components/mentor/client-day";
 import { getClientDetail } from "@/lib/dal/mentor";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { ASSESSMENT_KINDS } from "@/lib/domain/assessments";
-import { addDays, formatDateKey, formatDayLabel, formatTime, toDateKey } from "@/lib/domain/dates";
+import { addDays, formatDateKey, formatDayLabel, formatTime, minutesOfDay, toDateKey } from "@/lib/domain/dates";
 import { PILLAR_LABELS } from "@/lib/domain/types";
 import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Client profile" };
 
-export default async function ClientProfilePage({ params }: { params: Promise<{ clientId: string }> }) {
+export default async function ClientProfilePage({ params, searchParams }: { params: Promise<{ clientId: string }>; searchParams: Promise<{ day?: string }> }) {
   const { clientId } = await params;
+  const { day: dayParam } = await searchParams;
   const d = await getClientDetail(clientId);
   const [body, workouts, nutrition] = await Promise.all([loadBody(d.viewer, clientId, d.data.clientProfile.weightFeaturesEnabled), loadClientWorkouts(d.viewer, clientId), loadClientNutrition(d.viewer, clientId)]);
   const { data, summary: s } = d;
   const now = new Date(d.now);
   const tz = d.mentorTimezone;
   const idx = indexCompletions(data.completions);
-  const yesterday = addDays(s.today, -1);
-  const commitmentDays = [s.today, yesterday].map((day) => ({ day, items: itemsForDay(data.habits, idx, data.restDays, day) }));
+  // The client's day, as one timeline in their time zone. Meals show only when nutrition is on for them.
+  const dayKey = clampDay(dayParam, s.today);
+  const showMeals = data.clientProfile.nutritionFeaturesEnabled && !!nutrition?.plan;
+  const mealTicks = nutrition?.mealChecks.filter((c) => c.date === dayKey).map((c) => c.mealIndex);
+  const clientDay = buildClientDay({
+    date: dayKey, today: s.today, nowMinutes: minutesOfDay(now, data.profile.timezone),
+    items: itemsForDay(data.habits.filter((h) => data.clientProfile.faithCommitmentsEnabled || h.pillar !== "faith"), idx, data.restDays, dayKey),
+    meals: showMeals ? mealSchedule(nutrition!.plan!) : [],
+    eaten: dayKey >= addDays(s.today, -6) && dayKey <= s.today ? new Set(mealTicks) : null,
+    workoutName: workoutForDay(workouts.plan, dayKey)?.name ?? null,
+  });
   const recentCheckins = [...data.checkins].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
   const messages = [...data.messages].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
   const firstName = s.firstName;
@@ -89,6 +101,9 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
         <div className="min-w-0 space-y-6">
+          <ClientDayCard clientId={s.id} firstName={firstName} day={clientDay} today={s.today} minDay={addDays(s.today, -DAY_BACK)} maxDay={addDays(s.today, DAY_AHEAD)}
+            faithEnabled={data.clientProfile.faithCommitmentsEnabled} hasNutrition={showMeals} />
+
           {d.priorities.length > 0 && (
             <PriorityQueue title="Open priorities" items={d.priorities} now={d.now} hidden={{ completed: 0, snoozed: 0 }} firstNames={{ [s.id]: firstName }} />
           )}
@@ -104,36 +119,6 @@ export default async function ClientProfilePage({ params }: { params: Promise<{ 
                 <p className="eyebrow mb-2">By program week</p>
                 <CompletionBars ariaLabel="Weekly completion by program week" data={d.weeklySeries.map((w) => ({ label: w.label, pct: w.pct }))} />
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Commitments</CardTitle>
-              <div className="flex gap-2">
-                <Button asChild size="sm" variant="primary"><Link href={`/mentor/clients/${s.id}/routine`}><CalendarRange /> Routine</Link></Button>
-                <Button asChild size="sm" variant="secondary"><Link href={`/mentor/clients/${s.id}/commitments`}><ListChecks /> Manage</Link></Button>
-              </div>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {commitmentDays.map(({ day, items }) => (
-                <div key={day}>
-                  <p className="eyebrow mb-2">{day === s.today ? "Today" : "Yesterday"}</p>
-                  <ul className="space-y-1.5">
-                    {items.map(({ habit, completion, isRestDay }) => {
-                      const st = isRestDay ? "rest" : completion?.status ?? (day === s.today ? "open" : "missed");
-                      return (
-                        <li key={habit.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2 text-sm">
-                          <span className="min-w-0 truncate"><span className="mr-2 text-[0.6rem] uppercase tracking-[0.14em] text-subtle">{PILLAR_LABELS[habit.pillar]}</span>{habit.title}</span>
-                          <Badge tone={st === "completed" ? "success" : st === "missed" ? "warning" : "neutral"}>
-                            {st === "completed" ? (completion?.valueNumeric ? `${completion.valueNumeric} ${habit.targetUnit ?? ""}` : "Done") : st === "rest" ? "Rest day" : st === "open" ? "Open" : st === "excused" ? "Excused" : "Not logged"}
-                          </Badge>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
             </CardContent>
           </Card>
 
