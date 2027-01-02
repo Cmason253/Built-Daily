@@ -202,9 +202,11 @@ d("Row Level Security", () => {
     expect(await count(U.admin, "select * from public.client_profiles")).toBe(2);
   });
 
-  it("payments: client sees own, mentor sees none, admin sees all, nobody writes via the API", async () => {
+  it("payments: client sees own, mentor sees only their clients', admin sees all, nobody writes via the API", async () => {
     expect(await count(U.client1, "select * from public.payments")).toBe(1);
-    expect(await count(U.mentorA, "select * from public.payments")).toBe(0);
+    expect(await count(U.mentorA, "select * from public.payments")).toBe(1);
+    expect(await count(U.mentorA, "select * from public.payments where client_id = $1", [U.client2])).toBe(0);
+    await expect(as(U.mentorA, (q) => q("update public.payments set status = 'refunded' returning id"))).resolves.toMatchObject({ rows: [] });
     expect(await count(U.admin, "select * from public.payments")).toBe(2);
     await expect(as(U.client1, (q) => q("insert into public.payments (client_id, amount_cents, status) values ($1, 1, 'succeeded')", [U.client1]))).rejects.toThrow(/row-level security/);
     await expect(as(U.admin, (q) => q("update public.payments set status = 'refunded' returning id"))).resolves.toMatchObject({ rows: [] });

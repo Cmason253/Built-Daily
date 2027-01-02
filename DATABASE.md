@@ -46,6 +46,7 @@ Never edit an applied migration; add a new one.
 | `…0039_enroll_preferred_coach` | `provision_enrollment` assigns the coach picked on the Enroll form (`answers.preferredCoach`) as mentor; unknown or inactive coaches fall back to the default |
 | `…0040_remove_client` | `set_client_active()` (administrator only): remove turns the login off, cancels scheduled installments and open subscriptions, removes from Crew chat; records kept. Restore turns the login back on |
 | `…0041_zero_dollar_payments` | `payments.amount_cents` may be 0, so a discount that covers a whole payment no longer blocks provisioning |
+| `…0042_mentor_collections` | Mentors can read payment rows for clients currently assigned to them (Finance → mentor view) |
 
 Totals: **60 tables, all with RLS enabled, 121 policies.** `users` = Supabase `auth.users`; `profiles` mirrors it.
 

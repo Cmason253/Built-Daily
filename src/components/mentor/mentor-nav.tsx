@@ -12,7 +12,7 @@ const NAV = [
   { href: "/mentor/clients", label: "Clients", icon: Users, exact: false },
   { href: "/mentor/messages", label: "Messages", icon: MessageSquare, exact: false },
   { href: "/mentor/pipeline", label: "Pipeline", icon: KanbanSquare, exact: false },
-  { href: "/mentor/finance", label: "Finance", icon: CircleDollarSign, exact: false, adminOnly: true },
+  { href: "/mentor/finance", label: "Finance", icon: CircleDollarSign, exact: false },
   { href: "/mentor/automations", label: "Automations", icon: BellRing, exact: false, adminOnly: true },
   { href: "/mentor/team", label: "Team", icon: UserCog, exact: false, adminOnly: true },
   { href: "/mentor/routines", label: "Routines", icon: CalendarRange, exact: false },

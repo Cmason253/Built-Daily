@@ -992,6 +992,18 @@ test.describe("financial dashboard", () => {
     await expect(cp.getByRole("heading", { name: "Finance" })).toHaveCount(0);
     await other.close();
   });
+
+  test("My clients view shows only the mentor's own clients, with no export", async ({ page }) => {
+    await signIn(page, "Corey Mason");
+    await page.goto("/mentor/finance?range=all");
+    await page.getByRole("link", { name: "My clients" }).click();
+    await expect(page.getByText("Your clients", { exact: true })).toBeVisible();
+    await expect(page.getByText("Still to come", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Export CSV" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Acquisition" })).toHaveCount(0);
+    await page.getByRole("link", { name: "All time" }).click();
+    await expect(page).toHaveURL(/scope=mine/);
+  });
 });
 
 test.describe("automations", () => {

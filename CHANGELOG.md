@@ -3,6 +3,7 @@
 ## [Unreleased] — Messages inbox
 
 ### Added
+- Finance for mentors: every mentor now has a Finance page showing what their current clients have paid, what's still scheduled, failed payments and refunds, by month and by client. No CSV export and no business-wide numbers. The admin gets a Whole business / My clients switch (migration 42).
 - Workouts: plan week by week. Assign workout now has a week picker (this week up to 8 weeks out), shows each day's date, and a "Repeat every week" switch. Turned off, the workout lands on that week's dates only and overrides the weekly repeat; the plan card lists them under "Scheduled by date".
 - Fix: a client whose discount code covered the whole first payment paid but got no account (blank screen after setting a password). $0 payments are now allowed (migration 41).
 - Remove client (administrator, bottom of the client profile): login off, hidden from every list, reminders and Crew chat, unpaid installments cancelled in Stripe. Records and payment history are kept; restore from Team → Removed clients (migration 40).

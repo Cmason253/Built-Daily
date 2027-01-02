@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Finance · BUILT DAILY" };
 const pct = (v: number | null) => (v === null ? "–" : `${v}%`);
 const long = (k: string) => formatDateKey(k, { month: "short", day: "numeric", year: "numeric" });
 
-export default async function FinancePage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string; scope?: string }> }) {
   const viewer = await requireStaff();
   const params = await searchParams;
   const f = await loadFinance(viewer, params);
@@ -31,22 +31,34 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     { label: "Failed payments", value: formatCents(s.failed.totalCents), sub: s.failed.count ? `${s.failed.count} to follow up` : "None", warn: s.failed.count > 0 },
     { label: "Refunded", value: formatCents(s.collected.refundedCents), sub: "Of payments in this period" },
   ];
+  const mine = f.scope === "mine";
+  const scopeQs = mine && viewer.isAdmin ? "&scope=mine" : "";
+  if (mine) stats[1] = { label: "Still to come", value: formatCents(s.contracted.totalCents), sub: `${s.contracted.installments} scheduled payment${s.contracted.installments === 1 ? "" : "s"}` };
   const kinds = (Object.keys(PRODUCT_LABELS) as ProductKind[]).filter((k) => k !== "membership" || s.collected.byKind.membership > 0);
 
   return (
     <div className="space-y-6 animate-fade-up">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Administrator</p>
+          <p className="eyebrow">{mine ? "Your clients" : "Administrator"}</p>
           <h1 className="display mt-1 text-2xl md:text-3xl">Finance</h1>
-          <p className="mt-1 text-sm text-muted">{long(s.range.from)} – {long(s.range.to)}. Collected is money received; contracted is agreed but not yet paid.</p>
+          <p className="mt-1 text-sm text-muted">{long(s.range.from)} – {long(s.range.to)}. {mine
+            ? "What your current clients have paid and what's still scheduled."
+            : "Collected is money received; contracted is agreed but not yet paid."}</p>
         </div>
-        <Button asChild variant="secondary"><a href={`/api/finance/export?${qs}`} download><Download />Export CSV</a></Button>
+        {!mine && <Button asChild variant="secondary"><a href={`/api/finance/export?${qs}`} download><Download />Export CSV</a></Button>}
       </header>
+
+      {viewer.isAdmin && (
+        <nav aria-label="Whose numbers" className="inline-flex rounded-full border border-line p-0.5 text-xs">
+          <Link href="/mentor/finance" aria-current={!mine ? "page" : undefined} className={cn("rounded-full px-3 py-1.5", !mine ? "bg-gold-soft text-gold" : "text-muted hover:text-fg")}>Whole business</Link>
+          <Link href="/mentor/finance?scope=mine" aria-current={mine ? "page" : undefined} className={cn("rounded-full px-3 py-1.5", mine ? "bg-gold-soft text-gold" : "text-muted hover:text-fg")}>My clients</Link>
+        </nav>
+      )}
 
       <nav aria-label="Date range" className="flex flex-wrap items-end gap-2">
         {Object.entries(RANGE_PRESETS).map(([key, label]) => (
-          <Link key={key} href={`/mentor/finance?range=${key}`} aria-current={f.preset === key ? "page" : undefined}
+          <Link key={key} href={`/mentor/finance?range=${key}${scopeQs}`} aria-current={f.preset === key ? "page" : undefined}
             className={cn("rounded-full border px-3 py-1.5 text-xs", f.preset === key ? "border-gold/60 bg-gold-soft text-gold" : "border-line text-muted hover:text-fg")}>
             {label}
           </Link>
@@ -54,6 +66,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <form method="get" className="flex flex-wrap items-end gap-2">
           <div className="space-y-1"><Label htmlFor="from" className="text-[11px]">From</Label><Input id="from" name="from" type="date" defaultValue={s.range.from} max={f.today} className="h-8 w-40" /></div>
           <div className="space-y-1"><Label htmlFor="to" className="text-[11px]">To</Label><Input id="to" name="to" type="date" defaultValue={s.range.to} max={f.today} className="h-8 w-40" /></div>
+          {scopeQs && <input type="hidden" name="scope" value="mine" />}
           <Button type="submit" size="sm" variant={f.preset === "custom" ? "primary" : "secondary"}>Apply</Button>
         </form>
       </nav>
@@ -86,14 +99,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-          <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+          {!mine && <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
             <div className="flex justify-between gap-3"><span className="text-muted">Monthly recurring</span><span className="tabular">{formatCents(f.mrrCents)}</span></div>
             <p className="text-[11px] text-subtle">Brotherhood membership isn&apos;t launched yet, so there are no subscriptions.</p>
-          </div>
+          </div>}
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      {!mine && <div className="grid gap-4 lg:grid-cols-3">
         <section aria-labelledby="conv-h" className="rounded-2xl border border-line bg-card p-4">
           <h2 id="conv-h" className="text-sm font-semibold">Acquisition</h2>
           <dl className="mt-3 space-y-2.5 text-sm">
@@ -116,13 +129,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <WorkloadCalculator perClientHoursPerWeek={f.workload.perClientHoursPerWeek} activeClients={f.workload.activeClients} />
           </div>
         </section>
-      </div>
+      </div>}
 
       <section aria-labelledby="clients-h" className="rounded-2xl border border-line bg-card p-4">
         <h2 id="clients-h" className="text-sm font-semibold">Revenue by client</h2>
         <p className="text-[11px] text-muted">All time</p>
         {s.byClient.length === 0 ? (
-          <p className="mt-4 text-sm text-muted">No payments yet. They appear here as soon as a client enrolls.</p>
+          <p className="mt-4 text-sm text-muted">{mine ? "No payments from your clients yet. They appear here as soon as one of your clients enrolls." : "No payments yet. They appear here as soon as a client enrolls."}</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
@@ -130,7 +143,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <tr className="border-b border-line text-left text-xs text-muted">
                   <th scope="col" className="py-2 pr-3 font-normal">Client</th>
                   <th scope="col" className="py-2 pr-3 text-right font-normal">Collected</th>
-                  <th scope="col" className="py-2 pr-3 text-right font-normal">Contracted</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-normal">{mine ? "Still to come" : "Contracted"}</th>
                   <th scope="col" className="py-2 pr-3 text-right font-normal">Failed</th>
                   <th scope="col" className="py-2 text-right font-normal">Refunded</th>
                 </tr>
@@ -151,6 +164,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
+      {mine && <p className="text-[11px] text-subtle">Shows clients currently assigned to you. Your pay is settled with BUILT DAILY separately.</p>}
       <p className="text-[11px] text-subtle">Figures come from payments recorded by Stripe. Sales tax is not included. This is a management view, not accounting or tax advice; confirm year-end numbers with your accountant.</p>
     </div>
   );

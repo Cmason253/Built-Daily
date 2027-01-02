@@ -19,14 +19,20 @@ export interface FinanceView {
   workload: ReturnType<typeof workload>;
   /** Membership is behind a feature flag; MRR stays 0 until it launches. */
   mrrCents: number;
+  /** "all": the whole business (admin). "mine": only the viewer's current clients. */
+  scope: "all" | "mine";
 }
 
 /**
  * Administrator only (payments RLS also limits rows to the admin). Anyone else gets "not found".
  * Returns every payment row too, for the CSV export.
  */
-export async function loadFinance(viewer: Viewer, params: { range?: string; from?: string; to?: string }): Promise<FinanceView & { payments: Payment[]; clientNames: Record<string, string> }> {
-  if (!viewer.isAdmin) notFound();
+export async function loadFinance(viewer: Viewer, params: { range?: string; from?: string; to?: string; scope?: string }): Promise<FinanceView & { payments: Payment[]; clientNames: Record<string, string> }> {
+  if (!viewer.isAdmin) {
+    if (!viewer.roles.includes("mentor")) notFound();
+    return loadMentorCollections(viewer, params);
+  }
+  if (params.scope === "mine") return loadMentorCollections(viewer, params);
   const repo = await getRepository();
   const settings = await repo.getMentorSettings(viewer.id);
   const tz = settings.timezone;
@@ -50,7 +56,32 @@ export async function loadFinance(viewer: Viewer, params: { range?: string; from
     summary: summarizeFinance({ payments, clientNames, range, timezone: tz }),
     funnel: computeFunnel(leads, activities),
     workload: workload({ loggedMinutes: logged, activeClients: active.length, today }),
-    mrrCents: 0,
+    mrrCents: 0, scope: "all",
+    payments, clientNames,
+  };
+}
+
+/**
+ * A mentor's own view: payments from the clients currently assigned to them. Payments RLS allows a
+ * mentor those rows only. No CRM, no private notes, no CSV export.
+ */
+async function loadMentorCollections(viewer: Viewer, params: { range?: string; from?: string; to?: string }): Promise<FinanceView & { payments: Payment[]; clientNames: Record<string, string> }> {
+  const repo = await getRepository();
+  const settings = await repo.getMentorSettings(viewer.id);
+  const tz = settings.timezone;
+  const today = toDateKey(getNow(), tz);
+  const { range, preset } = resolveRange(params, today);
+  const ids = await repo.listClientIdsForMentor(viewer.id);
+  const datasets = ids.length ? await repo.loadClients(ids, { includePrivateNotes: false, includePayments: true }) : [];
+  const clientNames = Object.fromEntries(datasets.map((d) => [d.profile.id, d.profile.fullName]));
+  const payments = datasets.flatMap((d) => d.payments ?? []);
+  const active = datasets.filter((d) => !["graduated", "paused"].includes(d.clientProfile.status) && !isOnboarding(d.onboarding));
+  return {
+    today, timezone: tz, preset,
+    summary: summarizeFinance({ payments, clientNames, range, timezone: tz }),
+    funnel: computeFunnel([], []),
+    workload: workload({ loggedMinutes: [], activeClients: active.length, today }),
+    mrrCents: 0, scope: "mine",
     payments, clientNames,
   };
 }
