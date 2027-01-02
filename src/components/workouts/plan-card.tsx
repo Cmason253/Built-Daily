@@ -140,6 +140,27 @@ function WeekDayFields({ today, idPrefix, w, hint }: { today: string; idPrefix: 
   );
 }
 
+/** Opened from a day on the timeline: that day only, with a repeat-weekly switch (past days always repeat). */
+function OneDayFields({ today, date, idPrefix, w }: { today: string; date: string; idPrefix: string; w: ReturnType<typeof useWeekDays> }) {
+  const past = date < today;
+  const day = WEEKDAYS_LONG[weekdayOf(date)];
+  return (
+    <label className="flex items-start gap-3 rounded-lg border border-line p-3 text-sm">
+      <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-gold)]" checked={w.repeat || past} disabled={past} onChange={(e) => w.setRepeat(e.target.checked)} aria-describedby={`${idPrefix}-repeat-hint`} />
+      <span><span className="font-medium">Repeat every {day}</span>
+        <span id={`${idPrefix}-repeat-hint`} className="block text-xs text-muted">{w.repeat || past ? `Shows every ${day} until you change it.` : `Only ${formatDateKey(date, { weekday: "short", month: "short", day: "numeric" })}.`}</span></span>
+    </label>
+  );
+}
+
+const WEEKDAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** What to send for a one-day pick: that weekday; a past day can only repeat, from this week. */
+function oneDay(today: string, date: string, repeat: boolean) {
+  const past = date < today;
+  return { days: [weekdayOf(date)], weekStart: past ? startOfWeek(today) : startOfWeek(date), repeat: repeat || past };
+}
+
 /** Assign: pick a week, a workout and its days; repeat every week or only that week. `date` preselects that day. */
 export function AssignDialog({ clientId, view, date, trigger }: { clientId: string; view: ClientWorkoutsView; date?: string; trigger?: React.ReactNode }) {
   const w = useWeekDays(view.today, date);
@@ -155,12 +176,12 @@ export function AssignDialog({ clientId, view, date, trigger }: { clientId: stri
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setTemplateId(""); w.reset(); } }}>
       <DialogTrigger asChild>{trigger ?? <Button variant="primary" size="sm"><Dumbbell /> Assign workout</Button>}</DialogTrigger>
       <DialogContent className="max-w-md">
-        <DialogTitle>Assign a workout</DialogTitle>
-        <DialogDescription>Pick the week, the workout and its days. Repeat it every week, or use it for that week only.</DialogDescription>
+        <DialogTitle>{date ? `Workout for ${formatDateKey(date, { weekday: "long", month: "short", day: "numeric" })}` : "Assign a workout"}</DialogTitle>
+        <DialogDescription>{date ? "Pick the workout for this day." : "Pick the week, the workout and its days. Repeat it every week, or use it for that week only."}</DialogDescription>
         {view.templates.length === 0 ? (
           <p className="mt-4 text-sm text-muted">No workouts built yet. <Link href="/mentor/workouts" className="text-gold underline">Build one in Workouts</Link> first.</p>
         ) : (
-          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => assignWorkout({ clientId, templateId, days: w.picked, weekStart: w.weekStart, repeat: w.repeat }), { onSuccess: () => setOpen(false) }); }}>
+          <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const pick = date ? oneDay(view.today, date, w.repeat) : { days: w.picked, weekStart: w.weekStart, repeat: w.repeat }; run(() => assignWorkout({ clientId, templateId, ...pick }), { onSuccess: () => setOpen(false) }); }}>
             <div className="space-y-1.5">
               <Label htmlFor="assign-template">Workout</Label>
               <NativeSelect id="assign-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)} required>
@@ -168,10 +189,11 @@ export function AssignDialog({ clientId, view, date, trigger }: { clientId: stri
                 {view.templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.items.length} exercise{t.items.length === 1 ? "" : "s"}</option>)}
               </NativeSelect>
             </div>
-            <WeekDayFields today={view.today} idPrefix="assign" w={w} hint={replacing.length > 0 && <p className="mt-2 text-xs text-subtle">Replaces {replacing.join(", ")}.</p>} />
+            {date ? <OneDayFields today={view.today} date={date} idPrefix={`assign-${date}`} w={w} />
+              : <WeekDayFields today={view.today} idPrefix="assign" w={w} hint={replacing.length > 0 && <p className="mt-2 text-xs text-subtle">Replaces {replacing.join(", ")}.</p>} />}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={pending || !templateId || w.picked.length === 0}>Assign</Button>
+              <Button type="submit" variant="primary" disabled={pending || !templateId || (!date && w.picked.length === 0)}>Assign</Button>
             </div>
           </form>
         )}
@@ -198,9 +220,9 @@ export function CardioDialog({ clientId, view, date, trigger }: { clientId: stri
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setExerciseId(cardio[0]?.id ?? ""); setMinutes(30); setNotes(""); w.reset(); } }}>
       <DialogTrigger asChild>{trigger ?? <Button variant="secondary" size="sm"><Footprints /> Add cardio</Button>}</DialogTrigger>
       <DialogContent className="max-w-md">
-        <DialogTitle>Add cardio</DialogTitle>
+        <DialogTitle>{date ? `Cardio for ${formatDateKey(date, { weekday: "long", month: "short", day: "numeric" })}` : "Add cardio"}</DialogTitle>
         <DialogDescription>A walk, run or ride with a time. It&apos;s added to any workout already on that day.</DialogDescription>
-        <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => addCardio({ clientId, exerciseId, minutes, notes: notes.trim() || null, days: w.picked, weekStart: w.weekStart, repeat: w.repeat }), { onSuccess: () => setOpen(false) }); }}>
+        <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const pick = date ? oneDay(view.today, date, w.repeat) : { days: w.picked, weekStart: w.weekStart, repeat: w.repeat }; run(() => addCardio({ clientId, exerciseId, minutes, notes: notes.trim() || null, ...pick }), { onSuccess: () => setOpen(false) }); }}>
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium">Activity</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -218,10 +240,10 @@ export function CardioDialog({ clientId, view, date, trigger }: { clientId: stri
             <Label htmlFor="cardio-notes">Note <span className="text-subtle">(optional)</span></Label>
             <Input id="cardio-notes" value={notes} maxLength={200} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Easy pace, get some sun, phone in your pocket" />
           </div>
-          <WeekDayFields today={view.today} idPrefix="cardio" w={w} />
+          {date ? <OneDayFields today={view.today} date={date} idPrefix={`cardio-${date}`} w={w} /> : <WeekDayFields today={view.today} idPrefix="cardio" w={w} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={pending || !exerciseId || !minutes || w.picked.length === 0}>Add</Button>
+            <Button type="submit" variant="primary" disabled={pending || !exerciseId || !minutes || (!date && w.picked.length === 0)}>Add</Button>
           </div>
         </form>
       </DialogContent>

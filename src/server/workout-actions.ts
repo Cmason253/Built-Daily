@@ -7,7 +7,7 @@ import { getNow } from "@/lib/config/env";
 import { indexCompletions, itemsForDay } from "@/lib/domain/accountability";
 import { addDays, formatDateKey, startOfWeek, toDateKey } from "@/lib/domain/dates";
 import {
-  PLAN_WEEKS_AHEAD, addCardioSchema, addCardioToDays, assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
+  PLAN_WEEKS_AHEAD, WEEK_ORDER, WEEKDAYS, addCardioSchema, addCardioToDays, assignToDays, assignWorkoutSchema, exerciseSchema, logWorkoutSchema, markPersonalRecords, planSchema, templateSchema, workoutForDay,
   type ExerciseInput, type LogWorkoutInput, type PlanInput, type TemplateInput,
 } from "@/lib/domain/workouts";
 import { getRepository } from "@/lib/repo";
@@ -95,7 +95,8 @@ export async function assignWorkout(input: { clientId: string; templateId: strin
     await repo.writeAudit({ actorId: viewer.id, action: "workout.assigned", entityType: "workout_plans", entityId: id, clientId: a.clientId });
     refreshClient(a.clientId);
     notifyPlanUpdated(a.clientId, viewer.profile.fullName, "workout plan");
-    return { ok: true, message: a.repeat ? `${t.name} assigned. It repeats every week.` : `${t.name} scheduled for the week of ${formatDateKey(a.weekStart ?? startOfWeek(today))}.` };
+    const dayNames = WEEK_ORDER.filter((d) => a.days.includes(d)).map((d) => WEEKDAYS[d]).join(", ");
+    return { ok: true, message: a.repeat ? `${t.name} assigned to ${dayNames}, every week.` : `${t.name} scheduled for ${dayNames}, week of ${formatDateKey(a.weekStart ?? startOfWeek(today))}.` };
   } catch (e) {
     return fail(e, "workout assign");
   }

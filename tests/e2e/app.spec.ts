@@ -132,11 +132,15 @@ test.describe("mentor command center", () => {
     }
     await day.getByRole("button", { name: /^Show \d+ exercises?$/ }).first().click();
     await expect(day.getByTestId("day-workout-items").first().getByRole("listitem").first()).toBeVisible();
+    // Change it from the timeline: the dialog is for that day only, and the row shows the new workout.
     await day.getByRole("button", { name: "Change workout" }).first().click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Assign a workout" })).toBeVisible();
-    await expect(dialog.locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await page.keyboard.press("Escape");
+    await expect(dialog.getByRole("heading", { name: /^Workout for (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/ })).toBeVisible();
+    await expect(dialog.getByRole("group", { name: "Days" })).toHaveCount(0);
+    await dialog.getByLabel("Workout", { exact: true }).selectOption({ label: "Lower Body A · 4 exercises" });
+    await dialog.getByRole("button", { name: "Assign" }).click();
+    await expect(page.getByText(/Lower Body A assigned to (Mon|Tue|Wed|Thu|Fri|Sat|Sun), every week\./)).toBeVisible();
+    await expect(day.getByTestId("day-row").filter({ hasText: "Lower Body A" })).toHaveCount(1);
   });
 
   test("unknown client id renders not found", async ({ page }) => {
@@ -1215,7 +1219,7 @@ test.describe("quick assign workout", () => {
     await dialog.getByLabel("Workout").selectOption({ label: "Full Body Express · 4 exercises" });
     if (process.env.ASSIGN_SHOT) await page.screenshot({ path: process.env.ASSIGN_SHOT });
     await dialog.getByRole("button", { name: "Assign", exact: true }).click();
-    await expect(page.getByText("Full Body Express assigned.")).toBeVisible();
+    await expect(page.getByText(/^Full Body Express assigned to .+, every week\.$/)).toBeVisible();
     await expect(page.getByTestId("plan-day").filter({ hasText: "Full Body Express" })).toBeVisible();
 
     const other = await page.context().browser()!.newContext();
@@ -1260,7 +1264,7 @@ test.describe("quick assign workout", () => {
     await dialog.getByLabel("Workout", { exact: true }).selectOption({ label: "Full Body Express · 4 exercises" });
     await dialog.getByRole("button", { name: /^Wed / }).click();
     await dialog.getByRole("button", { name: "Assign", exact: true }).click();
-    await expect(page.getByText(/Full Body Express scheduled for the week of/)).toBeVisible();
+    await expect(page.getByText(/Full Body Express scheduled for .+, week of/)).toBeVisible();
     await expect(page.getByTestId("plan-dated")).toContainText("Full Body Express");
   });
 });
